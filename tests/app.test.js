@@ -826,3 +826,19 @@ test('sıfırlama: başkan değilse çalışmaz, başkansa her şeyi siler', asy
   assert.equal(a.get('data.config.eventTypes.length'), 4, 'listeler varsayılana döner');
   assert.deepEqual(a.errors, []);
 });
+
+test('etkinlik: çok günlü ve tahmini tarih', () => {
+  const a = boot(seed());
+  a.w.eval(`Object.assign(data.events[0], { date: '${iso(10)}', endDate: '${iso(11)}', tentative: true }); render()`);
+  a.show('events');
+  const card = a.$('eventList').textContent.replace(/\s+/g, ' ');
+  assert.match(card, /–/, 'iki tarih arası yazılmalı');
+  assert.match(card, /tahmini/);
+  // takvimde iki güne de düşer
+  a.w.eval(`calSel = '${iso(11)}'; cal = new Date('${iso(11)}T00:00:00'); cal.setDate(1); view = 'cal'; render()`);
+  assert.match(a.$('calDayPanel').textContent, /Zirve/, 'ikinci günde de görünmeli');
+  // bugün başlayıp yarın biten etkinlik Özette "sürüyor" der
+  a.w.eval(`Object.assign(data.events[0], { date: '${iso(-1)}', endDate: '${iso(1)}' }); view = 'summary'; render()`);
+  assert.match(a.$('summaryBox').textContent, /sürüyor/);
+  assert.deepEqual(a.errors, []);
+});

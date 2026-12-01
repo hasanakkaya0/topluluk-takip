@@ -4,7 +4,8 @@
 // Veri şekli:
 //   people[]    {id, name, title, role (chair|board|member), uid (bağlı Firebase hesabı)}
 //   tasks[]     {id, title, assignee, due, status, eventId, phase, note, blockedBy (başka görevin id'si)}
-//   events[]    {id, title, date, type, status, note, links[{id,title,url}], archived (arşivdeyse true)}
+//   events[]    {id, title, date, endDate (çok günlü etkinlikte bitiş), tentative (tarih kesin değilse),
+//                type, status, note, links[{id,title,url}], archived (arşivdeyse true)}
 //   sponsors[]  {id, eventId, company, areaId, typeId, contribIds[], offer, amount (anlaşılan tutar),
 //                statusId, ownerId, contact, contactInfo, lastDate, nextDate, note,
 //                scope ('season' ise dönem sponsoru: eventId boş, eventIds[] bağlı etkinlikler),

@@ -75,10 +75,16 @@ const expSum = list => list.reduce((a, x) => {
 const stClass = (key, id) => ({ won: ' st-won', lost: ' st-lost' }[kindOf(key, id)] || '');
 const statusPill = (key, id) => (nameOf(key, id)
   ? `<span class="pill st${stClass(key, id) || ' st-open'}">${esc(nameOf(key, id))}</span>` : '');
+// Çok günlü etkinlikte bitiş tarihi de yazılır; tarih kesin değilse "tahmini" diye işaretlenir.
+const evEnd = ev => (ev.endDate && ev.endDate > ev.date ? ev.endDate : ev.date);
+const evDays = ev => (ev.date ? Math.round((new Date(evEnd(ev) + 'T00:00:00') - new Date(ev.date + 'T00:00:00')) / 864e5) + 1 : 0);
+const dateText = ev => (!ev.date ? 'Tarih yok'
+  : (evDays(ev) > 1 ? `${fmt(ev.date)} – ${fmt(evEnd(ev))}` : fmt(ev.date)) + (ev.tentative ? ' (tahmini)' : ''));
 function whenText(ev) {
   if (!ev.date) return 'Tarih yok';
   const d = dayDiff(ev.date);
-  return `${fmt(ev.date)} · ` + (d < 0 ? 'geçti' : d === 0 ? 'bugün' : `${d} gün kaldı`);
+  return `${dateText(ev)} · ` + (d < 0 ? (dayDiff(evEnd(ev)) < 0 ? 'geçti' : 'sürüyor')
+    : d === 0 ? 'bugün' : `${d} gün kaldı`);
 }
 const liveRecs = (list, key, ev) => data[list].filter(r => r.eventId === ev.id && kindOf(key, r.statusId) !== 'lost');
 
@@ -118,7 +124,7 @@ function countdown(ev) {
   if (!ev.date) return '';
   const d = dayDiff(ev.date);
   if (d < 0 || d > 30) return '';
-  return `<span class="cdown${d <= 7 ? ' soon' : ''}">${d === 0 ? 'bugün' : d + ' gün kaldı'}</span>`;
+  return `<span class="cdown${d <= 7 ? ' soon' : ''}">${d === 0 ? 'bugün' : d + ' gün kaldı'}${ev.tentative ? ' (tahmini)' : ''}</span>`;
 }
 // Evre durumu: her evrede biten/toplam görev
 function phaseLine(ev) {
@@ -152,7 +158,7 @@ function renderEvents() {
     return `<section class="panel evcard t-${TINTS[i % TINTS.length]}${ev.archived ? ' arch' : ''}" data-eid="${ev.id}">
       <header><h2><button class="evlink" data-open-event="${ev.id}">${esc(ev.title)}</button></h2>
         ${statusPill('eventStatuses', ev.status)}<span class="count">${esc(nameOf('eventTypes', ev.type))}</span></header>
-      <div class="evbody"><div class="evmeta">${countdown(ev) ? fmt(ev.date) + countdown(ev) : whenText(ev)}</div>
+      <div class="evbody"><div class="evmeta">${countdown(ev) ? dateText(ev) + countdown(ev) : whenText(ev)}</div>
         <div class="barrow"><div class="bar"><i style="width:${h.pct}%"></i></div><b class="pct">%${h.pct}</b></div>
         ${phaseLine(ev)}
         <div class="hmini"><span class="pill ev">${h.done}/${h.total} görev</span>
@@ -188,6 +194,8 @@ function renderEventDetail() {
         ${fld('Tür', `<select data-evf="type">${optsOf('eventTypes', ev.type, '—')}</select>`)}
         ${fld('Durum', `<select data-evf="status">${optsOf('eventStatuses', ev.status)}</select>`)}
         ${fld('Tarih', `<input type="date" data-evf="date" value="${ev.date || ''}">`)}
+        ${fld('Bitiş tarihi (çok günlüyse)', `<input type="date" data-evf="endDate" value="${ev.endDate || ''}">`)}
+        <label class="fld chk2"><input type="checkbox" data-evf="tentative"${ev.tentative ? ' checked' : ''}> Tarih kesin değil</label>
       </div></section>
     <div class="hstats">
       ${tile('Görevler', `${h.done}/${h.total}`, `<div class="bar"><i style="width:${h.pct}%"></i></div>`)}
@@ -540,8 +548,8 @@ mainEl.addEventListener('change', e => {
   if (view !== 'event') return;
   const t = e.target, ev = evOf(evSel), host = t.closest('.evtab');
   if (t.dataset.evf && ev) {
-    const f = t.dataset.evf; let v = t.value;
-    if (f === 'title') { v = v.trim(); if (!v) { render(); return; } }
+    const f = t.dataset.evf; let v = t.type === 'checkbox' ? t.checked : t.value;
+    if (f === 'title') { v = String(v).trim(); if (!v) { render(); return; } }
     ev[f] = v; save(); return;
   }
   const row = t.closest('li.rec');

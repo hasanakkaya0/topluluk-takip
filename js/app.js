@@ -163,7 +163,7 @@ function renderSummary() {
     `<section class="panel t-lilac"><div class="empty"><b>${sumPerson ? 'Bu kişinin açık işi yok.' : 'Açık iş yok.'}</b>
       <span>${sumPerson ? 'Başka bir kişi seç ya da Herkes\'e dön.' : 'Görevler sekmesinden ekleyebilirsin.'}</span></div></section>`;
 
-  const evs = data.events.filter(e => e.date && !e.archived && dayDiff(e.date) >= 0)
+  const evs = data.events.filter(e => e.date && !e.archived && dayDiff(e.endDate && e.endDate > e.date ? e.endDate : e.date) >= 0)
     .sort((a, b) => a.date.localeCompare(b.date)).slice(0, 4);
   const evHtml = evs.map(ev => {
     const ts = data.tasks.filter(t => t.eventId === ev.id);
@@ -174,7 +174,7 @@ function renderSummary() {
       <span class="ud"><b>${dt.getDate()}</b>${dt.toLocaleDateString('tr-TR', { month: 'short' })}</span>
       <span class="ut"><span class="utt">${esc(ev.title)}</span><span class="pill fc">${done}/${ts.length}</span>
         ${ts.length ? `<span class="bar thin"><i style="width:${Math.round(done / ts.length * 100)}%"></i></span>` : ''}</span>
-      <span class="ul${d <= 7 ? ' soon' : ''}">${d === 0 ? 'bugün' : d + ' gün'}</span></button></li>`;
+      <span class="ul${d <= 7 ? ' soon' : ''}">${d < 0 ? 'sürüyor' : d === 0 ? 'bugün' : d + ' gün'}</span></button></li>`;
   }).join('');
 
   const today = dkey(new Date().getFullYear(), new Date().getMonth(), new Date().getDate());
@@ -265,6 +265,8 @@ function renderAll() {
 
 // ---------- takvim ----------
 let cal = (() => { const d = new Date(); d.setDate(1); return d; })();
+// Çok günlü etkinlik başlangıç ile bitiş arasındaki her günde görünür.
+const onDay = (e, k) => !!e.date && k >= e.date && k <= (e.endDate && e.endDate > e.date ? e.endDate : e.date);
 const dkey = (y, m, d) => `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
 let calSel = null; // takvimde seçili gün (YYYY-MM-DD)
 const MAXCHIP = 3;
@@ -289,7 +291,7 @@ function renderCal() {
   for (let d = 1; d <= days; d++) {
     const k = dkey(y, m, d);
     const chips = [
-      ...data.events.filter(e => e.date === k).map(e => `<div class="mo-it ev" title="${esc(e.title)}">★ ${esc(e.title)}</div>`),
+      ...data.events.filter(e => onDay(e, k)).map(e => `<div class="mo-it ev" title="${esc(e.title)}">★ ${esc(e.title)}</div>`),
       ...data.meetings.filter(x => x.date === k).map(x => `<div class="mo-it mt" title="${esc(mtTitle(x))}">◆ ${x.time ? x.time + ' ' : ''}${esc(mtTitle(x))}</div>`),
       ...data.tasks.filter(t => t.due === k && (!fp || t.assignee === fp)).map(chipOf)
     ];
@@ -308,7 +310,7 @@ function renderCal() {
 // Seçili günün ayrıntısı: yoğun günlerde tüm işler burada okunur ve düzenlenir
 function renderDay(fp) {
   const k = calSel, dt = new Date(k + 'T00:00:00');
-  const evs = data.events.filter(e => e.date === k);
+  const evs = data.events.filter(e => onDay(e, k));
   const ts = data.tasks.filter(t => t.due === k && (!fp || t.assignee === fp)).sort(byDue);
   const mts = data.meetings.filter(m => m.date === k);
   $('calDayPanel').innerHTML = `<header>
