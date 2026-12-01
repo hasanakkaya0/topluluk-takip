@@ -30,11 +30,19 @@ const kindOf = (k, id) => (cfgList(k).find(x => x.id === id) || {}).kind || 'ope
 const optsOf = (k, cur, blank) => (blank !== undefined ? `<option value="">${blank}</option>` : '') +
   cfgList(k).map(x => `<option value="${x.id}"${x.id === cur ? ' selected' : ''}>${esc(x.name)}</option>`).join('');
 const evOf = id => data.events.find(e => e.id === id);
-// Yetki: senkron kapalıyken (yalnız bu tarayıcı) her şey açık; açıkken Ayarlar ve kalıcı silmeler
-// yalnızca yönetim kurulu hesaplarında, komite üyelerinde değil. Ekranda gizlemek tek başına güvenlik
-// değil; asıl kilit Firestore kurallarında: Listeler ve Ekip'i YK dışında kimse yazamaz.
-const isAdmin = () => (window.TT_ROLE || 'admin') === 'admin';
-function applyRole() { document.body.classList.toggle('not-admin', !isAdmin()); }
+// Yetki üç kademe: başkan (chair) > yönetim kurulu (board) > komite (member).
+// Senkron kapalıyken (yalnız bu tarayıcı) her şey açıktır. Açıkken rol, Firestore'daki
+// topluluk/roles belgesinden gelir ve güvenlik kuralları da aynı belgeye bakar — yani ekranda
+// gizlemek süsleme değil, sunucu da aynı kararı veriyor (bkz. firebase/firestore.rules).
+const ROLES = [['chair', 'Başkan'], ['board', 'Yönetim kurulu'], ['member', 'Komite']];
+const roleName = r => (ROLES.find(x => x[0] === r) || [])[1] || 'Komite';
+const myRole = () => window.TT_ROLE || 'chair';            // senkron yoksa tek kullanıcı: tam yetki
+const isChair = () => myRole() === 'chair';                 // Ekip, roller, yedek yükleme
+const isBoard = () => myRole() === 'chair' || myRole() === 'board'; // Listeler, kalıcı silmeler
+function applyRole() {
+  document.body.classList.toggle('not-chair', !isChair());
+  document.body.classList.toggle('not-board', !isBoard());
+}
 
 function duePill(t) {
   if (!t.due) return '<span class="pill nodate">tarihsiz</span>';
@@ -334,10 +342,17 @@ function render() {
   if (lastView !== null && lastView !== view) pageEnter($('view' + VIEW_ID[view]));
   lastView = view;
   if (typeof renderLists === 'function') renderLists();
-  $('peopleList').innerHTML = data.people.map(p =>
-    `<li><div class="pinfo"><b>${esc(p.name)}</b>${p.title ? `<small>${esc(p.title)}</small>` : ''}</div>
-    ${isAdmin() ? `<button class="btn-ghost sm danger" data-pdel="${p.id}">Sil</button>` : ''}</li>`).join('') ||
-    '<li class="set-hint">Henüz kimse eklenmedi.</li>';
+  $('peopleList').innerHTML = data.people.map(p => {
+    const me = window.TT_UID && p.uid === window.TT_UID;
+    return `<li class="prow" data-pid="${p.id}">
+      <div class="pinfo"><b>${esc(p.name)}${me ? ' <span class="pme">sen</span>' : ''}</b>${p.title ? `<small>${esc(p.title)}</small>` : ''}</div>
+      ${isChair() ? `<select data-prole aria-label="Rol"${me ? ' disabled title="Kendi rolünü değiştiremezsin"' : ''}>${ROLES
+        .map(([k, l]) => `<option value="${k}"${(p.role || 'member') === k ? ' selected' : ''}>${l}</option>`).join('')}</select>
+        <input type="text" data-puid value="${esc(p.uid || '')}" placeholder="hesap kodu" aria-label="Hesap kodu"
+          title="Kişinin Firebase hesap kodu (uid). Boşken bu kişi giriş yapamaz.">
+        <button type="button" class="btn-ghost sm danger" data-pdel="${p.id}">Sil</button>`
+        : `<span class="pill ev">${roleName(p.role)}</span>`}</li>`;
+  }).join('') || '<li class="set-hint">Henüz kimse eklenmedi.</li>';
 }
 
 // ---------- olaylar ----------
@@ -393,14 +408,26 @@ main.addEventListener('click', e => {
 // Ekip
 $('personForm').onsubmit = e => {
   e.preventDefault();
-  data.people.push({ id: uid(), name: $('pName').value.trim(), title: $('pTitle').value.trim() });
+  data.people.push({ id: uid(), name: $('pName').value.trim(), title: $('pTitle').value.trim(),
+    role: data.people.length ? 'member' : 'chair', uid: '' });
   $('pName').value = ''; $('pTitle').value = '';
   save();
   $('pName').focus(); // arka arkaya kişi eklemek için
 };
+$('peopleList').addEventListener('change', e => {
+  if (!isChair()) return;
+  const row = e.target.closest('[data-pid]');
+  if (!row) return;
+  const p = data.people.find(x => x.id === row.dataset.pid);
+  if (!p) return;
+  if (e.target.hasAttribute('data-prole')) p.role = e.target.value;
+  else if (e.target.hasAttribute('data-puid')) p.uid = e.target.value.trim();
+  else return;
+  save();
+});
 $('peopleList').onclick = e => {
   const id = e.target.dataset.pdel;
-  if (!id || !isAdmin()) return;
+  if (!id || !isChair()) return;
   if (confirm('Kişi silinsin mi? Görevleri "Atanmadı" olur.')) {
     data.people = data.people.filter(p => p.id !== id);
     data.tasks.forEach(t => { if (t.assignee === id) t.assignee = ''; });

@@ -2,46 +2,60 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // Only the board members listed here can read or write anything.
-    // Each account is created in Firebase Console > Authentication > Users; its uid is
-    // pasted below, then the rules are deployed with:
-    //   npx --yes firebase-tools deploy --only firestore:rules --project <project-id>
-    // Anyone else who signs in gets a uid that is not on this list and reaches nothing.
-    // The source repository is public; the data is not. These rules are the only thing
-    // protecting it, so never loosen them to "request.auth != null".
-    function isMember() {
-      return request.auth != null
-        && request.auth.uid in [
-          'gWjvNr6FLIW0jeuH3YxCLx1q8cv2'  // hasan_baskan (yk)
-          // committee members are added here only
-        ];
+    // WHO CAN DO WHAT
+    //
+    // Roles are managed inside the app (Settings > Team) and stored in topluluk/roles as a
+    // real map, uid -> 'chair' | 'board' | 'member'. These rules read that map, so changing
+    // someone's role in the app changes what the server itself allows — the app is not just
+    // hiding buttons. Adding a member no longer means editing and redeploying these rules.
+    //
+    //   chair  (başkan)          everything, including the team list and restoring a backup
+    //   board  (yönetim kurulu)  option lists, permanent deletes, downloading a backup
+    //   member (komite)          add and edit records; no settings, no permanent deletes
+    //
+    // The root account below is always chair, whatever the map says, so a broken or deleted
+    // roles document can never lock everyone out. Its uid is not a secret: knowing it grants
+    // nothing without that account's password.
+
+    function root() { return 'gWjvNr6FLIW0jeuH3YxCLx1q8cv2'; }   // hasan_baskan
+    function isRoot() { return request.auth != null && request.auth.uid == root(); }
+
+    function roleMap() {
+      return exists(/databases/$(database)/documents/topluluk/roles)
+        ? get(/databases/$(database)/documents/topluluk/roles).data.byUid
+        : {};
+    }
+    function roleOf() {
+      return request.auth == null ? '' : roleMap().get(request.auth.uid, '');
+    }
+    function isMember() { return isRoot() || roleOf() != ''; }
+    function isBoard() { return isRoot() || roleOf() == 'chair' || roleOf() == 'board'; }
+    function isChair() { return isRoot() || roleOf() == 'chair'; }
+
+    // The role map itself. Everyone who is already a member may read it (the app needs to know
+    // its own role); only the chair may change it.
+    match /topluluk/roles {
+      allow read: if isMember();
+      allow write: if isChair()
+        && request.resource.data.keys().hasOnly(['byUid'])
+        && request.resource.data.byUid.size() < 200;
     }
 
-    // Executive board members. Only these accounts may change the two sections that configure
-    // the app for everyone (the member list and the customisable option lists), and only they
-    // may delete. Accounts listed in isMember() but not here are committee members: they can
-    // add and edit records but cannot reconfigure the app.
-    function isBoard() {
-      return request.auth != null
-        && request.auth.uid in [
-          'gWjvNr6FLIW0jeuH3YxCLx1q8cv2'  // hasan_baskan
-        ];
-    }
-
-    // The data is split into one document per section (people, tasks, events, sponsors,
-    // speakers, meetings, expenses, config) so two people editing different sections do
-    // not overwrite each other.
+    // The data itself, one document per section, so two people editing different sections do
+    // not overwrite each other. 'people' and 'config' configure the app for everyone, so they
+    // are chair- and board-only respectively.
     match /topluluk/{section} {
       allow read: if isMember();
       allow create, update: if isMember()
-        && (!(section in ['people', 'config']) || isBoard())
         && section in ['people', 'tasks', 'events', 'sponsors', 'speakers', 'meetings', 'expenses', 'config']
+        && (section != 'people' || isChair())
+        && (section != 'config' || isBoard())
         && request.resource.data.keys().hasOnly(['data', 'writerId', 'updatedAt'])
         && request.resource.data.data is string
         && request.resource.data.data.size() < 900000
         && request.resource.data.writerId is string
         && request.resource.data.writerId.size() < 100;
-      allow delete: if isBoard();
+      allow delete: if isChair();
     }
 
     // Nothing else is reachable, by anyone.

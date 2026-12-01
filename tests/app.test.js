@@ -128,7 +128,8 @@ test('ekip: ünvan eklenir, listede isim gibi salt okunur görünür', () => {
   a.$('pName').value = 'Deniz'; a.$('pTitle').value = 'Başkan';
   a.fire(a.$('personForm'), 'submit');
   assert.equal(a.get('data.people[0].title'), 'Başkan');
-  assert.equal(a.w.document.querySelectorAll('#peopleList input').length, 0); // düzenleme alanı yok
+  // isim/ünvan satırda düzenlenmez; yalnızca hesap kodu kutusu vardır
+  assert.equal(a.w.document.querySelectorAll('#peopleList input:not([data-puid])').length, 0);
   assert.ok(a.$('peopleList').textContent.includes('Deniz') && a.$('peopleList').textContent.includes('Başkan'));
   assert.equal(JSON.parse(a.w.localStorage.getItem('topluluk-takip-v1')).people[0].title, 'Başkan');
 });

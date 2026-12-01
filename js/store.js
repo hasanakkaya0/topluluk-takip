@@ -2,7 +2,7 @@
 // Arayüz yalnızca Store.load() / Store.save(data) / Store.normalize(d) / Store.defaultConfig() çağırır.
 //
 // Veri şekli:
-//   people[]    {id, name, title}
+//   people[]    {id, name, title, role (chair|board|member), uid (bağlı Firebase hesabı)}
 //   tasks[]     {id, title, assignee, due, status, eventId, phase, note, blockedBy (başka görevin id'si)}
 //   events[]    {id, title, date, type, status, note, links[{id,title,url}], archived (arşivdeyse true)}
 //   sponsors[]  {id, eventId, company, areaId, typeId, contribIds[], offer, statusId, ownerId, contact, contactInfo, lastDate, nextDate, note}

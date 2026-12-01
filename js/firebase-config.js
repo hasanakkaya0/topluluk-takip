@@ -4,12 +4,10 @@
 
    Alanlar doluyken giriş zorunludur. Boşaltılırsa uygulama eskisi gibi yalnızca bu tarayıcıda
    (localStorage) çalışır ve giriş ekranı çıkmaz. */
-// Yönetim kurulu hesapları: Ayarlar (Listeler, Ekip, yedek) ve kalıcı silmeler yalnızca bunlarda.
-// Listede olmayan her hesap komite üyesidir: kayıt ekler, düzenler; ayarlara ve kalıcı silmeye giremez.
-// Buradaki uid'ler gizli değil; asıl kilit firebase/firestore.rules dosyasında.
-window.TT_ADMINS = [
-  'gWjvNr6FLIW0jeuH3YxCLx1q8cv2'   // hasan_baskan
-];
+// Kurucu hesap. Roller artık uygulamadan yönetiliyor (Ayarlar › Ekip) ve Firestore'daki
+// topluluk/roles belgesinde duruyor; aşağıdaki hesap ise her zaman başkandır. Rol belgesi silinse
+// ya da yanlış doldurulsa bile bu hesap kilitli kalmaz. Aynı uid firestore.rules içinde de yazılı.
+window.TT_ROOT = 'gWjvNr6FLIW0jeuH3YxCLx1q8cv2';   // hasan_baskan
 
 window.TT_FIREBASE = {
   apiKey: 'AIzaSyC7QnOPaFm-XpsXpTPw9coSGTYtz4-lCaM',

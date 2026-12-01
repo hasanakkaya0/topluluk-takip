@@ -42,11 +42,12 @@ function fakeFirebase(w) {
   w.firebase = { initializeApp() {}, auth: () => auth, firestore };
   // onSnapshot'ın tetiklenmesi: buluttaki belgeleri dinleyiciye verir
   fake.emit = () => fake.snapCb({ size: docs.size, forEach: f => docs.forEach((v, id) => f({ id, data: () => v })) });
+  fake.roles = map => docs.set('roles', { byUid: map });
   fake.put = (id, obj, writerId) => docs.set(id, { data: JSON.stringify(obj), writerId: writerId || 'baska-cihaz', updatedAt: 'TS' });
   return fake;
 }
 function withSync(a, configured = true) {
-  a.w.TT_ADMINS = ['BASKAN'];
+  a.w.TT_ROOT = 'BASKAN';
   a.w.TT_FIREBASE = configured
     ? { apiKey: 'test', authDomain: 'x', projectId: 'x', storageBucket: 'x', messagingSenderId: 'x', appId: 'x' }
     : { apiKey: '' };
@@ -88,7 +89,8 @@ test('senkron: bulut boşsa yerel veri buluta yüklenir', async () => {
   signIn(a, fake);
   fake.emit(); // boş bulut
   await tick();
-  assert.deepEqual([...fake.docs.keys()].sort(), ['config', 'events', 'expenses', 'meetings', 'people', 'speakers', 'sponsors', 'tasks']);
+  assert.deepEqual([...fake.docs.keys()].sort(),
+    ['config', 'events', 'expenses', 'meetings', 'people', 'roles', 'speakers', 'sponsors', 'tasks']);
   assert.match(fake.docs.get('tasks').data, /Afiş bas/);
   assert.equal(a.get('Sync.state().status'), 'ok');
   assert.deepEqual(a.errors, []);
@@ -195,33 +197,39 @@ test('giriş: kullanıcı adlı hesapta şifre sıfırlama e-postası gönderilm
 test('yetki: senkron kapalıyken her şey açık', () => {
   const a = boot(seed());
   withSync(a, false);
-  assert.equal(a.get('isAdmin()'), true);
-  assert.equal(a.w.document.body.classList.contains('not-admin'), false);
+  assert.equal(a.get('isChair()'), true);
+  assert.equal(a.w.document.body.classList.contains('not-chair'), false);
   a.w.eval("openEvent('e1')");
   assert.ok(a.$('evDetail').querySelector('[data-edel]'), 'silme düğmesi olmalı');
 });
 
-test('yetki: başkan girince Ayarlar ve silme açık', () => {
+test('yetki: kurucu hesap rol belgesi ne derse desin başkandır', () => {
   const a = boot(seed());
   const fake = withSync(a);
   signIn(a, fake);
-  assert.equal(a.get('isAdmin()'), true);
-  assert.equal(a.w.document.body.classList.contains('not-admin'), false);
+  fake.roles({ BASKAN: 'member' });   // yanlış doldurulmuş rol belgesi
+  fake.emit();
+  assert.equal(a.get('isChair()'), true, 'kurucu kilitlenemez');
+  assert.equal(a.w.document.body.classList.contains('not-chair'), false);
   a.w.eval("openEvent('e1')");
   assert.ok(a.$('evDetail').querySelector('[data-edel]'));
   assert.ok(a.$('peopleList').querySelector('[data-pdel]'));
 });
 
-test('yetki: üye girince Ayarlar bölümleri ve kalıcı silmeler kapalı', () => {
+test('yetki: komite üyesinde Ayarlar bölümleri ve kalıcı silmeler kapalı', () => {
   const a = boot(seed());
   const fake = withSync(a);
   signInMember(a, fake);
-  assert.equal(a.get('isAdmin()'), false);
-  assert.equal(a.w.document.body.classList.contains('not-admin'), true);
-  // Ayarlar'da Ekip / Listeler / Kayıt gizli, Görünüm ve Senkron açık
-  const hidden = [...a.w.document.querySelectorAll('#dlgSettings .set-sec.admin-only h3')].map(h => h.textContent);
-  assert.deepEqual(hidden, ['Ekip', 'Listeler', 'Kayıt']);
-  assert.equal(a.w.document.querySelector('#dlgSettings .set-sec:not(.admin-only) h3').textContent, 'Görünüm');
+  fake.roles({ UYE: 'member' });
+  fake.emit();
+  assert.equal(a.get('isChair()'), false);
+  assert.equal(a.get('isBoard()'), false);
+  assert.equal(a.w.document.body.classList.contains('not-chair'), true);
+  assert.equal(a.w.document.body.classList.contains('not-board'), true);
+  // Ekip başkana, Listeler ve Kayıt yönetim kuruluna özel; Görünüm herkeste
+  assert.deepEqual([...a.w.document.querySelectorAll('#dlgSettings .set-sec.chair-only h3')].map(h => h.textContent), ['Ekip']);
+  assert.deepEqual([...a.w.document.querySelectorAll('#dlgSettings .set-sec.board-only h3')].map(h => h.textContent), ['Listeler', 'Kayıt']);
+  assert.equal(a.w.document.querySelector('#dlgSettings .set-sec:not(.chair-only):not(.board-only) h3').textContent, 'Görünüm');
   // etkinlik silme düğmesi hiç çizilmiyor
   a.w.eval("openEvent('e1')");
   assert.equal(a.$('evDetail').querySelector('[data-edel]'), null);
@@ -243,5 +251,46 @@ test('yetki: üye silme olayını zorlasa bile etkinlik silinmez', () => {
   a.$('evDetail').appendChild(fakeBtn);
   fakeBtn.click();
   assert.equal(a.get('data').events.length, 1, 'etkinlik durmalı');
+  assert.deepEqual(a.errors, []);
+});
+
+test('yetki: YK üyesi Listeler ve silmeyi kullanır, Ekip bölümüne giremez', () => {
+  const a = boot(seed());
+  const fake = withSync(a);
+  signInMember(a, fake);
+  fake.roles({ UYE: 'board' });
+  fake.emit();
+  assert.equal(a.get('isBoard()'), true);
+  assert.equal(a.get('isChair()'), false);
+  assert.equal(a.w.document.body.classList.contains('not-board'), false);
+  assert.equal(a.w.document.body.classList.contains('not-chair'), true);
+  a.w.eval("openEvent('e1')");
+  assert.ok(a.$('evDetail').querySelector('[data-edel]'), 'YK etkinlik silebilir');
+  assert.equal(a.$('peopleList').querySelector('[data-prole]'), null, 'rol seçimi yalnızca başkanda');
+  assert.deepEqual(a.errors, []);
+});
+
+test('yetki: rol belgesinde olmayan hesap erişemez, kodunu görür', () => {
+  const a = boot(seed());
+  const fake = withSync(a);
+  fake.cb({ email: 'yabanci@topluluk-takip.local', uid: 'YABANCI' });
+  fake.errCb({ code: 'permission-denied', message: 'Missing or insufficient permissions.' });
+  const scr = a.w.document.querySelector('.noaccess-bg');
+  assert.ok(scr, 'erişim yok ekranı açılmalı');
+  assert.equal(scr.querySelector('#naUid').textContent, 'YABANCI');
+  assert.ok(scr.querySelector('#naOut'), 'çıkış düğmesi olmalı');
+  assert.deepEqual(a.errors, []);
+});
+
+test('yetki: başkan rol verince bulut rol belgesi güncellenir', async () => {
+  const a = boot(seed());
+  const fake = withSync(a);
+  signIn(a, fake);
+  fake.emit();
+  await tick();
+  a.w.eval("data.people[0].uid = 'UYE'; data.people[0].role = 'board'; Sync.push();");
+  await tick();
+  // jsdom nesnesi başka bir realm'de: karşılaştırmayı metin üzerinden yap
+  assert.equal(JSON.stringify(fake.docs.get('roles').byUid), JSON.stringify({ UYE: 'board', BASKAN: 'chair' }));
   assert.deepEqual(a.errors, []);
 });

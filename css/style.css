@@ -382,9 +382,19 @@ textarea::placeholder{color:var(--ink-faint)}
 @media(max-width:520px){#personForm{grid-template-columns:1fr}}
 
 /* yazı boyutu ve yerleşim (bu cihaza özel) */
+/* Yazı boyutu gövdeyi zoom'lar. zoom'lu bir kutunun içinde 100vh/100vw ekranın kendisi değil,
+   zoom ile çarpılmış hâli olur; tam ekran kaplayan şeyler o yüzden --z ile geri bölünür. */
+:root{--z:1}
+html[data-fs="s"]{--z:.92}
+html[data-fs="l"]{--z:1.1}
+html[data-fs="xl"]{--z:1.22}
 html[data-fs="s"] body{zoom:.92}
 html[data-fs="l"] body{zoom:1.1}
 html[data-fs="xl"] body{zoom:1.22}
+dialog{max-height:calc((100vh - 48px) / var(--z));width:min(440px,calc((100vw - 24px) / var(--z)))}
+dialog.wide{width:min(640px,calc((100vw - 24px) / var(--z)))}
+#splash,.auth-bg{inset:0 auto auto 0;width:calc(100vw / var(--z));height:calc(100vh / var(--z))}
+@media(min-width:1100px){.tb-row:not(.dh){inset:0 auto auto 0;height:calc(100vh / var(--z))}}
 html[data-dens="compact"] li.task{padding:3px 6px}
 html[data-dens="compact"] ul.tasks{gap:0}
 html[data-dens="compact"] .panel>header{padding:9px 14px}
@@ -710,5 +720,14 @@ li.task.exp{align-items:center}
 .sy.sending{color:var(--ochre)}
 .set-hint.err{color:var(--rose)}
 
-/* ---- yetki: başkan dışındaki üyelerde gizlenenler ---- */
-.not-admin .admin-only{display:none}
+/* ---- yetki: rolü yetmeyende gizlenenler ---- */
+.not-chair .chair-only{display:none}
+.not-board .board-only{display:none}
+.prow{flex-wrap:wrap}
+.prow select[data-prole]{flex:0 0 auto;max-width:150px}
+.prow input[data-puid]{flex:1 1 150px;min-width:110px;font-size:12.5px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+.pme{font-size:10.5px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--accent);
+  background:var(--accent-soft);padding:2px 7px;border-radius:99px;margin-left:6px;vertical-align:middle}
+.noaccess{max-width:420px;text-align:center;display:grid;gap:12px;justify-items:center}
+.noaccess code{display:block;width:100%;padding:10px;border-radius:9px;background:var(--card-2);
+  border:1px solid var(--rule);font-size:12.5px;word-break:break-all;font-family:ui-monospace,SFMono-Regular,Menlo,monospace}

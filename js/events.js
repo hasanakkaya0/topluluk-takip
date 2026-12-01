@@ -183,11 +183,11 @@ function renderEventDetail() {
     <div class="evtab" data-kind="${evTab}">${body}</div>
     <div class="dangerzone"><span class="hint">${ev.archived
       ? 'Bu etkinlik arşivde: etkinlik listesinde ve Özet sayfasında görünmez.'
-      : isAdmin()
+      : isBoard()
         ? 'Biten etkinliği arşivle: kayıtları durur ama listeleri karıştırmaz. Silersen görevleri, sponsorları, konuşmacıları ve harcamaları da gider.'
         : 'Biten etkinliği arşivle: kayıtları durur ama listeleri karıştırmaz. Etkinliği tamamen silmeyi yalnızca yönetim kurulu yapabilir.'}</span>
       <button class="btn-ghost" data-earchive="${ev.id}">${ev.archived ? 'Arşivden çıkar' : 'Arşivle'}</button>
-      ${isAdmin() ? `<button class="btn-ghost danger" data-edel="${ev.id}">Etkinliği sil</button>` : ''}</div>`;
+      ${isBoard() ? `<button class="btn-ghost danger" data-edel="${ev.id}">Etkinliği sil</button>` : ''}</div>`;
 }
 
 function renderEvTasks(ev) {
@@ -432,7 +432,7 @@ mainEl.addEventListener('click', e => {
     if (ev.archived) { evFilter = 'arsiv'; view = 'events'; }
     save(); return;
   }
-  const del = isAdmin() && q('[data-edel]');
+  const del = isBoard() && q('[data-edel]');
   if (del && confirm('Etkinlik; görevleri, sponsorları, konuşmacıları ve harcamalarıyla birlikte silinsin mi?')) {
     const id = del.dataset.edel;
     data.events = data.events.filter(x => x.id !== id);

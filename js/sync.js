@@ -28,6 +28,7 @@
   const PUSH_WAIT_MS = 2000;     // yazma sıklığını düşürmek için bekleme
   const MAX_PART = 900000;       // bir bölüm için üst sınır (Firestore belge sınırının altında)
 
+  const ROLE_DOC = 'roles';   // uid -> rol haritası; güvenlik kuralları da bunu okur
   let auth = null, db = null, user = null;
   let status = 'off', lastError = '', lastAt = 0;
   let unsub = null, pushTimer = null, splashTimer = null, firstCheck = true, firstSnap = true, applying = false;
@@ -100,6 +101,23 @@
     };
     setTimeout(() => q('#auE').focus(), 50);
   }
+  function removeNoAccess() { const el = document.querySelector('.noaccess-bg'); if (el) el.remove(); }
+  function showNoAccess() {
+    hideSplashNow();
+    if (document.querySelector('.noaccess-bg')) return;
+    const el = document.createElement('div');
+    el.className = 'auth-bg noaccess-bg';
+    el.innerHTML = `<div class="auth noaccess">
+      <div class="auth-brand"><img src="assets/logo.svg" alt="" width="34" height="34"><b>Topluluk Takip</b></div>
+      <p class="auth-sub">Bu hesap henüz bir kişiye bağlanmamış. Aşağıdaki kodu yöneticiye ilet;
+        Ekip listesinde senin adına eklediğinde açılacak.</p>
+      <code id="naUid">${esc((user && user.uid) || '')}</code>
+      <button type="button" class="btn-ghost sm" id="naOut">Çıkış yap</button>
+    </div>`;
+    document.body.appendChild(el);
+    el.querySelector('#naOut').onclick = () => { stopListening(); auth.signOut(); };
+  }
+
   function friendlyErr(e) {
     const code = (e && e.code) || '';
     if (code.includes('invalid-credential') || code.includes('wrong-password') || code.includes('user-not-found'))
@@ -109,6 +127,20 @@
     if (code.includes('network')) return 'İnternete ulaşılamadı.';
     if (code.includes('permission-denied')) return 'Bu hesabın erişim izni yok. Hesabı ekleyen kişiye haber ver.';
     return (e && e.message) || 'Bilinmeyen hata.';
+  }
+
+  /* ---------------- rol ---------------- */
+  function setRole(r) {
+    if (window.TT_ROLE === r) return;
+    window.TT_ROLE = r;
+    if (typeof applyRole === 'function') applyRole();
+    if (typeof render === 'function' && typeof data !== 'undefined') render();
+    paint();
+  }
+  // Kurucu hesap rol belgesi ne derse desin başkandır: kendini kilitleme ihtimali kalmasın.
+  function applyRoleDoc(byUid) {
+    const map = byUid || {};
+    setRole(user && user.uid === window.TT_ROOT ? 'chair' : (map[user && user.uid] || 'member'));
   }
 
   /* ---------------- buluttan gelen ---------------- */
@@ -141,6 +173,7 @@
     unsub = db.collection(COL).onSnapshot(snap => {
       const incoming = {};
       snap.forEach(doc => {
+        if (doc.id === ROLE_DOC) { applyRoleDoc((doc.data() || {}).byUid); return; }
         if (PARTS.indexOf(doc.id) < 0) return;
         const d = doc.data() || {};
         if (typeof d.data !== 'string' || d.data === lastSeen[doc.id]) return;
@@ -156,7 +189,10 @@
         return;
       }
       if (applyParts(incoming)) { lastAt = Date.now(); paint(); }
-    }, e => { status = 'error'; lastError = friendlyErr(e); paint(); });
+    }, e => {
+      if (e && String(e.code || '').indexOf('permission-denied') > -1) { stopListening(); showNoAccess(); return; }
+      status = 'error'; lastError = friendlyErr(e); paint();
+    });
   }
   function stopListening() { if (unsub) { unsub(); unsub = null; } firstSnap = true; }
 
@@ -174,6 +210,13 @@
     const big = parts.find(k => partText(k).length > MAX_PART);
     if (big) { status = 'error'; lastError = `“${big}” bölümü tek seferde gönderilemeyecek kadar büyük.`; paint(); return; }
     const batch = db.batch(), sent = {};
+    // Rol haritası Ekip listesinden türer: tek doğru kaynak data.people, kurallar da bunu okur.
+    if (parts.indexOf('people') > -1 && window.TT_ROLE === 'chair') {
+      const byUid = {};
+      (data.people || []).forEach(p => { if (p.uid) byUid[p.uid] = p.role || 'member'; });
+      if (window.TT_ROOT) byUid[window.TT_ROOT] = 'chair';
+      batch.set(db.collection(COL).doc(ROLE_DOC), { byUid });
+    }
     parts.forEach(k => {
       const s = partText(k);
       sent[k] = s;
@@ -234,11 +277,10 @@
       auth.onAuthStateChanged(u => {
         if (firstCheck) { clearTimeout(splashTimer); firstCheck = false; }
         user = u || null;
-        const admins = window.TT_ADMINS || [];
-        window.TT_ROLE = user && admins.length && admins.indexOf(user.uid) < 0 ? 'member' : 'admin';
-        if (typeof applyRole === 'function') applyRole();
-        if (user) { startListening(); removeAuthScreen(); hideSplash(); }
-        else { stopListening(); showAuthScreen(); }
+        window.TT_UID = user ? user.uid : '';
+        setRole(user && user.uid === window.TT_ROOT ? 'chair' : 'member');
+        if (user) { removeNoAccess(); startListening(); removeAuthScreen(); hideSplash(); }
+        else { stopListening(); removeNoAccess(); showAuthScreen(); }
         paint();
       }, () => hideSplashNow());
     } catch (e) { lastError = (e && e.message) || ''; status = 'error'; hideSplashNow(); }
