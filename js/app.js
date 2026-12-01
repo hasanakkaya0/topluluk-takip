@@ -37,8 +37,9 @@ const evOf = id => data.events.find(e => e.id === id);
 const ROLES = [['chair', 'Başkan'], ['board', 'Yönetim kurulu'], ['member', 'Komite']];
 const roleName = r => (ROLES.find(x => x[0] === r) || [])[1] || 'Komite';
 const myRole = () => window.TT_ROLE || 'chair';            // senkron yoksa tek kullanıcı: tam yetki
-const isChair = () => myRole() === 'chair';                 // Ekip, roller, yedek yükleme
-const isBoard = () => myRole() === 'chair' || myRole() === 'board'; // Listeler, kalıcı silmeler
+const isChair = () => myRole() === 'chair';   // Ayarlar'ın tamamı ve kalıcı silmeler
+// YK ile komite şu an aynı yetkide; aradaki fark "her YK kendi komitesinden sorumlu" modeliyle gelecek.
+const isBoard = () => myRole() === 'chair' || myRole() === 'board';
 function applyRole() {
   document.body.classList.toggle('not-chair', !isChair());
   document.body.classList.toggle('not-board', !isBoard());

@@ -227,14 +227,14 @@ test('yetki: komite üyesinde Ayarlar bölümleri ve kalıcı silmeler kapalı',
   assert.equal(a.w.document.body.classList.contains('not-chair'), true);
   assert.equal(a.w.document.body.classList.contains('not-board'), true);
   // Ekip başkana, Listeler ve Kayıt yönetim kuruluna özel; Görünüm herkeste
-  assert.deepEqual([...a.w.document.querySelectorAll('#dlgSettings .set-sec.chair-only h3')].map(h => h.textContent), ['Ekip']);
-  assert.deepEqual([...a.w.document.querySelectorAll('#dlgSettings .set-sec.board-only h3')].map(h => h.textContent), ['Listeler', 'Kayıt']);
-  assert.equal(a.w.document.querySelector('#dlgSettings .set-sec:not(.chair-only):not(.board-only) h3').textContent, 'Görünüm');
+  assert.deepEqual([...a.w.document.querySelectorAll('#dlgSettings .set-sec.chair-only h3')].map(h => h.textContent),
+    ['Ekip', 'Listeler', 'Kayıt']);
+  assert.equal(a.w.document.querySelector('#dlgSettings .set-sec:not(.chair-only) h3').textContent, 'Görünüm');
   // etkinlik silme düğmesi hiç çizilmiyor
   a.w.eval("openEvent('e1')");
   assert.equal(a.$('evDetail').querySelector('[data-edel]'), null);
   assert.ok(a.$('evDetail').querySelector('[data-earchive]'), 'arşivleme üyede de açık');
-  assert.match(a.$('evDetail').textContent.replace(/\s+/g, ' '), /yalnızca yönetim kurulu/);
+  assert.match(a.$('evDetail').textContent.replace(/\s+/g, ' '), /yalnızca başkan/);
   // kişi silme düğmesi de yok
   assert.equal(a.$('peopleList').querySelector('[data-pdel]'), null);
   assert.deepEqual(a.errors, []);
@@ -254,7 +254,7 @@ test('yetki: üye silme olayını zorlasa bile etkinlik silinmez', () => {
   assert.deepEqual(a.errors, []);
 });
 
-test('yetki: YK üyesi Listeler ve silmeyi kullanır, Ekip bölümüne giremez', () => {
+test('yetki: YK üyesi de Ayarlar ve silmeye giremez; fark komite modeliyle gelecek', () => {
   const a = boot(seed());
   const fake = withSync(a);
   signInMember(a, fake);
@@ -262,10 +262,9 @@ test('yetki: YK üyesi Listeler ve silmeyi kullanır, Ekip bölümüne giremez',
   fake.emit();
   assert.equal(a.get('isBoard()'), true);
   assert.equal(a.get('isChair()'), false);
-  assert.equal(a.w.document.body.classList.contains('not-board'), false);
   assert.equal(a.w.document.body.classList.contains('not-chair'), true);
   a.w.eval("openEvent('e1')");
-  assert.ok(a.$('evDetail').querySelector('[data-edel]'), 'YK etkinlik silebilir');
+  assert.equal(a.$('evDetail').querySelector('[data-edel]'), null, 'silme yalnızca başkanda');
   assert.equal(a.$('peopleList').querySelector('[data-prole]'), null, 'rol seçimi yalnızca başkanda');
   assert.deepEqual(a.errors, []);
 });

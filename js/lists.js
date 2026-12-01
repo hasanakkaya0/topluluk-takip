@@ -68,7 +68,7 @@ $('listsBox').addEventListener('click', e => {
   const b = e.target.closest('button');
   if (!b) return;
   if (b.hasAttribute('data-lreset')) {
-    if (!isBoard()) return;
+    if (!isChair()) return;
     const k = b.closest('[data-list]').dataset.list;
     if (confirm('Bu liste varsayılana dönsün mü? Eklediğin ve değiştirdiğin seçenekler gider.')) { data.config[k] = Store.defaultConfig()[k]; save(); }
     return;

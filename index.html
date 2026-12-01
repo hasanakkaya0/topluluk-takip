@@ -6,8 +6,8 @@
 <meta name="color-scheme" content="light dark">
 <title>Topluluk Takip</title>
 <link rel="icon" type="image/svg+xml" href="assets/logo.svg">
-<link rel="stylesheet" href="css/style.css?v=20261203">
-<script src="js/appearance.js?v=20261203"></script>
+<link rel="stylesheet" href="css/style.css?v=20261204">
+<script src="js/appearance.js?v=20261204"></script>
 </head>
 <body>
 <div id="splash" aria-hidden="true"><div class="sp-in">
@@ -159,7 +159,7 @@ setTimeout(function () { var s = document.getElementById('splash'); if (s && !wi
         <button class="btn">Ekle</button>
       </form>
     </section>
-    <section class="set-sec board-only"><h3>Listeler</h3>
+    <section class="set-sec chair-only"><h3>Listeler</h3>
       <p class="set-hint">Etkinlik tipleri, durumlar, evreler, sponsor türleri… hepsini buradan değiştirirsin. Adı değiştirince eski kayıtlar da yeni adla görünür. “Anlamı” durumun sonucunu belirler: Olumlu (anlaşıldı, onayladı, gerçekleşti) sayılara “tamamlanan” olarak yansır, Olumsuz (reddetti, iptal) saymaz.</p>
       <div id="listsBox"></div>
       <div class="set-row"><button type="button" class="btn-ghost" id="btnResetLists">Varsayılan listelere dön</button></div>
@@ -167,11 +167,11 @@ setTimeout(function () { var s = document.getElementById('splash'); if (s && !wi
     <section class="set-sec"><h3>Senkron</h3>
       <div id="syncBox"></div>
     </section>
-    <section class="set-sec board-only"><h3>Kayıt</h3>
+    <section class="set-sec chair-only"><h3>Kayıt</h3>
       <p class="set-hint">Veriler şu an yalnızca bu tarayıcıda saklanıyor. Yedek dosyası ile başka bir cihaza taşıyabilirsin.</p>
       <div class="set-row">
         <button type="button" class="btn-ghost" id="btnExport">Yedek indir</button>
-        <button type="button" class="btn-ghost chair-only" id="btnImport">Yedek yükle</button>
+        <button type="button" class="btn-ghost" id="btnImport">Yedek yükle</button>
         <input type="file" id="fileImport" accept=".json" hidden>
       </div>
     </section>
@@ -239,20 +239,20 @@ setTimeout(function () { var s = document.getElementById('splash'); if (s && !wi
   <footer><span class="sp"></span><button type="button" class="btn" id="keysClose">Kapat</button></footer>
 </dialog>
 
-<script src="js/store.js?v=20261203"></script>
-<script src="js/templates.js?v=20261203"></script>
-<script src="js/app.js?v=20261203"></script>
-<script src="js/events.js?v=20261203"></script>
-<script src="js/meetings.js?v=20261203"></script>
-<script src="js/lists.js?v=20261203"></script>
-<script src="js/quick.js?v=20261203"></script>
-<script src="js/extra.js?v=20261203"></script>
-<script src="js/boot.js?v=20261203"></script>
+<script src="js/store.js?v=20261204"></script>
+<script src="js/templates.js?v=20261204"></script>
+<script src="js/app.js?v=20261204"></script>
+<script src="js/events.js?v=20261204"></script>
+<script src="js/meetings.js?v=20261204"></script>
+<script src="js/lists.js?v=20261204"></script>
+<script src="js/quick.js?v=20261204"></script>
+<script src="js/extra.js?v=20261204"></script>
+<script src="js/boot.js?v=20261204"></script>
 <!-- Senkron (isteğe bağlı): js/firebase-config.js boşsa sync.js açılış ekranını hemen kaldırır ve sessizce devre dışı kalır. -->
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
-<script src="js/firebase-config.js?v=20261203"></script>
-<script src="js/sync.js?v=20261203"></script>
+<script src="js/firebase-config.js?v=20261204"></script>
+<script src="js/sync.js?v=20261204"></script>
 </body>
 </html>

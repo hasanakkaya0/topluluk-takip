@@ -9,9 +9,11 @@ service cloud.firestore {
     // someone's role in the app changes what the server itself allows — the app is not just
     // hiding buttons. Adding a member no longer means editing and redeploying these rules.
     //
-    //   chair  (başkan)          everything, including the team list and restoring a backup
-    //   board  (yönetim kurulu)  option lists, permanent deletes, downloading a backup
-    //   member (komite)          add and edit records; no settings, no permanent deletes
+    //   chair  (başkan)          everything: settings, the team list, backups, permanent deletes
+    //   board  (yönetim kurulu)  add and edit records; same as member for now. The difference
+    //                            arrives with the committee model, where each board member
+    //                            answers for their own committee.
+    //   member (komite)          add and edit records
     //
     // The root account below is always chair, whatever the map says, so a broken or deleted
     // roles document can never lock everyone out. Its uid is not a secret: knowing it grants
@@ -48,8 +50,7 @@ service cloud.firestore {
       allow read: if isMember();
       allow create, update: if isMember()
         && section in ['people', 'tasks', 'events', 'sponsors', 'speakers', 'meetings', 'expenses', 'config']
-        && (section != 'people' || isChair())
-        && (section != 'config' || isBoard())
+        && (section in ['people', 'config'] ? isChair() : true)
         && request.resource.data.keys().hasOnly(['data', 'writerId', 'updatedAt'])
         && request.resource.data.data is string
         && request.resource.data.data.size() < 900000
