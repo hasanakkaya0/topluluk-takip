@@ -7,7 +7,7 @@ const seed = () => ({
   people: [{ id: 'p1', name: 'Ayşe Yılmaz', title: 'Sponsorluk' }],
   events: [{ id: 'e1', title: 'Zirve', date: iso(20), type: 'buyuk', status: 'planlama', note: '', links: [] }],
   tasks: [], sponsors: [], speakers: [], meetings: [],
-  expenses: [{ id: 'x1', eventId: 'e1', title: 'Çanta', qty: 100, unit: 150, vat: 20, date: iso(-2), payerId: 'p1', note: '' }]
+  expenses: [{ id: 'x1', eventId: 'e1', title: 'Çanta', qty: 100, unit: 150, vat: 20, date: iso(-2), payer: 'a:topluluk', note: '' }]
 });
 
 const openExp = a => a.w.eval("openEvent('e1', 'expenses')");
@@ -25,7 +25,7 @@ test('harcama: adet × birim fiyat ve KDV doğru hesaplanır', () => {
   assert.match(t, /100 × ₺150,00/);
   assert.match(t, /KDV %20 · ₺3\.000,00/);
   assert.match(t, /₺18\.000,00/);
-  assert.match(t, /Ayşe Yılmaz ödedi/);
+  assert.match(t, /Topluluk hesabı ödedi/);
   assert.deepEqual(a.errors, []);
 });
 
@@ -100,5 +100,26 @@ test('harcama: eski veride (expenses yok) hatasız açılır', () => {
   openExp(a);
   assert.match(flat(a), /Harcama yok/);
   a.show('summary');
+  assert.deepEqual(a.errors, []);
+});
+
+test('harcama: kişi cebinden ödediyse geri ödeme takibi çıkar', () => {
+  const a = boot(seed());
+  a.w.eval("data.expenses[0].payer = 'p:p1'; openEvent('e1', 'expenses')");
+  const t = flat(a);
+  assert.match(t, /Ayşe Yılmaz ödedi/);
+  assert.match(t, /geri ödenecek/);
+  a.w.eval("data.expenses[0].repaid = true; render()");
+  assert.equal(/geri ödenecek/.test(flat(a)), false);
+  assert.deepEqual(a.errors, []);
+});
+
+test('hesap: Ayarlar listesinden silinince harcamada boşalır', () => {
+  const a = boot(seed());
+  a.w.eval("$('btnSettings').click()");
+  const row = a.w.document.querySelector('[data-list="accounts"] [data-lid="topluluk"]');
+  assert.ok(row, 'Hesaplar listesi Ayarlarda olmalı');
+  row.querySelector('[data-ldel]').click();
+  assert.equal(a.get('data.expenses[0].payer'), '');
   assert.deepEqual(a.errors, []);
 });

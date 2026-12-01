@@ -1,6 +1,7 @@
 // Ayarlar > Listeler: etkinlik tipleri, durumlar, evreler, sponsor türleri… hepsi içeriden özelleştirilir.
 // Kayıtlar listedeki öğeyi id ile tutar; ad değişince eski kayıtlar da yeni adla görünür.
 const LISTS = [
+  ['accounts', 'Hesaplar', false],
   ['meetingTypes', 'Toplantı tipleri', false],
   ['eventTypes', 'Etkinlik tipleri', false],
   ['eventStatuses', 'Etkinlik durumları', true],
@@ -18,15 +19,18 @@ const KIND_LABEL = { open: 'Süreçte', won: 'Olumlu sonuç', lost: 'Olumsuz son
 // Bir liste öğesini kullanan kayıtlar: [dizi, alan]
 const USAGE = {
   meetingTypes: ['meetings', 'typeId'],  eventTypes: ['events', 'type'], eventStatuses: ['events', 'status'], phases: ['tasks', 'phase'],
+  accounts: ['expenses', 'payer'],
   sponsorTypes: ['sponsors', 'typeId'], sponsorAreas: ['sponsors', 'areaId'], sponsorStatuses: ['sponsors', 'statusId'], speakerStatuses: ['speakers', 'statusId']
 };
 // Katkı türleri bir kayıtta birden fazla seçilebilir (dizi); diğer listeler tek değerdir.
-const usedBy = (key, id) => (key === 'sponsorContribs'
+const usedBy = (key, id) => (key === 'accounts' ? data.expenses.filter(r => r.payer === 'a:' + id)
+  : key === 'sponsorContribs'
   ? data.sponsors.filter(r => (r.contribIds || []).includes(id))
   : USAGE[key] ? data[USAGE[key][0]].filter(r => r[USAGE[key][1]] === id) : []); // şablon listeleri hiçbir kayıtta tutulmaz
 const clearUsage = (key, id, r) => {
   if (!USAGE[key] && key !== 'sponsorContribs') return;
-  if (key === 'sponsorContribs') r.contribIds = (r.contribIds || []).filter(c => c !== id);
+  if (key === 'accounts') r.payer = '';
+  else if (key === 'sponsorContribs') r.contribIds = (r.contribIds || []).filter(c => c !== id);
   else r[USAGE[key][1]] = '';
 };
 

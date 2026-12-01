@@ -359,7 +359,7 @@ test('takvim: gün okları ay sınırını aşar ve ay başlığı güncellenir'
 // ---------- etkinlik detayı, sponsor / konuşmacı, listeler ----------
 test('eski veri (config yok) varsayılan listelerle açılır', () => {
   const a = boot({ people: [], tasks: [] });
-  assert.equal(a.get('data.config.sponsorStatuses.length'), 6);
+  assert.equal(a.get('data.config.sponsorStatuses.length'), 7);
   assert.equal(a.get('data.config.speakerStatuses.length'), 5);
   assert.deepEqual(a.get('data.sponsors'), []);
   const n = a.get('Store.normalize({config:{sponsorTypes:[{id:"x",name:"Özel"}]}}).config');
@@ -458,13 +458,13 @@ test('sponsor: alana göre gruplanır; alan ve katkı özetleri reddedilenleri s
   a.get(`data.sponsors.push(
     {id:'a',eventId:'e1',company:'A',areaId:'fuaye',statusId:'anlasti',contribIds:['para']},
     {id:'b',eventId:'e1',company:'B',areaId:'fuaye',statusId:'red',contribIds:['para']},
-    {id:'c',eventId:'e1',company:'C',areaId:'etkinlik',statusId:'aday',contribIds:['urun','cekilis']},
+    {id:'c',eventId:'e1',company:'C',areaId:'ikram',statusId:'aday',contribIds:['urun','cekilis']},
     {id:'d',eventId:'e1',company:'D',statusId:'aday'})`);
   openEv(a, 'e1', 'sponsors');
   const heads = [...a.w.document.querySelectorAll('.evtab .panel>header h2')].map(n => n.textContent);
-  assert.deepEqual(heads, ['Sponsorlar', 'Fuaye', 'Etkinlik', 'Alan belirtilmemiş']);
+  assert.deepEqual(heads, ['Sponsorlar', 'Fuaye standı', 'İkram ve ürün', 'Alan belirtilmemiş']);
   const t = text(a);
-  assert.ok(t.includes('Fuaye 1 · Etkinlik 1')); // reddedilen B sayılmadı
+  assert.ok(t.includes('Fuaye standı 1 · İkram ve ürün 1')); // reddedilen B sayılmadı
   assert.ok(t.includes('Para 1') && t.includes('Ürün 1') && t.includes('Çekiliş ürünü 1'));
   assert.deepEqual([...a.w.document.querySelectorAll('li.rec .tt')].map(n => n.textContent), ['A', 'B', 'C', 'D']);
   a.w.document.querySelector('[data-recf="anlasti"]').click();
@@ -527,16 +527,16 @@ test('listeler: ad değişir, öğe eklenir, sıra değişir, kullanılan öğe 
   assert.equal(a.get('data.config.eventTypes.length'), 5);
   assert.equal(a.get('data.config.eventTypes[4].kind'), undefined); // tipin anlamı yok
   add('sponsorStatuses', 'Sözleşme');
-  assert.equal(a.get('data.config.sponsorStatuses[6].kind'), 'open'); // durum varsayılanı: süreçte
-  const kind = row('sponsorStatuses', a.get('data.config.sponsorStatuses[6].id')).querySelector('[data-lkind]');
+  assert.equal(a.get('data.config.sponsorStatuses[7].kind'), 'open'); // durum varsayılanı: süreçte
+  const kind = row('sponsorStatuses', a.get('data.config.sponsorStatuses[7].id')).querySelector('[data-lkind]');
   kind.value = 'won'; a.fire(kind, 'change');
-  assert.equal(a.get('kindOf("sponsorStatuses", data.config.sponsorStatuses[6].id)'), 'won');
+  assert.equal(a.get('kindOf("sponsorStatuses", data.config.sponsorStatuses[7].id)'), 'won');
   row('phases', 'tanitim').querySelector('[data-lmove="-1"]').click();
   assert.equal(a.get('data.config.phases[0].id'), 'tanitim');
-  a.get(`data.sponsors.push({id:'z',eventId:'e1',company:'Z',typeId:'ana',statusId:'aday'})`);
-  row('sponsorTypes', 'ana').querySelector('[data-ldel]').click();
+  a.get(`data.sponsors.push({id:'z',eventId:'e1',company:'Z',typeId:'bronz',statusId:'aday'})`);
+  row('sponsorTypes', 'bronz').querySelector('[data-ldel]').click();
   assert.equal(a.get('data.sponsors[0].typeId'), ''); // kullanılan öğe silinince kayıtta boşalır
-  assert.equal(a.get('data.config.sponsorTypes.some(x=>x.id==="ana")'), false);
+  assert.equal(a.get('data.config.sponsorTypes.some(x=>x.id==="bronz")'), false);
   a.$('btnResetLists').click();
   assert.equal(a.get('nameOf("sponsorTypes","altin")'), 'Altın');
   assert.equal(a.get('data.config.eventTypes.length'), 4);
@@ -551,7 +551,7 @@ test('listeler: durum anlamı sayıları belirler (özel "olumlu" durum onaylı 
 
 test('tüm görünümler yeni verilerle hatasız çizilir', () => {
   const a = boot(seed());
-  a.get(`data.sponsors.push({id:'a',eventId:'e1',company:'A',typeId:'ana',statusId:'aday',ownerId:'p1',nextDate:'${iso(1)}'}); data.speakers.push({id:'b',eventId:'e1',name:'B',statusId:'onay'})`);
+  a.get(`data.sponsors.push({id:'a',eventId:'e1',company:'A',typeId:'anasponsor',statusId:'aday',ownerId:'p1',nextDate:'${iso(1)}'}); data.speakers.push({id:'b',eventId:'e1',name:'B',statusId:'onay'})`);
   for (const tab of ['tasks', 'sponsors', 'speakers', 'links']) { openEv(a, 'e1', tab); }
   for (const v of ['summary', 'all', 'events', 'cal']) a.show(v);
   a.$('btnSettings').click();
@@ -601,7 +601,7 @@ test('etkinlik bölümleri: seçili segment işaretlenir, sayaçlar görünür, 
 
 test('listeler: alan ve katkı türleri özelleştirilir; silinen katkı kayıtlardan çıkar', () => {
   const a = boot(seed());
-  assert.equal(a.get('data.config.sponsorAreas.length'), 4); assert.equal(a.get('data.config.sponsorContribs.length'), 4);
+  assert.equal(a.get('data.config.sponsorAreas.length'), 8); assert.equal(a.get('data.config.sponsorContribs.length'), 7);
   a.get(`data.sponsors.push({id:'z',eventId:'e1',company:'Z',areaId:'fuaye',contribIds:['para','urun'],statusId:'aday'})`);
   const row = (key, id) => a.w.document.querySelector(`[data-list="${key}"] [data-lid="${id}"]`);
   row('sponsorContribs', 'para').querySelector('[data-ldel]').click();

@@ -27,7 +27,8 @@ const REC = {
     one: 'Harcama', title: r => r.title, defaults: { qty: 1, vat: 20 },
     fields: [['title', 'Ne alındı (ör. çanta, afiş, ikram)', 'text', true], ['qty', 'Adet', 'num'],
       ['unit', 'Birim fiyat (KDV hariç, ₺)', 'num'], ['vat', 'KDV (%)', 'num'],
-      ['date', 'Tarih', 'date'], ['payerId', 'Ödeyen', 'person'], ['note', 'Not', 'area']]
+      ['date', 'Tarih', 'date'], ['payer', 'Ödeyen', 'payer'], ['repaid', 'Geri ödendi', 'check'],
+      ['note', 'Not', 'area']]
   }
 };
 
@@ -43,6 +44,13 @@ function parseNum(v) {
   const n = parseFloat(s);
   return isFinite(n) ? n : 0;
 }
+// Ödeyen ya bir hesap ('a:<id>') ya da cebinden ödeyen bir kişi ('p:<id>').
+const payerName = v => {
+  const s = String(v || '');
+  return s.slice(0, 2) === 'a:' ? nameOf('accounts', s.slice(2))
+    : s.slice(0, 2) === 'p:' ? personName(s.slice(2)) : '';
+};
+const owesBack = x => String(x.payer || '').slice(0, 2) === 'p:' && !x.repaid;
 const expOf = ev => (data.expenses || []).filter(x => x.eventId === ev.id);
 const expCalc = x => {
   const net = (Number(x.qty) || 0) * (Number(x.unit) || 0), vat = net * (Number(x.vat) || 0) / 100;
@@ -313,7 +321,8 @@ function renderExpenses(ev) {
         <div class="meta"><span class="pill nodate">${num(x.qty)} × ${money(x.unit)}</span>
           <span class="pill nodate">KDV %${num(x.vat)} · ${money(c.vat)}</span>
           ${x.date ? `<span class="pill nodate">${fmt(x.date)}</span>` : ''}
-          ${hasPerson(x.payerId) ? `<span class="pill ev">${esc(personName(x.payerId))} ödedi</span>` : ''}</div>
+          ${payerName(x.payer) ? `<span class="pill ev">${esc(payerName(x.payer))} ödedi</span>` : ''}
+          ${owesBack(x) ? '<span class="pill soon">geri ödenecek</span>' : ''}</div>
         ${x.note ? `<div class="note">${esc(x.note)}</div>` : ''}</div>
       <b class="etot">${money(c.total)}</b>
       <div class="tact"><button data-rec-edit title="Düzenle">✎</button><button class="del" data-rec-del title="Sil">✕</button></div></li>`;
@@ -363,7 +372,12 @@ function openRec(kind, id) {
         '<small class="hint">Ayarlar › Listeler’den seçenek ekleyebilirsin.</small>'}</div></div>`;
     }
     let input;
-    if (type === 'num') input = `<input type="text" inputmode="decimal" data-f="${k}" value="${esc(v)}">`;
+    if (type === 'payer') input = `<select data-f="${k}"><option value="">—</option>
+      <optgroup label="Hesaptan">${cfgList('accounts').map(o =>
+        `<option value="a:${o.id}"${v === 'a:' + o.id ? ' selected' : ''}>${esc(o.name)}</option>`).join('')}</optgroup>
+      <optgroup label="Kişi cebinden">${data.people.map(pp =>
+        `<option value="p:${pp.id}"${v === 'p:' + pp.id ? ' selected' : ''}>${esc(pp.name)}</option>`).join('')}</optgroup></select>`;
+    else if (type === 'num') input = `<input type="text" inputmode="decimal" data-f="${k}" value="${esc(v)}">`;
     else if (type === 'area') input = `<textarea data-f="${k}">${esc(v)}</textarea>`;
     else if (type === 'date') input = `<input type="date" data-f="${k}" value="${esc(v)}">`;
     else if (type === 'person') input = `<select data-f="${k}"><option value="">—</option>${peopleOpts().replace(`value="${v}"`, `value="${v}" selected`)}</select>`;
