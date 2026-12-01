@@ -207,9 +207,10 @@ function renderSummary() {
         ${mtHtml ? `<section class="panel t-blue"><header><h2>Yaklaşan toplantılar</h2><span class="count">${mts.length}</span></header><ul class="upc">${mtHtml}</ul></section>` : ''}
         ${fuHtml}
         <section class="panel t-mint"><header><h2>Ekip yükü</h2><span class="count">${loads.filter(x => x.id !== '_none').length}</span></header>
-          <div class="lrows">${loadHtml || '<p class="hint">Henüz açık iş yok.</p>'}</div>
+          <div class="lrows">${loadHtml || `<p class="hint">${data.people.length ? 'Henüz açık iş yok.'
+            : 'Henüz kimse eklenmedi. Ayarlar › Ekip bölümünden başla.'}</p>`}</div>
           ${idle > 0 && loads.length ? `<p class="hint">${idle} kişide açık iş yok.</p>` : ''}
-          ${data.people.length ? '' : '<p class="hint">Sağ üstteki Ekip butonundan kişileri ekle.</p>'}
+
         </section>
       </div>
     </div>`;

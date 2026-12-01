@@ -72,9 +72,9 @@
     el.className = 'auth-bg';
     el.innerHTML = `<form class="auth" novalidate>
       <div class="auth-brand"><img src="assets/logo.svg" alt="" width="34" height="34"><b>Topluluk Takip</b></div>
-      <p class="auth-sub">Yönetim kurulu hesabınla gir. Tüm ekip aynı veriyi görür.</p>
+      <p class="auth-sub">Devam etmek için giriş yap.</p>
       <label class="fld"><span>Kullanıcı adı</span><input type="text" id="auE" autocomplete="username"
-        autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="ör. hasan_baskan" required></label>
+        autocapitalize="off" autocorrect="off" spellcheck="false" required></label>
       <label class="fld"><span>Şifre</span><input type="password" id="auP" autocomplete="current-password" required></label>
       <p class="auth-err" id="auErr" role="alert"></p>
       <button type="submit" class="btn" id="auGo">Giriş yap</button>
