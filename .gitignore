@@ -1,0 +1,11 @@
+# geliştirme araçları ve yerel notlar — depoya girmez
+.claude/
+CLAUDE.md
+node_modules/
+*.bak
+
+# kişisel / topluluk verisi asla depoya girmesin
+topluluk-takip-*.json
+*yedek*.json
+*.xlsx
+*.csv

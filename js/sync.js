@@ -1,0 +1,249 @@
+/* =====================================================================
+   Topluluk Takip — ekip içi senkron (Firebase Auth + Firestore)
+
+   Yapılandırılmışsa (js/firebase-config.js dolu) giriş ZORUNLU: sayfa, giriş
+   durumu netleşene kadar tam ekran açılış ekranının (#splash) arkasında kalır;
+   giriş yoksa yerini — arkası bir an bile görünmeden — giriş formu alır.
+   "Girmeden devam et" seçeneği yoktur, bilerek: veri ekibin, herkese açık değil.
+
+   Veriler düz JSON olarak Firestore'da durur (şifreleme yok). Güvenliği yalnızca
+   Firestore kuralları sağlar: firebase/firestore.rules içindeki uid listesindeki
+   hesaplar dışında kimse okuyup yazamaz. Depo herkese açık olsa da veri açık değildir.
+
+   Çakışma: veri tek bir belgede değil, bölüm bölüm (görevler, etkinlikler, sponsorlar…)
+   ayrı belgelerde durur. Böylece biri görevlerle, bir başkası sponsorlarla uğraşırken
+   birbirlerinin işini ezmezler. Aynı bölümü aynı anda iki kişi değiştirirse son yazan kazanır.
+   ===================================================================== */
+(function () {
+  'use strict';
+  const CFG = window.TT_FIREBASE;
+  const COL = 'topluluk';
+  const PARTS = ['people', 'tasks', 'events', 'sponsors', 'speakers', 'meetings', 'expenses', 'config'];
+  const DEVICE_KEY = 'topluluk-takip-cihaz';
+  // Firebase e-posta biçimi ister ama adresin gerçek olmasını aramaz: üyeler kullanıcı adı yazar,
+  // arkada bu alan adı eklenir. Hesaplar da konsolda "kullanici@topluluk-takip.local" diye açılır.
+  const USER_DOMAIN = 'topluluk-takip.local';
+  const BACKUP_KEY = 'topluluk-takip-yerel-yedek'; // buluttan ilk veri gelince yereli buraya kopyalar
+  const SPLASH_MAX_MS = 10000;   // bu sürede giriş durumu netleşmezse kullanıcıyı ekranda hapsetme
+  const PUSH_WAIT_MS = 2000;     // yazma sıklığını düşürmek için bekleme
+  const MAX_PART = 900000;       // bir bölüm için üst sınır (Firestore belge sınırının altında)
+
+  let auth = null, db = null, user = null;
+  let status = 'off', lastError = '', lastAt = 0;
+  let unsub = null, pushTimer = null, splashTimer = null, firstCheck = true, firstSnap = true, applying = false;
+  const lastSeen = {}; // bölüm -> en son yazılan/okunan JSON metni
+
+  const ready = () => !!(CFG && CFG.apiKey && window.firebase);
+  const toMail = v => (v.indexOf('@') > -1 ? v : v + '@' + USER_DOMAIN);
+  const toName = m => String(m || '').replace('@' + USER_DOMAIN, '');
+  const partText = k => JSON.stringify(data[k] === undefined ? (k === 'config' ? {} : []) : data[k]);
+  const changedParts = () => PARTS.filter(k => partText(k) !== lastSeen[k]);
+
+  function deviceId() {
+    try {
+      let id = localStorage.getItem(DEVICE_KEY);
+      if (!id) { id = 'd' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8); localStorage.setItem(DEVICE_KEY, id); }
+      return id;
+    } catch (e) { return 'd' + Math.random().toString(36).slice(2, 8); }
+  }
+  const myId = deviceId();
+
+  /* ---------------- açılış ve giriş ekranı ---------------- */
+  function hideSplash() {
+    const el = document.getElementById('splash');
+    if (!el || el.classList.contains('done')) return;
+    el.classList.add('done');
+    setTimeout(() => el.remove(), 450);
+  }
+  function hideSplashNow() { const el = document.getElementById('splash'); if (el) el.remove(); }
+  function showConnectError() {
+    const inner = document.querySelector('#splash .sp-in');
+    if (!inner) return;
+    inner.innerHTML = '<b>Bağlanılamadı</b><p class="sp-note">İnternet bağlantını kontrol et.</p>' +
+      '<button type="button" class="btn" id="spRetry">Yeniden dene</button>';
+    const r = document.getElementById('spRetry');
+    if (r) r.onclick = () => location.reload();
+  }
+  function removeAuthScreen() { const el = document.querySelector('.auth-bg'); if (el) el.remove(); }
+  function showAuthScreen() {
+    hideSplashNow();
+    if (document.querySelector('.auth-bg')) return;
+    const el = document.createElement('div');
+    el.className = 'auth-bg';
+    el.innerHTML = `<form class="auth" novalidate>
+      <div class="auth-brand"><img src="assets/logo.svg" alt="" width="34" height="34"><b>Topluluk Takip</b></div>
+      <p class="auth-sub">Yönetim kurulu hesabınla gir. Tüm ekip aynı veriyi görür.</p>
+      <label class="fld"><span>Kullanıcı adı</span><input type="text" id="auE" autocomplete="username"
+        autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="ör. hasan_baskan" required></label>
+      <label class="fld"><span>Şifre</span><input type="password" id="auP" autocomplete="current-password" required></label>
+      <p class="auth-err" id="auErr" role="alert"></p>
+      <button type="submit" class="btn" id="auGo">Giriş yap</button>
+      <button type="button" class="btn-ghost sm" id="auReset">Şifremi unuttum</button>
+    </form>`;
+    document.body.appendChild(el);
+    const q = s => el.querySelector(s);
+    const err = (t, ok) => { q('#auErr').textContent = t || ''; q('#auErr').classList.toggle('ok', !!ok); };
+    q('#auReset').onclick = () => {
+      const v = q('#auE').value.trim();
+      if (!v) { err('Önce kullanıcı adını yaz.'); q('#auE').focus(); return; }
+      // Kullanıcı adlı hesapların gerçek bir posta kutusu yok: sıfırlamayı yönetim konsoldan yapar.
+      if (v.indexOf('@') < 0) { err('Şifreni yönetimden sıfırlamasını iste.'); return; }
+      auth.sendPasswordResetEmail(v).then(() => err('Sıfırlama bağlantısı e-postana gönderildi.', true), x => err(friendlyErr(x)));
+    };
+    q('form').onsubmit = ev => {
+      ev.preventDefault();
+      const v = q('#auE').value.trim(), pass = q('#auP').value;
+      if (!v || !pass) { err('Kullanıcı adı ve şifreyi yaz.'); return; }
+      q('#auGo').disabled = true; err('');
+      auth.signInWithEmailAndPassword(toMail(v), pass)
+        .then(() => el.remove(), x => { q('#auGo').disabled = false; err(friendlyErr(x)); });
+    };
+    setTimeout(() => q('#auE').focus(), 50);
+  }
+  function friendlyErr(e) {
+    const code = (e && e.code) || '';
+    if (code.includes('invalid-credential') || code.includes('wrong-password') || code.includes('user-not-found'))
+      return 'Kullanıcı adı ya da şifre yanlış.';
+    if (code.includes('invalid-email')) return 'Kullanıcı adında boşluk ya da geçersiz karakter var.';
+    if (code.includes('too-many-requests')) return 'Çok fazla deneme oldu, biraz sonra tekrar dene.';
+    if (code.includes('network')) return 'İnternete ulaşılamadı.';
+    if (code.includes('permission-denied')) return 'Bu hesabın erişim izni yok. Hesabı ekleyen kişiye haber ver.';
+    return (e && e.message) || 'Bilinmeyen hata.';
+  }
+
+  /* ---------------- buluttan gelen ---------------- */
+  const safeParse = s => { try { return JSON.parse(s); } catch (e) { return undefined; } };
+  function backupLocal() {
+    try {
+      const cur = localStorage.getItem('topluluk-takip-v1');
+      if (cur && cur !== '{}') localStorage.setItem(BACKUP_KEY, cur);
+    } catch (e) { /* yoksay */ }
+  }
+  // Gelen bölümleri yerele uygular. Dönen değer: gerçekten değişen bölüm sayısı.
+  function applyParts(incoming) {
+    const keys = Object.keys(incoming);
+    if (!keys.length) return 0;
+    applying = true;
+    try {
+      keys.forEach(k => {
+        const v = safeParse(incoming[k]);
+        if (v !== undefined) data[k] = v;
+      });
+      data = Store.normalize(data);
+      keys.forEach(k => { lastSeen[k] = partText(k); });
+      Store.save(data);
+      if (typeof render === 'function') render();
+    } finally { applying = false; }
+    return keys.length;
+  }
+  function startListening() {
+    if (unsub) return;
+    unsub = db.collection(COL).onSnapshot(snap => {
+      const incoming = {};
+      snap.forEach(doc => {
+        if (PARTS.indexOf(doc.id) < 0) return;
+        const d = doc.data() || {};
+        if (typeof d.data !== 'string' || d.data === lastSeen[doc.id]) return;
+        if (d.writerId === myId) { lastSeen[doc.id] = d.data; return; } // kendi yazdığımız geri geldi
+        incoming[doc.id] = d.data;
+      });
+      if (firstSnap) {
+        firstSnap = false;
+        if (!snap.size) { pushNow(); return; }      // bulut boş: ilk cihaz veriyi yükler
+        backupLocal();                               // bulut kazanır; yereli yine de sakla
+        applyParts(incoming);
+        pushNow();                                   // bulutta olmayan bölümleri tamamla
+        return;
+      }
+      if (applyParts(incoming)) { lastAt = Date.now(); paint(); }
+    }, e => { status = 'error'; lastError = friendlyErr(e); paint(); });
+  }
+  function stopListening() { if (unsub) { unsub(); unsub = null; } firstSnap = true; }
+
+  /* ---------------- buluta gönderen ---------------- */
+  function schedulePush() {
+    if (!db || !user || applying) return;
+    clearTimeout(pushTimer);
+    pushTimer = setTimeout(pushNow, PUSH_WAIT_MS);
+  }
+  function pushNow() {
+    clearTimeout(pushTimer);
+    if (!db || !user) return;
+    const parts = changedParts();
+    if (!parts.length) { if (status !== 'ok') { status = 'ok'; paint(); } return; }
+    const big = parts.find(k => partText(k).length > MAX_PART);
+    if (big) { status = 'error'; lastError = `“${big}” bölümü tek seferde gönderilemeyecek kadar büyük.`; paint(); return; }
+    const batch = db.batch(), sent = {};
+    parts.forEach(k => {
+      const s = partText(k);
+      sent[k] = s;
+      batch.set(db.collection(COL).doc(k), { data: s, writerId: myId, updatedAt: firebase.firestore.FieldValue.serverTimestamp() });
+    });
+    status = 'sending'; paint();
+    batch.commit().then(() => {
+      Object.assign(lastSeen, sent);
+      lastAt = Date.now(); status = 'ok'; lastError = ''; paint();
+    }, e => { status = 'error'; lastError = friendlyErr(e); paint(); });
+  }
+
+  /* ---------------- Store.save kancası ---------------- */
+  const origSave = Store.save.bind(Store);
+  Store.save = d => { origSave(d); schedulePush(); };
+
+  /* ---------------- Ayarlar kartı ---------------- */
+  const WORD = { off: 'Kapalı', ok: 'Güncel', sending: 'Gönderiliyor…', error: 'Hata' };
+  function agoText() {
+    if (!lastAt) return '';
+    const s = Math.round((Date.now() - lastAt) / 1000);
+    return s < 60 ? 'az önce' : s < 3600 ? Math.round(s / 60) + ' dk önce' : Math.round(s / 3600) + ' saat önce';
+  }
+  function html() {
+    if (!ready()) {
+      return `<p class="set-hint">Senkron kurulmadı: veriler yalnızca bu tarayıcıda duruyor.
+        Kurmak için <code>js/firebase-config.js</code> dosyasını doldur.</p>`;
+    }
+    if (!user) return '<p class="set-hint">Giriş yapılmadı.</p>';
+    const pend = changedParts().length;
+    return `<div class="set-row"><span class="set-l">Hesap</span><b>${esc(toName(user.email) || '—')}</b></div>
+      <div class="set-row"><span class="set-l">Durum</span>
+        <b class="sy ${status}">${WORD[status] || status}${pend ? ` · ${pend} bölüm bekliyor` : ''}</b></div>
+      ${lastAt ? `<div class="set-row"><span class="set-l">Son alışveriş</span><b>${agoText()}</b></div>` : ''}
+      ${lastError ? `<p class="set-hint err">${esc(lastError)}</p>` : ''}
+      ${window.TT_ROLE === 'member' ? '<p class="set-hint">Komite üyesisin: kayıt ekleyip düzenleyebilirsin. Listeler, Ekip, yedek ve kalıcı silme yönetim kurulunda.</p>' : ''}
+      <p class="set-hint">Değişiklikler kendiliğinden gidip geliyor; onay sorulmuyor. Ekipten biri bir şey
+        değiştirdiğinde sende de anında görünür.</p>
+      <div class="set-row"><button type="button" class="btn-ghost" id="syOut">Çıkış yap</button></div>`;
+  }
+  function paint() {
+    const box = document.getElementById('syncBox');
+    if (!box) return;
+    box.innerHTML = html();
+    const out = document.getElementById('syOut');
+    if (out) out.onclick = () => { stopListening(); auth.signOut(); };
+  }
+
+  /* ---------------- başlangıç ---------------- */
+  function init() {
+    if (auth) return;
+    if (!ready()) { hideSplashNow(); status = 'off'; paint(); return; }
+    try {
+      firebase.initializeApp(CFG);
+      auth = firebase.auth();
+      db = firebase.firestore();
+      splashTimer = setTimeout(() => { if (firstCheck) showConnectError(); }, SPLASH_MAX_MS);
+      auth.onAuthStateChanged(u => {
+        if (firstCheck) { clearTimeout(splashTimer); firstCheck = false; }
+        user = u || null;
+        const admins = window.TT_ADMINS || [];
+        window.TT_ROLE = user && admins.length && admins.indexOf(user.uid) < 0 ? 'member' : 'admin';
+        if (typeof applyRole === 'function') applyRole();
+        if (user) { startListening(); removeAuthScreen(); hideSplash(); }
+        else { stopListening(); showAuthScreen(); }
+        paint();
+      }, () => hideSplashNow());
+    } catch (e) { lastError = (e && e.message) || ''; status = 'error'; hideSplashNow(); }
+  }
+
+  window.Sync = { init, html, paint, push: pushNow, changedParts, PARTS, state: () => ({ status, lastError, lastAt, user: user && user.email }) };
+  init();
+})();

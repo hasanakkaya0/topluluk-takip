@@ -1,0 +1,49 @@
+// Veri katmanı. Şimdilik localStorage; ileride Firebase'e geçerken SADECE bu dosya değişir.
+// Arayüz yalnızca Store.load() / Store.save(data) / Store.normalize(d) / Store.defaultConfig() çağırır.
+//
+// Veri şekli:
+//   people[]    {id, name, title}
+//   tasks[]     {id, title, assignee, due, status, eventId, phase, note, blockedBy (başka görevin id'si)}
+//   events[]    {id, title, date, type, status, note, links[{id,title,url}], archived (arşivdeyse true)}
+//   sponsors[]  {id, eventId, company, areaId, typeId, contribIds[], offer, statusId, ownerId, contact, contactInfo, lastDate, nextDate, note}
+//   speakers[]  {id, eventId, name, company, topic, sponsorId, statusId, ownerId, contactInfo, slot, needs, materials, nextDate, note}
+//   expenses[]  {id, eventId, title, qty (adet), unit (birim fiyat, KDV hariç), vat (KDV yüzdesi), date, payerId, note}
+//   meetings[]  {id, title, typeId, date, time (SS:DD, isteğe bağlı), eventId, presentIds[], agenda[{id,text}], notes, decisions[{id,text}]}  (aksiyonlar: tasks[].meetingId)
+//   config      içeriden özelleştirilen listeler (Ayarlar > Listeler). Durum listelerinde kind: open | won | lost
+const Store = (() => {
+  const KEY = 'topluluk-takip-v1';
+  const L = (id, name, kind) => (kind ? { id, name, kind } : { id, name });
+  const defaultConfig = () => ({
+    meetingTypes: [L('haftalik', 'Haftalık toplantı'), L('yk', 'YK toplantısı'), L('diger', 'Diğer')],
+    eventTypes: [L('buyuk', 'Büyük etkinlik'), L('workshop', 'Workshop'), L('seminer', 'Seminer / Panel'), L('sosyal', 'Sosyal etkinlik')],
+    eventStatuses: [L('planlama', 'Planlama', 'open'), L('hazirlik', 'Hazırlık', 'open'), L('tanitim', 'Tanıtım', 'open'),
+      L('gerceklesti', 'Gerçekleşti', 'won'), L('iptal', 'İptal', 'lost')],
+    phases: [L('hazirlik', 'Hazırlık'), L('tanitim', 'Tanıtım'), L('gun', 'Etkinlik günü'), L('sonrasi', 'Sonrası')],
+    sponsorTypes: [L('ana', 'Ana sponsor'), L('altin', 'Altın'), L('gumus', 'Gümüş'), L('destek', 'Destekçi')],
+    sponsorAreas: [L('fuaye', 'Fuaye'), L('etkinlik', 'Etkinlik'), L('konusmaci', 'Konuşmacı'), L('ikram', 'İkram')],
+    sponsorContribs: [L('para', 'Para'), L('urun', 'Ürün'), L('cekilis', 'Çekiliş ürünü'), L('hizmet', 'Hizmet')],
+    sponsorStatuses: [L('aday', 'Aday', 'open'), L('ilk', 'İlk temas', 'open'), L('gorusme', 'Görüşülüyor', 'open'),
+      L('teklif', 'Teklif gitti', 'open'), L('anlasti', 'Anlaşıldı', 'won'), L('red', 'Reddetti', 'lost')],
+    speakerStatuses: [L('aday', 'Aday', 'open'), L('davet', 'Davet edildi', 'open'), L('onay', 'Onayladı', 'won'),
+      L('red', 'Reddetti', 'lost'), L('yanit', 'Yanıt yok', 'lost')],
+    // Sponsor anlaşınca / konuşmacı onaylayınca açılması önerilen görevler (şablon)
+    sponsorTasks: [L('st1', 'Logo ve tanıtım metni iste'), L('st2', 'Fuaye / stant yerini ayarla'), L('st3', 'Protokol veya sözleşmeyi imzala'), L('st4', 'Teşekkür mesajı ve sertifika gönder')],
+    speakerTasks: [L('kt1', 'Biyografi ve fotoğraf iste'), L('kt2', 'Oturum saatini ve konusunu netleştir'), L('kt3', 'Ulaşım / konaklama ihtiyacını sor'), L('kt4', 'Sunum dosyasını iste'), L('kt5', 'Teşekkür mesajı gönder')]
+  });
+  // Eksik alanları tamamlar: eski veri ya da yedek dosyası hatasız açılır.
+  const normalize = d => {
+    const out = Object.assign({ people: [], tasks: [], events: [], sponsors: [], speakers: [], meetings: [], expenses: [] }, d && typeof d === 'object' ? d : {});
+    const def = defaultConfig(), saved = out.config && typeof out.config === 'object' ? out.config : {};
+    out.config = {};
+    for (const k in def) out.config[k] = Array.isArray(saved[k]) ? saved[k] : def[k];
+    return out;
+  };
+  return {
+    defaultConfig, normalize,
+    load() {
+      try { return normalize(JSON.parse(localStorage.getItem(KEY))); }
+      catch (e) { return normalize(null); }
+    },
+    save(data) { localStorage.setItem(KEY, JSON.stringify(data)); }
+  };
+})();

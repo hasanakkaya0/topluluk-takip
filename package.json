@@ -1,0 +1,15 @@
+{
+  "name": "topluluk-takip",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Istatistik ve Veri Bilimi Toplulugu icin gorev, etkinlik ve takvim takibi.",
+  "scripts": {
+    "test": "node --test tests/"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "devDependencies": {
+    "jsdom": "^25.0.1"
+  }
+}

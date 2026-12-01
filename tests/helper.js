@@ -1,0 +1,38 @@
+// Test yardımcısı: index.html'i jsdom'da açar, betikleri yükler.
+const { JSDOM } = require('jsdom');
+const fs = require('fs');
+const path = require('path');
+const root = path.join(__dirname, '..');
+const read = f => fs.readFileSync(path.join(root, f), 'utf8');
+
+function boot(seed) {
+  const html = read('index.html').replace(/<script src="[^"]+"><\/script>/g, '');
+  const dom = new JSDOM(html, { runScripts: 'outside-only', url: 'http://localhost/' });
+  const w = dom.window;
+  // jsdom <dialog>.showModal / close desteklemez: basit karşılık
+  const D = w.HTMLDialogElement && w.HTMLDialogElement.prototype;
+  if (D && !D.showModal) { D.showModal = function () { this.setAttribute('open', ''); }; D.close = function () { this.removeAttribute('open'); }; }
+  w.confirm = () => true;
+  w.prompt = () => 'deneme notu';
+  w.alert = () => {};
+  if (seed) w.localStorage.setItem('topluluk-takip-v1', JSON.stringify(seed));
+  const errors = [];
+  w.addEventListener('error', e => errors.push(e.message));
+  // let/const üst düzey tanımlarını eval'lar arasında paylaşmak için var'a çevir
+  for (const f of ['js/appearance.js', 'js/store.js', 'js/templates.js', 'js/app.js', 'js/events.js', 'js/meetings.js', 'js/lists.js', 'js/quick.js', 'js/extra.js', 'js/boot.js'])
+    w.eval(read(f).replace(/^(let|const) /gm, 'var '));
+  const $ = id => w.document.getElementById(id);
+  const fire = (el, type) => el.dispatchEvent(new w.Event(type, { bubbles: true, cancelable: true }));
+  const show = v => w.eval(`view='${v}'; render()`);
+  // jsdom nesnelerini düz JS'e çevirir (deepEqual için)
+  const get = expr => { const v = w.eval(expr); return v && typeof v === 'object' ? JSON.parse(JSON.stringify(v)) : v; };
+  return { w, $, fire, show, errors, get };
+}
+
+// Bugüne göre gün ofsetli YYYY-MM-DD
+function iso(offset = 0) {
+  const d = new Date(); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() + offset);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+module.exports = { boot, iso };

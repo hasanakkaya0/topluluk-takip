@@ -1,0 +1,247 @@
+// Ekip senkronu (Firebase Auth + Firestore). Gerçek Firebase yerine sahte bir katman kullanılır.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const path = require('path');
+const { boot, iso } = require('./helper');
+
+const SYNC = fs.readFileSync(path.join(__dirname, '..', 'js', 'sync.js'), 'utf8');
+const tick = () => new Promise(r => setImmediate(r));
+
+const seed = () => ({
+  people: [{ id: 'p1', name: 'Ayşe Yılmaz', title: 'Sponsorluk' }],
+  events: [{ id: 'e1', title: 'Zirve', date: iso(20), type: 'buyuk', status: 'planlama', note: '', links: [] }],
+  tasks: [{ id: 't1', title: 'Afiş bas', assignee: 'p1', due: iso(2), status: 'todo', eventId: 'e1' }],
+  sponsors: [], speakers: [], meetings: [], expenses: []
+});
+
+// Firestore + Auth yerine geçen en küçük sahte katman
+function fakeFirebase(w) {
+  const docs = new Map();
+  const fake = { cb: null, snapCb: null, errCb: null, docs };
+  const auth = {
+    onAuthStateChanged(cb) { fake.cb = cb; },
+    signOut() { fake.cb(null); return Promise.resolve(); },
+    signInWithEmailAndPassword(mail, pass) { fake.signIn = [mail, pass]; return Promise.resolve(); },
+    sendPasswordResetEmail(mail) { fake.reset = mail; return Promise.resolve(); }
+  };
+  const db = {
+    collection() {
+      return {
+        onSnapshot(cb, err) { fake.snapCb = cb; fake.errCb = err; return () => { fake.snapCb = null; }; },
+        doc: id => ({ _id: id })
+      };
+    },
+    batch() {
+      const w2 = [];
+      return { set: (ref, val) => w2.push([ref._id, val]), commit() { w2.forEach(([id, v]) => docs.set(id, v)); return Promise.resolve(); } };
+    }
+  };
+  const firestore = () => db;
+  firestore.FieldValue = { serverTimestamp: () => 'TS' };
+  w.firebase = { initializeApp() {}, auth: () => auth, firestore };
+  // onSnapshot'ın tetiklenmesi: buluttaki belgeleri dinleyiciye verir
+  fake.emit = () => fake.snapCb({ size: docs.size, forEach: f => docs.forEach((v, id) => f({ id, data: () => v })) });
+  fake.put = (id, obj, writerId) => docs.set(id, { data: JSON.stringify(obj), writerId: writerId || 'baska-cihaz', updatedAt: 'TS' });
+  return fake;
+}
+function withSync(a, configured = true) {
+  a.w.TT_ADMINS = ['BASKAN'];
+  a.w.TT_FIREBASE = configured
+    ? { apiKey: 'test', authDomain: 'x', projectId: 'x', storageBucket: 'x', messagingSenderId: 'x', appId: 'x' }
+    : { apiKey: '' };
+  const fake = configured ? fakeFirebase(a.w) : null;
+  a.w.eval(SYNC);
+  return fake;
+}
+const signIn = (a, fake) => fake.cb({ email: 'hasan_baskan@topluluk-takip.local', uid: 'BASKAN' });
+const signInMember = (a, fake) => fake.cb({ email: 'ayse@topluluk-takip.local', uid: 'UYE' });
+
+test('senkron: yapılandırılmamışsa açılış ekranı kalkar, uygulama yerelde çalışır', () => {
+  const a = boot(seed());
+  withSync(a, false);
+  assert.equal(a.$('splash'), null);
+  assert.equal(a.get('Sync.state().status'), 'off');
+  assert.match(a.$('syncBox').textContent, /Senkron kurulmadı/);
+  a.w.eval("data.tasks.push({id:'t9',title:'Yerel iş',status:'todo'}); save();");
+  assert.equal(a.get('data').tasks.length, 2);
+  assert.deepEqual(a.errors, []);
+});
+
+test('senkron: giriş yapılmadan giriş ekranı çıkar, sayfa arkada görünmez', () => {
+  const a = boot(seed());
+  const fake = withSync(a);
+  fake.cb(null);
+  const scr = a.w.document.querySelector('.auth-bg');
+  assert.ok(scr, 'giriş ekranı açılmalı');
+  assert.ok(scr.querySelector('#auE') && scr.querySelector('#auP'));
+  assert.equal(a.$('splash'), null, 'açılış ekranı giriş ekranına bırakmalı');
+  assert.equal(/Girmeden devam/.test(scr.textContent), false, '"girmeden devam" seçeneği olmamalı');
+  signIn(a, fake);
+  assert.equal(a.w.document.querySelector('.auth-bg'), null);
+  assert.deepEqual(a.errors, []);
+});
+
+test('senkron: bulut boşsa yerel veri buluta yüklenir', async () => {
+  const a = boot(seed());
+  const fake = withSync(a);
+  signIn(a, fake);
+  fake.emit(); // boş bulut
+  await tick();
+  assert.deepEqual([...fake.docs.keys()].sort(), ['config', 'events', 'expenses', 'meetings', 'people', 'speakers', 'sponsors', 'tasks']);
+  assert.match(fake.docs.get('tasks').data, /Afiş bas/);
+  assert.equal(a.get('Sync.state().status'), 'ok');
+  assert.deepEqual(a.errors, []);
+});
+
+test('senkron: buluttan gelen değişiklik yerele işlenir ve ekran yenilenir', async () => {
+  const a = boot(seed());
+  const fake = withSync(a);
+  signIn(a, fake);
+  fake.emit();
+  await tick();
+  a.show('all');
+  fake.put('tasks', [{ id: 't5', title: 'Başka cihazdan gelen iş', assignee: '', due: '', status: 'todo', eventId: '' }]);
+  fake.emit();
+  await tick();
+  assert.equal(a.get('data').tasks.length, 1);
+  assert.equal(a.get('data').tasks[0].title, 'Başka cihazdan gelen iş');
+  assert.match(a.$('list').textContent, /Başka cihazdan gelen iş/);
+  assert.deepEqual(a.errors, []);
+});
+
+test('senkron: başka bölüm uzaktan gelince benim bölümümdeki değişiklik ezilmez', async () => {
+  const a = boot(seed());
+  const fake = withSync(a);
+  signIn(a, fake);
+  fake.emit();
+  await tick();
+  // ben sponsor ekliyorum (henüz gönderilmedi), aynı anda uzaktan görev geliyor
+  a.w.eval("data.sponsors.push({id:'s9',eventId:'e1',company:'Benim sponsorum',statusId:'aday'});");
+  fake.put('tasks', [{ id: 't5', title: 'Uzak iş', assignee: '', due: '', status: 'todo', eventId: '' }]);
+  fake.emit();
+  await tick();
+  assert.equal(a.get('data').sponsors.length, 1, 'yerel sponsor durmalı');
+  assert.equal(a.get('data').sponsors[0].company, 'Benim sponsorum');
+  assert.equal(a.get('data').tasks[0].title, 'Uzak iş');
+  // bekleyen bölüm yalnızca sponsors
+  assert.deepEqual(a.get('Sync.changedParts()'), ['sponsors']);
+  a.w.eval('Sync.push()');
+  await tick();
+  assert.match(fake.docs.get('sponsors').data, /Benim sponsorum/);
+  assert.deepEqual(a.get('Sync.changedParts()'), []);
+  assert.deepEqual(a.errors, []);
+});
+
+test('senkron: yalnızca değişen bölüm gönderilir', async () => {
+  const a = boot(seed());
+  const fake = withSync(a);
+  signIn(a, fake);
+  fake.emit();
+  await tick();
+  const before = fake.docs.get('people');
+  a.w.eval("data.tasks[0].title = 'Afiş basıldı'; Sync.push();");
+  await tick();
+  assert.equal(fake.docs.get('people'), before, 'değişmeyen bölüm yeniden yazılmamalı');
+  assert.match(fake.docs.get('tasks').data, /Afiş basıldı/);
+  assert.deepEqual(a.errors, []);
+});
+
+test('senkron: çıkış yapınca giriş ekranı geri gelir', async () => {
+  const a = boot(seed());
+  const fake = withSync(a);
+  signIn(a, fake);
+  fake.emit();
+  await tick();
+  assert.match(a.$('syncBox').textContent, /hasan_baskan/);
+  assert.equal(/topluluk-takip\.local/.test(a.$('syncBox').textContent), false, 'alan adı kullanıcıya gösterilmez');
+  a.$('syncBox').querySelector('#syOut').click();
+  await tick();
+  assert.ok(a.w.document.querySelector('.auth-bg'));
+  assert.deepEqual(a.errors, []);
+});
+
+test('giriş: kullanıcı adı yazılır, alan adını uygulama ekler', async () => {
+  const a = boot(seed());
+  const fake = withSync(a);
+  fake.cb(null);
+  const scr = a.w.document.querySelector('.auth-bg');
+  assert.match(scr.textContent, /Kullanıcı adı/);
+  assert.equal(scr.querySelector('#auE').type, 'text');
+  scr.querySelector('#auE').value = 'hasan_baskan';
+  scr.querySelector('#auP').value = 'sifre123';
+  scr.querySelector('form').dispatchEvent(new a.w.Event('submit', { cancelable: true }));
+  assert.deepEqual(fake.signIn, ['hasan_baskan@topluluk-takip.local', 'sifre123']);
+  // gerçek e-posta yazan olursa olduğu gibi kullanılır
+  scr.querySelector('#auE').value = 'biri@metu.edu.tr';
+  scr.querySelector('form').dispatchEvent(new a.w.Event('submit', { cancelable: true }));
+  assert.equal(fake.signIn[0], 'biri@metu.edu.tr');
+  assert.deepEqual(a.errors, []);
+});
+
+test('giriş: kullanıcı adlı hesapta şifre sıfırlama e-postası gönderilmez', () => {
+  const a = boot(seed());
+  const fake = withSync(a);
+  fake.cb(null);
+  const scr = a.w.document.querySelector('.auth-bg');
+  scr.querySelector('#auE').value = 'hasan_baskan';
+  scr.querySelector('#auReset').click();
+  assert.equal(fake.reset, undefined, 'sahte adrese posta gönderilmemeli');
+  assert.match(scr.querySelector('#auErr').textContent, /yönetimden/i);
+  assert.deepEqual(a.errors, []);
+});
+
+// ---------- yetki ----------
+test('yetki: senkron kapalıyken her şey açık', () => {
+  const a = boot(seed());
+  withSync(a, false);
+  assert.equal(a.get('isAdmin()'), true);
+  assert.equal(a.w.document.body.classList.contains('not-admin'), false);
+  a.w.eval("openEvent('e1')");
+  assert.ok(a.$('evDetail').querySelector('[data-edel]'), 'silme düğmesi olmalı');
+});
+
+test('yetki: başkan girince Ayarlar ve silme açık', () => {
+  const a = boot(seed());
+  const fake = withSync(a);
+  signIn(a, fake);
+  assert.equal(a.get('isAdmin()'), true);
+  assert.equal(a.w.document.body.classList.contains('not-admin'), false);
+  a.w.eval("openEvent('e1')");
+  assert.ok(a.$('evDetail').querySelector('[data-edel]'));
+  assert.ok(a.$('peopleList').querySelector('[data-pdel]'));
+});
+
+test('yetki: üye girince Ayarlar bölümleri ve kalıcı silmeler kapalı', () => {
+  const a = boot(seed());
+  const fake = withSync(a);
+  signInMember(a, fake);
+  assert.equal(a.get('isAdmin()'), false);
+  assert.equal(a.w.document.body.classList.contains('not-admin'), true);
+  // Ayarlar'da Ekip / Listeler / Kayıt gizli, Görünüm ve Senkron açık
+  const hidden = [...a.w.document.querySelectorAll('#dlgSettings .set-sec.admin-only h3')].map(h => h.textContent);
+  assert.deepEqual(hidden, ['Ekip', 'Listeler', 'Kayıt']);
+  assert.equal(a.w.document.querySelector('#dlgSettings .set-sec:not(.admin-only) h3').textContent, 'Görünüm');
+  // etkinlik silme düğmesi hiç çizilmiyor
+  a.w.eval("openEvent('e1')");
+  assert.equal(a.$('evDetail').querySelector('[data-edel]'), null);
+  assert.ok(a.$('evDetail').querySelector('[data-earchive]'), 'arşivleme üyede de açık');
+  assert.match(a.$('evDetail').textContent.replace(/\s+/g, ' '), /yalnızca yönetim kurulu/);
+  // kişi silme düğmesi de yok
+  assert.equal(a.$('peopleList').querySelector('[data-pdel]'), null);
+  assert.deepEqual(a.errors, []);
+});
+
+test('yetki: üye silme olayını zorlasa bile etkinlik silinmez', () => {
+  const a = boot(seed());
+  const fake = withSync(a);
+  signInMember(a, fake);
+  a.w.eval("openEvent('e1')");
+  // düğme yokmuş gibi davranıp olayı elle tetikle
+  const fakeBtn = a.w.document.createElement('button');
+  fakeBtn.setAttribute('data-edel', 'e1');
+  a.$('evDetail').appendChild(fakeBtn);
+  fakeBtn.click();
+  assert.equal(a.get('data').events.length, 1, 'etkinlik durmalı');
+  assert.deepEqual(a.errors, []);
+});

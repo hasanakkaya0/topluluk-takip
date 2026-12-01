@@ -1,0 +1,52 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Only the board members listed here can read or write anything.
+    // Each account is created in Firebase Console > Authentication > Users; its uid is
+    // pasted below, then the rules are deployed with:
+    //   npx --yes firebase-tools deploy --only firestore:rules --project <project-id>
+    // Anyone else who signs in gets a uid that is not on this list and reaches nothing.
+    // The source repository is public; the data is not. These rules are the only thing
+    // protecting it, so never loosen them to "request.auth != null".
+    function isMember() {
+      return request.auth != null
+        && request.auth.uid in [
+          'gWjvNr6FLIW0jeuH3YxCLx1q8cv2'  // hasan_baskan (yk)
+          // committee members are added here only
+        ];
+    }
+
+    // Executive board members. Only these accounts may change the two sections that configure
+    // the app for everyone (the member list and the customisable option lists), and only they
+    // may delete. Accounts listed in isMember() but not here are committee members: they can
+    // add and edit records but cannot reconfigure the app.
+    function isBoard() {
+      return request.auth != null
+        && request.auth.uid in [
+          'gWjvNr6FLIW0jeuH3YxCLx1q8cv2'  // hasan_baskan
+        ];
+    }
+
+    // The data is split into one document per section (people, tasks, events, sponsors,
+    // speakers, meetings, expenses, config) so two people editing different sections do
+    // not overwrite each other.
+    match /topluluk/{section} {
+      allow read: if isMember();
+      allow create, update: if isMember()
+        && (!(section in ['people', 'config']) || isBoard())
+        && section in ['people', 'tasks', 'events', 'sponsors', 'speakers', 'meetings', 'expenses', 'config']
+        && request.resource.data.keys().hasOnly(['data', 'writerId', 'updatedAt'])
+        && request.resource.data.data is string
+        && request.resource.data.data.size() < 900000
+        && request.resource.data.writerId is string
+        && request.resource.data.writerId.size() < 100;
+      allow delete: if isBoard();
+    }
+
+    // Nothing else is reachable, by anyone.
+    match /{other=**} {
+      allow read, write: if false;
+    }
+  }
+}

@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>Topluluk Takip</title>
+<link rel="icon" type="image/svg+xml" href="assets/logo.svg">
+<link rel="stylesheet" href="css/style.css?v=20261201">
+<script src="js/appearance.js?v=20261201"></script>
+</head>
+<body>
+<div id="splash" aria-hidden="true"><div class="sp-in">
+  <img class="sp-logo" src="assets/logo.svg" alt="" width="52" height="52">
+  <b>Topluluk Takip</b><span class="sp-bar"><i></i></span>
+</div></div>
+<script>/* sync.js hiç yüklenemezse kullanıcıyı açılış ekranında bırakma */
+setTimeout(function () { var s = document.getElementById('splash'); if (s && !window.Sync) s.remove(); }, 12000);</script>
+
+<header class="topbar"><div class="wrap">
+  <div class="tb-row">
+    <div class="brand">
+      <svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7c6cf6"/><stop offset="1" stop-color="#4a8af0"/></linearGradient></defs><rect width="32" height="32" rx="9" fill="url(#lg)"/><path d="M8 22V14M14 22V9M20 22v-6M26 22V12" stroke="#fff" stroke-width="2.6" stroke-linecap="round" fill="none" transform="translate(-1 0)"/></svg>
+      <span>Topluluk Takip</span>
+    </div>
+    <div class="tb-tools">
+      <button id="btnQuick" class="qbtn" type="button" title="Hızlı ekle (N)"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>Hızlı ekle</span></button>
+      <button id="btnFind" class="nav-ico" type="button" title="Ara (Ctrl+K)" aria-label="Ara"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg></button>
+    </div>
+    <nav class="seg" aria-label="Görünüm">
+      <button id="tabSummary" aria-selected="true"><svg class="ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="3" width="8" height="5" rx="1.5"/><rect x="13" y="11" width="8" height="10" rx="1.5"/><rect x="3" y="14" width="8" height="7" rx="1.5"/></svg><span>Özet</span></button>
+      <button id="tabAll" aria-selected="false"><svg class="ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="3"/><path d="M8 12.5l3 3 5-6"/></svg><span>Görevler</span></button>
+      <button id="tabEvents" aria-selected="false"><svg class="ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/></svg><span>Etkinlikler</span></button>
+      <button id="tabMeetings" aria-selected="false"><svg class="ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M16 5.2a3 3 0 0 1 0 5.6M18 14.3c1.8.8 3 2.6 3 4.7"/></svg><span>Toplantılar</span></button>
+      <button id="tabCal" aria-selected="false"><svg class="ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2.5"/><path d="M3 10h18M8 3v4M16 3v4"/></svg><span>Takvim</span></button>
+      <button id="tabDir" aria-selected="false"><svg class="ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5h12.5a1 1 0 0 1 1 1v15a1 1 0 0 1-1 1H6z"/><path d="M4 7h2M4 12h2M4 17h2"/><circle cx="12.5" cy="10" r="2"/><path d="M9.3 16c0-1.8 1.4-3.2 3.2-3.2s3.2 1.4 3.2 3.2"/></svg><span>Rehber</span></button>
+      <button id="tabSettings" class="side-only" type="button"><svg class="ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg><span>Ayarlar</span></button>
+    </nav>
+    <span class="tb-spacer"></span>
+    <div class="sig"><span class="sig-av" aria-hidden="true">HA</span><span class="sig-txt"><small>Geliştiren</small><b>Hasan Akkaya</b></span></div>
+    <div class="sig-links"><a href="https://github.com/hasanakkaya0" target="_blank" rel="noopener" title="GitHub" aria-label="GitHub"><svg viewBox="0 0 24 24" width="17" height="17" fill="currentColor" aria-hidden="true"><path d="M12 .5a11.5 11.5 0 0 0-3.64 22.41c.58.1.79-.25.79-.56v-2c-3.2.7-3.88-1.37-3.88-1.37-.53-1.33-1.28-1.69-1.28-1.69-1.05-.71.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.29 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.8 1.19 1.83 1.19 3.09 0 4.42-2.7 5.39-5.26 5.68.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 12 .5z"/></svg></a><a href="https://www.linkedin.com/in/hasanakkaya0" target="_blank" rel="noopener" title="LinkedIn" aria-label="LinkedIn"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M20.45 20.45h-3.56v-5.57c0-1.33-.02-3.04-1.85-3.04-1.85 0-2.14 1.45-2.14 2.94v5.67H9.35V9h3.41v1.56h.05c.48-.9 1.64-1.85 3.37-1.85 3.6 0 4.27 2.37 4.27 5.46v6.28zM5.34 7.43a2.06 2.06 0 1 1 0-4.13 2.06 2.06 0 0 1 0 4.13zM7.12 20.45H3.56V9h3.56v11.45zM22.22 0H1.77C.79 0 0 .77 0 1.73v20.54C0 23.23.79 24 1.77 24h20.45c.98 0 1.78-.77 1.78-1.73V1.73C24 .77 23.2 0 22.22 0z"/></svg></a></div>
+    <div class="actions">
+      <button id="btnKeys" class="nav-ico" type="button" title="Klavye kısayolları (?)" aria-label="Klavye kısayolları"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><rect x="2.5" y="6" width="19" height="12" rx="2.5"/><path d="M6 9.5h.01M9.5 9.5h.01M13 9.5h.01M16.5 9.5h.01M6 13h.01M18 13h.01M9.5 13h5"/></svg></button>
+      <button id="themeBtn" class="nav-ico" aria-label="Açık / koyu tema" title="Tema"></button>
+      <button id="btnSettings" class="btn-ghost" title="Ayarlar" aria-label="Ayarlar"><svg class="gear" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="2.2"/><path d="M8 1.5v1.7M8 12.8v1.7M1.5 8h1.7M12.8 8h1.7M3.4 3.4l1.2 1.2M11.4 11.4l1.2 1.2M3.4 12.6l1.2-1.2M11.4 4.6l1.2-1.2"/></svg><span class="lbl">Ayarlar</span></button>
+    </div>
+  </div>
+  <div class="tb-row dh">
+    <div class="datehead"><h1 id="dhTitle"></h1><span class="sub" id="dhSub"></span></div>
+    <span class="tb-spacer"></span>
+    <div class="stat" id="dhStat"></div>
+    <div class="navbtns" id="calNavBtns" hidden>
+      <button id="calPrev" class="nav-ico" aria-label="Önceki ay">‹</button>
+      <button id="calToday" class="today-btn">Bugün</button>
+      <button id="calNext" class="nav-ico" aria-label="Sonraki ay">›</button>
+    </div>
+  </div>
+</div></header>
+
+<main class="wrap">
+  <section id="viewSummary"><div id="summaryBox"></div></section>
+
+  <section id="viewAll" hidden>
+    <div class="panel t-lilac">
+      <header><h2>Görevler</h2><span class="count" id="summary"></span></header>
+      <form id="taskForm" class="addrow top">
+        <input id="fTitle" type="text" class="grow" placeholder="Yeni görev…" required>
+        <select id="fEvent"></select>
+        <select id="fAssignee"></select>
+        <input id="fDue" type="date">
+        <button type="submit" class="btn">Ekle</button>
+      </form>
+      <div class="tfind">
+        <select id="filterPerson"></select>
+        <select id="filterEvent"></select>
+        <select id="filterStatus">
+          <option value="">Tüm durumlar</option>
+          <option value="todo">Yapılacak</option>
+          <option value="doing">Yapılıyor</option>
+          <option value="done">Bitti</option>
+        </select>
+      </div>
+      <ul id="list" class="tasks"></ul>
+    </div>
+  </section>
+
+  <section id="viewEvents" hidden>
+    <div class="panel t-lilac" style="margin-bottom:18px">
+      <header><h2>Yeni etkinlik</h2></header>
+      <form id="eventForm" class="addrow top" style="border-bottom:0">
+        <input id="eTitle" type="text" class="grow" placeholder="Etkinlik adı (ör. Veri Bilimi Zirvesi)" required>
+        <input id="eDate" type="date" title="Etkinlik tarihi">
+        <select id="eType" title="Etkinlik tipi"></select>
+        <select id="eTemplate" title="Şablon"></select>
+        <button type="submit" class="btn">Etkinlik ekle</button>
+      </form>
+    </div>
+    <div class="chips" id="evChips" style="margin-bottom:14px"></div>
+    <div id="eventList"></div>
+  </section>
+
+  <section id="viewEvent" hidden><div id="evDetail"></div></section>
+
+  <section id="viewMeetings" hidden>
+    <div class="panel t-lilac" style="margin-bottom:18px">
+      <header><h2>Yeni toplantı</h2></header>
+      <form id="meetingForm" class="addrow top" style="border-bottom:0">
+        <input id="mTitle" type="text" class="grow" placeholder="Başlık (boş bırakırsan tipi yazılır)">
+        <input id="mDate" type="date" title="Toplantı tarihi">
+        <input id="mTime" type="time" title="Toplantı saati (isteğe bağlı)">
+        <select id="mType" title="Toplantı tipi"></select>
+        <button type="submit" class="btn">Toplantı ekle</button>
+      </form>
+    </div>
+    <div id="meetingList"></div>
+  </section>
+
+  <section id="viewMeeting" hidden><div id="mtDetail"></div></section>
+
+  <section id="viewCal" hidden>
+    <div class="grid2 calwrap">
+      <div class="panel t-lilac">
+        <header><h2>Takvim</h2><span class="count"><select id="calPerson"></select></span></header>
+        <div id="calGrid" class="mo-grid"></div>
+        <div id="calAgenda"></div>
+      </div>
+      <section class="panel t-blue" id="calDayPanel"></section>
+    </div>
+  </section>
+
+  <section id="viewDir" hidden>
+    <div class="panel t-lilac" style="margin-bottom:18px">
+      <header><h2>Rehber</h2><span class="count" id="dirCount"></span></header>
+      <div class="tfind"><input id="dirQ" type="search" class="grow" placeholder="İsim, şirket, e-posta, telefon…" aria-label="Rehberde ara"></div>
+      <div class="chips pad" id="dirChips" style="padding-bottom:14px"></div>
+    </div>
+    <div id="dirBox"></div>
+  </section>
+</main>
+<footer class="sigfoot wrap">Topluluk Takip · geliştiren <b>Hasan Akkaya</b> · <a href="https://github.com/hasanakkaya0" target="_blank" rel="noopener">GitHub</a> · <a href="https://www.linkedin.com/in/hasanakkaya0" target="_blank" rel="noopener">LinkedIn</a></footer>
+
+<dialog id="dlgSettings" class="wide">
+  <header><h2>Ayarlar</h2><button type="button" class="x" id="btnCloseSettings" aria-label="Kapat">×</button></header>
+  <div class="body">
+    <section class="set-sec"><h3>Görünüm</h3>
+      <div class="set-row"><span class="set-l">Tema</span><div class="opts" id="sTheme"></div></div>
+      <div class="set-row"><span class="set-l">Palet</span><div class="pals" id="sPal"></div></div>
+      <p class="set-hint">Her palet açık ve koyu temayla çalışır.</p>
+      <div class="set-row"><span class="set-l">Yazı boyutu</span><div class="opts" id="sFs"></div></div>
+      <div class="set-row"><span class="set-l">Yerleşim</span><div class="opts" id="sDens"></div></div>
+      <p class="set-hint">Görünüm ayarları yalnız bu cihazda geçerli ve hemen uygulanır.</p>
+    </section>
+    <section class="set-sec admin-only"><h3>Ekip</h3>
+      <p class="set-hint">Kişiyi isim ve ünvanıyla ekle. Değiştirmek için kişiyi silip yeniden ekle; işleri “Atanmadı” olur.</p>
+      <ul class="set-list" id="peopleList"></ul>
+      <form id="personForm">
+        <input id="pName" type="text" placeholder="İsim" required>
+        <input id="pTitle" type="text" placeholder="Ünvan (ör. Sponsorluk Koord.)">
+        <button class="btn">Ekle</button>
+      </form>
+    </section>
+    <section class="set-sec admin-only"><h3>Listeler</h3>
+      <p class="set-hint">Etkinlik tipleri, durumlar, evreler, sponsor türleri… hepsini buradan değiştirirsin. Adı değiştirince eski kayıtlar da yeni adla görünür. “Anlamı” durumun sonucunu belirler: Olumlu (anlaşıldı, onayladı, gerçekleşti) sayılara “tamamlanan” olarak yansır, Olumsuz (reddetti, iptal) saymaz.</p>
+      <div id="listsBox"></div>
+      <div class="set-row"><button type="button" class="btn-ghost" id="btnResetLists">Varsayılan listelere dön</button></div>
+    </section>
+    <section class="set-sec"><h3>Senkron</h3>
+      <div id="syncBox"></div>
+    </section>
+    <section class="set-sec admin-only"><h3>Kayıt</h3>
+      <p class="set-hint">Veriler şu an yalnızca bu tarayıcıda saklanıyor. Yedek dosyası ile başka bir cihaza taşıyabilirsin.</p>
+      <div class="set-row">
+        <button type="button" class="btn-ghost" id="btnExport">Yedek indir</button>
+        <button type="button" class="btn-ghost" id="btnImport">Yedek yükle</button>
+        <input type="file" id="fileImport" accept=".json" hidden>
+      </div>
+    </section>
+    <section class="set-sec"><h3>Hakkında</h3>
+      <p class="set-hint">Topluluk Takip · İstatistik ve Veri Bilimi Topluluğu için görev, etkinlik ve takvim takibi.</p>
+    </section>
+  </div>
+  <footer><span class="sp"></span><button type="button" class="btn" id="btnDoneSettings">Kapat</button></footer>
+</dialog>
+
+<dialog id="dlgRec" class="wide">
+  <form id="recForm">
+    <header><h2 id="recTitle">Kayıt</h2><button type="button" class="x" id="recX" aria-label="Kapat">×</button></header>
+    <div class="body" id="recBody"></div>
+    <footer><button type="submit" class="btn">Kaydet</button><button type="button" class="btn-ghost" id="recCancel">Vazgeç</button></footer>
+  </form>
+</dialog>
+
+<dialog id="dlgNote">
+  <form id="noteForm">
+    <header><h2 id="noteTitle">Not</h2><button type="button" class="x" id="noteX" aria-label="Kapat">×</button></header>
+    <div class="body"><textarea id="noteText" rows="5" placeholder="Bu göreve not ekle…"></textarea></div>
+    <footer>
+      <button type="submit" class="btn">Kaydet</button>
+      <button type="button" class="btn-ghost" id="noteCancel">Vazgeç</button>
+      <span class="sp"></span>
+      <button type="button" class="btn-ghost danger" id="noteDel">Notu sil</button>
+    </footer>
+  </form>
+</dialog>
+
+<dialog id="dlgQuick" class="wide">
+  <form id="quickForm">
+    <header><h2>Hızlı ekle</h2><button type="button" class="x" id="qX" aria-label="Kapat">×</button></header>
+    <div class="body">
+      <div class="seg qseg" id="qKind"></div>
+      <div class="fgrid" id="qBody"></div>
+    </div>
+    <footer><button type="submit" class="btn">Ekle</button><button type="button" class="btn-ghost" id="qCancel">Vazgeç</button></footer>
+  </form>
+</dialog>
+
+<dialog id="dlgFind" class="wide">
+  <form id="findForm">
+    <header><h2>Ara</h2><button type="button" class="x" id="findX" aria-label="Kapat">×</button></header>
+    <div class="body">
+      <input id="findQ" type="search" placeholder="Görev, etkinlik, toplantı, sponsor, konuşmacı…" autocomplete="off" aria-label="Ara">
+      <div id="findRes"></div>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="dlgKeys">
+  <header><h2>Klavye kısayolları</h2><button type="button" class="x" id="keysX" aria-label="Kapat">×</button></header>
+  <div class="body">
+    <div class="keys">
+      <div><kbd>N</kbd><span>Hızlı ekle</span></div>
+      <div><kbd>/</kbd><kbd>Ctrl</kbd><kbd>K</kbd><span>Ara</span></div>
+      <div><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd><kbd>4</kbd><kbd>5</kbd><span>Özet, Görevler, Etkinlikler, Toplantılar, Takvim</span></div>
+      <div><kbd>?</kbd><span>Bu liste</span></div>
+      <div><kbd>Esc</kbd><span>Açık pencereyi kapat</span></div>
+    </div>
+    <p class="set-hint">Kısayollar yazı yazarken çalışmaz.</p>
+  </div>
+  <footer><span class="sp"></span><button type="button" class="btn" id="keysClose">Kapat</button></footer>
+</dialog>
+
+<script src="js/store.js?v=20261201"></script>
+<script src="js/templates.js?v=20261201"></script>
+<script src="js/app.js?v=20261201"></script>
+<script src="js/events.js?v=20261201"></script>
+<script src="js/meetings.js?v=20261201"></script>
+<script src="js/lists.js?v=20261201"></script>
+<script src="js/quick.js?v=20261201"></script>
+<script src="js/extra.js?v=20261201"></script>
+<script src="js/boot.js?v=20261201"></script>
+<!-- Senkron (isteğe bağlı): js/firebase-config.js boşsa sync.js açılış ekranını hemen kaldırır ve sessizce devre dışı kalır. -->
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+<script src="js/firebase-config.js?v=20261201"></script>
+<script src="js/sync.js?v=20261201"></script>
+</body>
+</html>
