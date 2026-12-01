@@ -842,3 +842,12 @@ test('etkinlik: çok günlü ve tahmini tarih', () => {
   assert.match(a.$('summaryBox').textContent, /sürüyor/);
   assert.deepEqual(a.errors, []);
 });
+
+test('özet: boş durumdaki düğme hızlı ekle penceresini açar', () => {
+  const a = boot();
+  const btn = a.$('summaryBox').querySelector('[data-quick="task"]');
+  assert.ok(btn, 'boş durumda görev ekle düğmesi olmalı');
+  btn.click();
+  assert.equal(a.$('dlgQuick').hasAttribute('open'), true);
+  assert.deepEqual(a.errors, []);
+});

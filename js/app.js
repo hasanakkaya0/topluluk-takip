@@ -161,7 +161,7 @@ function renderSummary() {
       <span class="count">${ts.length}</span></header>
       <ul class="tasks">${ts.sort(byDue).map(t => taskItem(t, true)).join('')}</ul></section>`).join('') ||
     `<section class="panel t-lilac"><div class="empty"><b>${sumPerson ? 'Bu kişinin açık işi yok.' : 'Açık iş yok.'}</b>
-      <span>${sumPerson ? 'Başka bir kişi seç ya da Herkes\'e dön.' : 'Görevler sekmesinden ekleyebilirsin.'}</span></div></section>`;
+      <span>${sumPerson ? 'Başka bir kişi seç ya da Herkes\'e dön.' : 'İlk görevi buradan ekleyebilirsin.'}</span>${sumPerson ? '' : '<button type="button" class="btn sm" data-quick="task">+ Görev ekle</button>'}</div></section>`;
 
   const evs = data.events.filter(e => e.date && !e.archived && dayDiff(e.endDate && e.endDate > e.date ? e.endDate : e.date) >= 0)
     .sort((a, b) => a.date.localeCompare(b.date)).slice(0, 4);
@@ -414,6 +414,8 @@ main.addEventListener('click', e => {
   if (dc) { calSel = dc.dataset.day; render(); return; }
   const sp = e.target.closest('[data-sperson]');
   if (sp) { sumPerson = sumPerson === sp.dataset.sperson ? '' : sp.dataset.sperson; render(); return; }
+  const qa = e.target.closest('[data-quick]');
+  if (qa) { openQuick(qa.dataset.quick); return; }
   const go = e.target.closest('[data-goto]');
   if (go) { view = go.dataset.goto; render(); return; }
   const btn = e.target.closest('[data-act]');
