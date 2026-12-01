@@ -22,10 +22,9 @@ test('harcama: adet × birim fiyat ve KDV doğru hesaplanır', () => {
   assert.deepEqual(a.get("expSum(expOf(evOf('e1')))"), { net: 15000, vat: 3000, total: 18000 });
   openExp(a);
   const t = flat(a);
-  assert.match(t, /100 × ₺150,00/);
-  assert.match(t, /KDV %20 · ₺3\.000,00/);
+  assert.match(t, /100 × ₺150,00 \+ KDV %20/);
   assert.match(t, /₺18\.000,00/);
-  assert.match(t, /Topluluk hesabı ödedi/);
+  assert.match(t, /Topluluk hesabı/);
   assert.deepEqual(a.errors, []);
 });
 
@@ -103,14 +102,20 @@ test('harcama: eski veride (expenses yok) hatasız açılır', () => {
   assert.deepEqual(a.errors, []);
 });
 
-test('harcama: kişi cebinden ödediyse geri ödeme takibi çıkar', () => {
+test('harcama: geri alma zinciri (istenecek → istendi → alındı) izlenir', () => {
   const a = boot(seed());
-  a.w.eval("data.expenses[0].payer = 'p:p1'; openEvent('e1', 'expenses')");
-  const t = flat(a);
-  assert.match(t, /Ayşe Yılmaz ödedi/);
-  assert.match(t, /geri ödenecek/);
-  a.w.eval("data.expenses[0].repaid = true; render()");
-  assert.equal(/geri ödenecek/.test(flat(a)), false);
+  // topluluk hesabından ödendi, faturası Teknokent'ten geri istenecek
+  a.w.eval("Object.assign(data.expenses[0], {payer:'a:topluluk', invoice:true, claimFrom:'a:teknokent'}); openEvent('e1','expenses')");
+  let t = flat(a);
+  assert.match(t, /faturalı/);
+  assert.match(t, /Teknokent \/ vakıf hesabı: geri istenecek/);
+  assert.match(t, /Geri alınacak ₺18\.000,00/, 'bekleyen tutar özet satırında');
+  a.w.eval("data.expenses[0].claimState = 'istendi'; render()");
+  assert.match(flat(a), /istendi, bekliyor/);
+  a.w.eval("data.expenses[0].claimState = 'alindi'; render()");
+  t = flat(a);
+  assert.match(t, /geri alındı/);
+  assert.equal(/Geri alınacak/.test(t), false);
   assert.deepEqual(a.errors, []);
 });
 

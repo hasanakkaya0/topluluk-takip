@@ -462,7 +462,7 @@ test('sponsor: alana göre gruplanır; alan ve katkı özetleri reddedilenleri s
     {id:'d',eventId:'e1',company:'D',statusId:'aday'})`);
   openEv(a, 'e1', 'sponsors');
   const heads = [...a.w.document.querySelectorAll('.evtab .panel>header h2')].map(n => n.textContent);
-  assert.deepEqual(heads, ['Sponsorlar', 'Fuaye standı', 'İkram ve ürün', 'Alan belirtilmemiş']);
+  assert.deepEqual(heads, ['Sponsorlar', 'Fuaye standı', 'İkram ve ürün', 'Alan belirtilmemiş', 'Dönem sponsorları']);
   const t = text(a);
   assert.ok(t.includes('Fuaye standı 1 · İkram ve ürün 1')); // reddedilen B sayılmadı
   assert.ok(t.includes('Para 1') && t.includes('Ürün 1') && t.includes('Çekiliş ürünü 1'));
@@ -791,5 +791,38 @@ test('toplantı: saat girilir, listede ve detayda görünür, sıralamayı etkil
   assert.equal(a.get('data').meetings[0].time, '09:00');
   a.show('meetings');
   assert.match(a.$('meetingList').textContent, /09:00/);
+  assert.deepEqual(a.errors, []);
+});
+
+test('geri al: son değişikliği geri alır, düğme yalnızca gerekince çıkar', () => {
+  const a = boot(seed());
+  assert.equal(a.$('btnUndo').hidden, true);
+  a.show('all');
+  a.$('fTitle').value = 'Yeni iş';
+  a.fire(a.$('taskForm'), 'submit');
+  assert.equal(a.get('data.tasks.length'), 5);
+  assert.equal(a.$('btnUndo').hidden, false);
+  a.$('btnUndo').click();
+  assert.equal(a.get('data.tasks.length'), 4);
+  assert.equal(/Yeni iş/.test(a.$('list').textContent), false);
+  assert.equal(JSON.parse(a.w.localStorage.getItem('topluluk-takip-v1')).tasks.length, 4);
+  a.$('btnUndo').click(); // yığın boş: bir şey olmamalı
+  assert.equal(a.get('data.tasks.length'), 4);
+  assert.deepEqual(a.errors, []);
+});
+
+test('sıfırlama: başkan değilse çalışmaz, başkansa her şeyi siler', async () => {
+  const tick = () => new Promise(r => setImmediate(r));
+  const a = boot(seed());
+  a.w.TT_ROLE = 'member';
+  a.$('btnResetAll').click();
+  await tick();
+  assert.equal(a.get('data.tasks.length'), 4, 'komite üyesi sıfırlayamaz');
+  a.w.TT_ROLE = 'chair';
+  a.$('btnResetAll').click();
+  await tick();
+  assert.equal(a.get('data.tasks.length'), 0);
+  assert.equal(a.get('data.people.length'), 0);
+  assert.equal(a.get('data.config.eventTypes.length'), 4, 'listeler varsayılana döner');
   assert.deepEqual(a.errors, []);
 });

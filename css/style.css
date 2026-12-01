@@ -731,3 +731,12 @@ li.task.exp{align-items:center}
 .noaccess{max-width:420px;text-align:center;display:grid;gap:12px;justify-items:center}
 .noaccess code{display:block;width:100%;padding:10px;border-radius:9px;background:var(--card-2);
   border:1px solid var(--rule);font-size:12.5px;word-break:break-all;font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+
+/* ---- sponsor: dönem bağı ve taahhütler ---- */
+.pill.pledge,.pill.link{border:1px solid var(--rule);background:var(--card-2);color:var(--ink-soft);cursor:pointer}
+.pill.pledge:hover,.pill.link:hover{border-color:var(--accent);color:var(--accent)}
+.pill.ok{border-color:var(--moss);color:var(--moss)}
+#pledgeBody .panel+.panel{margin-top:14px}
+
+.esum .warn b{color:var(--ochre)}
+li.task.exp .meta .sub{font-size:12px}

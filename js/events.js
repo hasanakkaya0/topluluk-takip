@@ -12,7 +12,8 @@ const REC = {
   sponsors: {
     one: 'Sponsor', statusKey: 'sponsorStatuses', title: r => r.company,
     fields: [['company', 'Şirket', 'text', true], ['areaId', 'Sponsorluk alanı', 'sel:sponsorAreas'], ['typeId', 'Sponsorluk paketi', 'sel:sponsorTypes'],
-      ['contribIds', 'Ne veriyor?', 'multi:sponsorContribs'], ['offer', 'Ayrıntı (ör. 50 hediye kartı, stant)', 'text'],
+      ['contribIds', 'Ne veriyor?', 'multi:sponsorContribs'], ['amount', 'Anlaşılan tutar (₺)', 'num'],
+      ['offer', 'Ayrıntı (ör. 50 hediye kartı, stant)', 'text'],
       ['statusId', 'Durum', 'sel:sponsorStatuses'], ['ownerId', 'Sorumlu', 'person'], ['contact', 'Yetkili kişi', 'text'],
       ['contactInfo', 'İletişim (e-posta / telefon)', 'text'], ['lastDate', 'Son görüşme', 'date'], ['nextDate', 'Takip tarihi', 'date'], ['note', 'Not', 'area']]
   },
@@ -27,7 +28,8 @@ const REC = {
     one: 'Harcama', title: r => r.title, defaults: { qty: 1, vat: 20 },
     fields: [['title', 'Ne alındı (ör. çanta, afiş, ikram)', 'text', true], ['qty', 'Adet', 'num'],
       ['unit', 'Birim fiyat (KDV hariç, ₺)', 'num'], ['vat', 'KDV (%)', 'num'],
-      ['date', 'Tarih', 'date'], ['payer', 'Ödeyen', 'payer'], ['repaid', 'Geri ödendi', 'check'],
+      ['date', 'Tarih', 'date'], ['payer', 'Ödeyen', 'payer'], ['invoice', 'Faturalı', 'check'],
+      ['claimFrom', 'Geri istenecek', 'account'], ['claimState', 'Geri alma durumu', 'claim'],
       ['note', 'Not', 'area']]
   }
 };
@@ -50,7 +52,16 @@ const payerName = v => {
   return s.slice(0, 2) === 'a:' ? nameOf('accounts', s.slice(2))
     : s.slice(0, 2) === 'p:' ? personName(s.slice(2)) : '';
 };
-const owesBack = x => String(x.payer || '').slice(0, 2) === 'p:' && !x.repaid;
+// Faturalı işte tercih: topluluk hesabından ödenir, sonra Teknokent'ten geri istenip
+// topluluk hesabına aktarılır. Kişi cebinden ödediğinde de aynı zincir işler.
+const CLAIM = { '': 'İstenmedi', istendi: 'İstendi, bekliyor', alindi: 'Geri alındı' };
+const claimPill = x => {
+  if (!x.claimFrom) return '';
+  const who = payerName(x.claimFrom);
+  if (x.claimState === 'alindi') return `<span class="pill st-won">${esc(who)}: geri alındı</span>`;
+  return `<span class="pill ${x.claimState === 'istendi' ? 'soon' : 'late'}">${esc(who)}: ${x.claimState === 'istendi' ? 'istendi, bekliyor' : 'geri istenecek'}</span>`;
+};
+const claimOpen = x => x.claimFrom && x.claimState !== 'alindi';
 const expOf = ev => (data.expenses || []).filter(x => x.eventId === ev.id);
 const expCalc = x => {
   const net = (Number(x.qty) || 0) * (Number(x.unit) || 0), vat = net * (Number(x.vat) || 0) / 100;
@@ -193,8 +204,8 @@ function renderEventDetail() {
       ? 'Bu etkinlik arşivde: etkinlik listesinde ve Özet sayfasında görünmez.'
       : isChair()
         ? 'Biten etkinliği arşivle: kayıtları durur ama listeleri karıştırmaz. Silersen görevleri, sponsorları, konuşmacıları ve harcamaları da gider.'
-        : 'Biten etkinliği arşivle: kayıtları durur ama listeleri karıştırmaz. Etkinliği tamamen silmeyi yalnızca başkan yapabilir.'}</span>
-      <button class="btn-ghost" data-earchive="${ev.id}">${ev.archived ? 'Arşivden çıkar' : 'Arşivle'}</button>
+        : 'Biten etkinliği arşivlemeyi ve silmeyi yalnızca başkan yapabilir.'}</span>
+      ${isChair() ? `<button class="btn-ghost" data-earchive="${ev.id}">${ev.archived ? 'Arşivden çıkar' : 'Arşivle'}</button>` : ''}
       ${isChair() ? `<button class="btn-ghost danger" data-edel="${ev.id}">Etkinliği sil</button>` : ''}</div>`;
 }
 
@@ -260,8 +271,37 @@ const recOrder = (kind, shown) => {
 const groupPanel = (title, tint, count, rows) => `<section class="panel t-${tint}"><header><h2>${esc(title)}</h2>
   <span class="count">${count}</span></header><ul class="tasks recs">${rows}</ul></section>`;
 
+const amountPill = r => (Number(r.amount) ? `<span class="pill fc">${money(r.amount)}</span>` : '');
+const pledges = (r, side) => (r[side] || []);
+const pledgeCount = r => {
+  const all = pledges(r, 'weOwe').concat(pledges(r, 'theyOwe'));
+  return all.length ? [all.filter(x => x.done).length, all.length] : null;
+};
+const pledgePill = r => {
+  const c = pledgeCount(r);
+  return `<button class="pill pledge${c && c[0] === c[1] ? ' ok' : ''}" data-pledge="${r.id}" type="button"
+    title="Haklar ve sorumluluklar">⇄ ${c ? `${c[0]}/${c[1]}` : 'taahhüt'}</button>`;
+};
+
+// Dönem sponsoru: tek bir etkinliğe ait değil, istenen etkinliklere bağlanır.
+function seasonPanel(ev) {
+  const list = data.sponsors.filter(r => r.scope === 'season')
+    .sort((a, b) => String(a.company || '').localeCompare(String(b.company || ''), 'tr'));
+  const rows = list.map(r => {
+    const on = (r.eventIds || []).includes(ev.id);
+    const pills = (nameOf('sponsorTypes', r.typeId) ? `<span class="pill ev">${esc(nameOf('sponsorTypes', r.typeId))}</span>` : '') +
+      amountPill(r) + pledgePill(r) +
+      `<button class="pill link${on ? ' ok' : ''}" type="button" data-seasonlink="${r.id}"
+        title="Bu etkinlikle ilişkisini aç / kapat">${on ? '✓ bu etkinliğe bağlı' : '+ bu etkinliğe bağla'}</button>`;
+    return recRow('sponsors', r, [r.contact, r.offer], pills);
+  }).join('');
+  return `<section class="panel t-butter"><header><h2>Dönem sponsorları</h2><span class="count">${list.length}</span>
+      <button class="btn sm" data-rec-add="sponsors" data-rec-scope="season">+ Dönem sponsoru ekle</button></header>
+    ${list.length ? `<ul class="tasks recs">${rows}</ul>` : '<p class="hint">Dönem boyunca süren bir ana sponsorun varsa buraya ekle; sonra istediğin etkinliklere bağlarsın.</p>'}</section>`;
+}
+
 function renderSponsors(ev) {
-  const all = data.sponsors.filter(r => r.eventId === ev.id), sf = recFilter.sponsors;
+  const all = data.sponsors.filter(r => r.scope !== 'season' && r.eventId === ev.id), sf = recFilter.sponsors;
   const shown = recOrder('sponsors', all.filter(r => !sf || r.statusId === sf));
   const live = liveRecs('sponsors', 'sponsorStatuses', ev);
   const areaLine = countParts(cfgList('sponsorAreas'), a => live.filter(r => r.areaId === a.id).length);
@@ -277,10 +317,10 @@ function renderSponsors(ev) {
       const pills = (nameOf('sponsorTypes', r.typeId) ? `<span class="pill ev">${esc(nameOf('sponsorTypes', r.typeId))}</span>` : '') +
         (r.contribIds || []).map(c => nameOf('sponsorContribs', c)).filter(Boolean).map(n => `<span class="pill ct">${esc(n)}</span>`).join('') +
         data.speakers.filter(k => k.sponsorId === r.id).map(k => `<span class="pill fc">Konuşmacı: ${esc(k.name)}</span>`).join('');
-      return recRow('sponsors', r, [r.contact, r.offer], pills);
+      return recRow('sponsors', r, [r.contact, r.offer], pills + amountPill(r) + pledgePill(r));
     }).join(''));
   }).join('');
-  return recTop('sponsors', all, hints) + (panels || (all.length ? '<p class="hint">Bu durumda kayıt yok.</p>' : ''));
+  return recTop('sponsors', all, hints) + (panels || (all.length ? '<p class="hint">Bu durumda kayıt yok.</p>' : '')) + seasonPanel(ev);
 }
 
 function renderSpeakers(ev) {
@@ -313,16 +353,15 @@ const cleanUrl = u => {
 function renderExpenses(ev) {
   const list = expOf(ev).slice().sort((a, b) =>
     (b.date || '').localeCompare(a.date || '') || String(a.title || '').localeCompare(String(b.title || ''), 'tr'));
-  const s = expSum(list);
+  const s = expSum(list), wait = expSum(list.filter(claimOpen)).total;
   const rows = list.map(x => {
     const c = expCalc(x);
     return `<li class="task rec exp" data-rid="${x.id}">
       <div class="tx"><span class="tt">${esc(x.title || '—')}</span>
-        <div class="meta"><span class="pill nodate">${num(x.qty)} × ${money(x.unit)}</span>
-          <span class="pill nodate">KDV %${num(x.vat)} · ${money(c.vat)}</span>
-          ${x.date ? `<span class="pill nodate">${fmt(x.date)}</span>` : ''}
-          ${payerName(x.payer) ? `<span class="pill ev">${esc(payerName(x.payer))} ödedi</span>` : ''}
-          ${owesBack(x) ? '<span class="pill soon">geri ödenecek</span>' : ''}</div>
+        <div class="meta"><span class="sub">${num(x.qty)} × ${money(x.unit)} + KDV %${num(x.vat)}</span>
+          ${x.date ? `<span class="dot">·</span><span class="sub">${fmt(x.date)}</span>` : ''}
+          ${payerName(x.payer) ? `<span class="dot">·</span><span class="sub">${esc(payerName(x.payer))}</span>` : ''}
+          ${x.invoice ? '<span class="pill nodate">faturalı</span>' : ''}${claimPill(x)}</div>
         ${x.note ? `<div class="note">${esc(x.note)}</div>` : ''}</div>
       <b class="etot">${money(c.total)}</b>
       <div class="tact"><button data-rec-edit title="Düzenle">✎</button><button class="del" data-rec-del title="Sil">✕</button></div></li>`;
@@ -330,7 +369,8 @@ function renderExpenses(ev) {
   return `<section class="panel t-mint"><header><h2>Harcamalar</h2><span class="count">${list.length}</span>
       <button class="btn sm" data-rec-add="expenses">+ Harcama ekle</button></header>
     ${list.length ? `<ul class="tasks">${rows}</ul>
-      <div class="esum"><span>KDV hariç <b>${money(s.net)}</b></span><span>KDV <b>${money(s.vat)}</b></span>
+      <div class="esum">${wait ? `<span class="warn">Geri alınacak <b>${money(wait)}</b></span>` : ''}
+        <span>KDV hariç <b>${money(s.net)}</b></span><span>KDV <b>${money(s.vat)}</b></span>
         <span class="big">Toplam <b>${money(s.total)}</b></span></div>`
       : `<div class="empty"><b>Harcama yok.</b><span>Çanta, afiş, ikram… ne aldıysanız adedi, birim fiyatı ve KDV’siyle buraya yaz.</span></div>`}</section>`;
 }
@@ -353,10 +393,10 @@ function renderLinks(ev) {
 
 // ---------- kayıt penceresi (sponsor / konuşmacı ekle-düzenle) ----------
 let recCtx = null;
-function openRec(kind, id) {
+function openRec(kind, id, scope) {
   const R = REC[kind], cur = id ? data[kind].find(r => r.id === id) : null;
-  recCtx = { kind, id };
-  $('recTitle').textContent = `${R.one} ${cur ? 'düzenle' : 'ekle'}`;
+  recCtx = { kind, id, scope };
+  $('recTitle').textContent = scope === 'season' ? 'Dönem sponsoru ekle' : `${R.one} ${cur ? 'düzenle' : 'ekle'}`;
   const val = k => {
     const v = cur ? cur[k] : (R.defaults && k in R.defaults ? R.defaults[k]
       : (k === 'statusId' ? (cfgList(R.statusKey)[0] || {}).id : ''));
@@ -372,7 +412,11 @@ function openRec(kind, id) {
         '<small class="hint">Ayarlar › Listeler’den seçenek ekleyebilirsin.</small>'}</div></div>`;
     }
     let input;
-    if (type === 'payer') input = `<select data-f="${k}"><option value="">—</option>
+    if (type === 'account') input = `<select data-f="${k}"><option value="">Geri istenmeyecek</option>${cfgList('accounts')
+      .map(o => `<option value="a:${o.id}"${v === 'a:' + o.id ? ' selected' : ''}>${esc(o.name)}</option>`).join('')}</select>`;
+    else if (type === 'claim') input = `<select data-f="${k}">${Object.entries(CLAIM)
+      .map(([ck, cl]) => `<option value="${ck}"${v === ck ? ' selected' : ''}>${cl}</option>`).join('')}</select>`;
+    else if (type === 'payer') input = `<select data-f="${k}"><option value="">—</option>
       <optgroup label="Hesaptan">${cfgList('accounts').map(o =>
         `<option value="a:${o.id}"${v === 'a:' + o.id ? ' selected' : ''}>${esc(o.name)}</option>`).join('')}</optgroup>
       <optgroup label="Kişi cebinden">${data.people.map(pp =>
@@ -393,7 +437,7 @@ function openRec(kind, id) {
 $('recForm').onsubmit = e => {
   e.preventDefault();
   if (!recCtx) return;
-  const { kind, id } = recCtx, vals = {};
+  const { kind, id, scope } = recCtx, vals = {};
   $('recBody').querySelectorAll('[data-f]').forEach(el => {
     vals[el.dataset.f] = el.hasAttribute('data-multi') ? [...el.querySelectorAll('input:checked')].map(i => i.value)
       : el.type === 'checkbox' ? el.checked : el.value.trim();
@@ -401,7 +445,11 @@ $('recForm').onsubmit = e => {
   REC[kind].fields.forEach(([k, , type]) => { if (type === 'num') vals[k] = parseNum(vals[k]); });
   let rec, wasWon = false;
   if (id) { rec = data[kind].find(r => r.id === id); wasWon = kindOf(REC[kind].statusKey, rec.statusId) === 'won'; Object.assign(rec, vals); }
-  else { rec = Object.assign({ id: uid(), eventId: evSel }, vals); data[kind].push(rec); }
+  else if (scope === 'season') {
+    // Dönem sponsoru tek bir etkinliğe ait değil; açıldığı etkinliğe baştan bağlanır.
+    rec = Object.assign({ id: uid(), eventId: '', scope: 'season', eventIds: [evSel] }, vals);
+    data[kind].push(rec);
+  } else { rec = Object.assign({ id: uid(), eventId: evSel }, vals); data[kind].push(rec); }
   $('dlgRec').close(); recCtx = null;
   offerFollowTasks(kind, rec, wasWon);
   save();
@@ -439,9 +487,11 @@ mainEl.addEventListener('click', e => {
   if (q('[data-back]')) { view = 'events'; render(); return; }
   const tab = q('[data-evtab]');
   if (tab) { evTab = tab.dataset.evtab; render(); return; }
-  const arc = q('[data-earchive]');
+  const arc = isChair() && q('[data-earchive]');
   if (arc) {
     const ev = evOf(arc.dataset.earchive);
+    if (!confirm(ev.archived ? 'Etkinlik arşivden çıkarılsın mı?'
+      : 'Etkinlik arşive kaldırılsın mı? Listelerde ve Özet sayfasında görünmez olacak.')) return;
     ev.archived = !ev.archived;
     if (ev.archived) { evFilter = 'arsiv'; view = 'events'; }
     save(); return;
@@ -457,8 +507,18 @@ mainEl.addEventListener('click', e => {
     data.meetings.forEach(m => { if (m.eventId === id) m.eventId = ''; });
     view = 'events'; save(); return;
   }
+  const sl = q('[data-seasonlink]');
+  if (sl) {
+    const r = data.sponsors.find(x => x.id === sl.dataset.seasonlink);
+    const ids = r.eventIds || (r.eventIds = []);
+    const i = ids.indexOf(evSel);
+    if (i < 0) ids.push(evSel); else ids.splice(i, 1);
+    save(); return;
+  }
+  const pl = q('[data-pledge]');
+  if (pl) { openPledge(pl.dataset.pledge); return; }
   const add = q('[data-rec-add]');
-  if (add) { openRec(add.dataset.recAdd); return; }
+  if (add) { openRec(add.dataset.recAdd, null, add.dataset.recScope); return; }
   const host = q('.evtab'), kind = host && host.dataset.kind;
   const row = q('li.rec');
   if (row && q('[data-rec-edit]')) { openRec(kind, row.dataset.rid); return; }
@@ -513,3 +573,48 @@ mainEl.addEventListener('submit', e => {
     save();
   }
 });
+
+// ---------- haklar ve sorumluluklar ----------
+// Tanıtım dosyalarında iki taraflı taahhüt var: biz görünürlük, stant, rapor veriyoruz;
+// sponsor ödeme, logo, vaka, jüri veriyor. Maddeler elle eklenip silinir; şablon dayatılmaz.
+const PSIDES = [['weOwe', 'Biz ne söz verdik'], ['theyOwe', 'Onlar ne söz verdi']];
+let pledgeId = null;
+const pledgeRec = () => data.sponsors.find(x => x.id === pledgeId);
+function openPledge(id) { pledgeId = id; if (renderPledge()) $('dlgPledge').showModal(); }
+function renderPledge() {
+  const r = pledgeRec();
+  if (!r) { $('dlgPledge').close(); return false; }
+  $('pledgeTitle').textContent = r.company || 'Sponsor';
+  $('pledgeBody').innerHTML = PSIDES.map(([k, label]) => {
+    const list = r[k] || [];
+    return `<section class="panel t-lilac"><header><h2>${label}</h2>
+      <span class="count">${list.filter(x => x.done).length}/${list.length}</span></header>
+      <ul class="tasks">${list.map(x => `<li class="task${x.done ? ' done' : ''}" data-pside="${k}" data-pid="${x.id}">
+        <button class="chk" type="button" data-pdone aria-label="Tamamlandı">${CHECK}</button>
+        <div class="tx"><span class="tt">${esc(x.text)}</span></div>
+        <div class="tact"><button class="del" type="button" data-prm title="Sil">✕</button></div></li>`).join('')
+        || '<li class="hint">Henüz madde yok.</li>'}</ul>
+      <form class="addrow" data-pside="${k}"><input type="text" name="text" class="grow" placeholder="Madde ekle…" required
+        aria-label="${label}"><button class="btn sm">Ekle</button></form></section>`;
+  }).join('');
+  return true;
+}
+$('dlgPledge').addEventListener('click', e => {
+  if (e.target === $('dlgPledge')) { $('dlgPledge').close(); return; }
+  const r = pledgeRec(), li = e.target.closest('[data-pid]');
+  if (!r || !li) return;
+  const list = r[li.dataset.pside] || [], x = list.find(y => y.id === li.dataset.pid);
+  if (!x) return;
+  if (e.target.closest('[data-pdone]')) x.done = !x.done;
+  else if (e.target.closest('[data-prm]')) r[li.dataset.pside] = list.filter(y => y.id !== x.id);
+  else return;
+  save(); renderPledge();
+});
+$('dlgPledge').addEventListener('submit', e => {
+  e.preventDefault();
+  const r = pledgeRec(), side = e.target.dataset.pside;
+  if (!r || !side) return;
+  (r[side] || (r[side] = [])).push({ id: uid(), text: e.target.elements.text.value.trim(), done: false });
+  save(); renderPledge();
+});
+$('pledgeX').onclick = $('pledgeClose').onclick = () => $('dlgPledge').close();

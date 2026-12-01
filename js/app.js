@@ -5,7 +5,26 @@ let sumPerson = ''; // Özet'te kişi filtresi ('' = herkes, '_none' = atanmamı
 const VIEW_ID = { summary: 'Summary', all: 'All', events: 'Events', event: 'Event', meetings: 'Meetings', meeting: 'Meeting', cal: 'Cal' };
 const TINTS = ['blue', 'lilac', 'mint', 'peach', 'butter'];
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-const save = () => { Store.save(data); render(); };
+// Geri al: her kayıttan önceki hâli yığına atar. Kayıt kendiliğinden olduğu için (kaydet düğmesi yok)
+// yanlış bir değişikliği geri almanın tek yolu bu. Buluttan veri gelince yığın temizlenir:
+// başkasının değişikliğinin üstünden geri gidilmez.
+const UNDO_MAX = 25;
+let undoStack = [], lastSnap = JSON.stringify(data);
+const save = () => {
+  undoStack.push(lastSnap);
+  if (undoStack.length > UNDO_MAX) undoStack.shift();
+  lastSnap = JSON.stringify(data);
+  Store.save(data);
+  render();
+};
+function undo() {
+  if (!undoStack.length) return;
+  data = Store.normalize(JSON.parse(undoStack.pop()));
+  lastSnap = JSON.stringify(data);
+  Store.save(data);
+  render();
+}
+function syncMark() { lastSnap = JSON.stringify(data); undoStack = []; }
 const ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 const esc = s => String(s).replace(/[&<>"']/g, c => ESC[c]);
 const CHECK = '<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 6.5l2.5 2.5 4.5-5"/></svg>';
@@ -338,6 +357,7 @@ function render() {
     if (tb) tb.setAttribute('aria-selected', String(tabView === v));
   }
   applyRole();
+  $('btnUndo').hidden = !undoStack.length;
   renderHead();
   VIEWS[view]();
   if (lastView !== null && lastView !== view) pageEnter($('view' + VIEW_ID[view]));
@@ -434,6 +454,20 @@ $('peopleList').onclick = e => {
     data.tasks.forEach(t => { if (t.assignee === id) t.assignee = ''; });
     save();
   }
+};
+
+// Şifre sorarak onaylanan tehlikeli işlemler. Senkron kapalıyken şifre sorulmaz (hesap yok).
+const confirmWithPassword = (why, run) => {
+  const ok = window.Sync && window.Sync.verify ? window.Sync.verify(why) : Promise.resolve(true);
+  ok.then(y => { if (y) run(); });
+};
+$('btnResetLists2').onclick = () => {
+  if (!isChair() || !confirm('Tüm listeler varsayılana dönsün mü? Eklediğin ve değiştirdiğin seçenekler gider.')) return;
+  confirmWithPassword('Listeler varsayılana dönecek.', () => { data.config = Store.defaultConfig(); save(); });
+};
+$('btnResetAll').onclick = () => {
+  if (!isChair() || !confirm('BÜTÜN veriler silinecek: kişiler, görevler, etkinlikler, sponsorlar, konuşmacılar, toplantılar ve harcamalar. Geri alınamaz. Emin misin?')) return;
+  confirmWithPassword('Bütün veriler silinecek. Bu işlem geri alınamaz.', () => { data = Store.normalize(null); save(); });
 };
 
 // Yedek: şimdilik ekip arasında veri taşımanın yolu bu (sunucu gelince kalkacak)

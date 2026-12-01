@@ -233,7 +233,7 @@ test('yetki: komite üyesinde Ayarlar bölümleri ve kalıcı silmeler kapalı',
   // etkinlik silme düğmesi hiç çizilmiyor
   a.w.eval("openEvent('e1')");
   assert.equal(a.$('evDetail').querySelector('[data-edel]'), null);
-  assert.ok(a.$('evDetail').querySelector('[data-earchive]'), 'arşivleme üyede de açık');
+  assert.equal(a.$('evDetail').querySelector('[data-earchive]'), null, 'arşivleme de başkana özel');
   assert.match(a.$('evDetail').textContent.replace(/\s+/g, ' '), /yalnızca başkan/);
   // kişi silme düğmesi de yok
   assert.equal(a.$('peopleList').querySelector('[data-pdel]'), null);

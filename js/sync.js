@@ -162,6 +162,7 @@
         if (v !== undefined) data[k] = v;
       });
       data = Store.normalize(data);
+      if (typeof syncMark === 'function') syncMark();
       keys.forEach(k => { lastSeen[k] = partText(k); });
       Store.save(data);
       if (typeof render === 'function') render();
@@ -286,6 +287,27 @@
     } catch (e) { lastError = (e && e.message) || ''; status = 'error'; hideSplashNow(); }
   }
 
-  window.Sync = { init, html, paint, push: pushNow, changedParts, PARTS, state: () => ({ status, lastError, lastAt, user: user && user.email }) };
+  // Tehlikeli işlemden önce hesap şifresini sorar. Senkron kapalıyken hesap da yok: doğrudan geçer.
+  function verify(why) {
+    return new Promise(resolve => {
+      if (!ready() || !user) { resolve(true); return; }
+      const dlg = document.getElementById('dlgPass'), inp = document.getElementById('passInput');
+      const err = document.getElementById('passErr');
+      document.getElementById('passWhy').textContent = why || '';
+      inp.value = ''; err.textContent = '';
+      const close = ok => { dlg.close(); document.getElementById('passForm').onsubmit = null; resolve(ok); };
+      document.getElementById('passCancel').onclick = document.getElementById('passX').onclick = () => close(false);
+      document.getElementById('passForm').onsubmit = e => {
+        e.preventDefault();
+        if (!inp.value) { err.textContent = 'Şifreni yaz.'; return; }
+        const cred = firebase.auth.EmailAuthProvider.credential(user.email, inp.value);
+        user.reauthenticateWithCredential(cred).then(() => close(true), x => { err.textContent = friendlyErr(x); });
+      };
+      dlg.showModal();
+      setTimeout(() => inp.focus(), 50);
+    });
+  }
+
+  window.Sync = { init, html, paint, verify, push: pushNow, changedParts, PARTS, state: () => ({ status, lastError, lastAt, user: user && user.email }) };
   init();
 })();

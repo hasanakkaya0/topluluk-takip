@@ -5,10 +5,14 @@
 //   people[]    {id, name, title, role (chair|board|member), uid (bağlı Firebase hesabı)}
 //   tasks[]     {id, title, assignee, due, status, eventId, phase, note, blockedBy (başka görevin id'si)}
 //   events[]    {id, title, date, type, status, note, links[{id,title,url}], archived (arşivdeyse true)}
-//   sponsors[]  {id, eventId, company, areaId, typeId, contribIds[], offer, statusId, ownerId, contact, contactInfo, lastDate, nextDate, note}
+//   sponsors[]  {id, eventId, company, areaId, typeId, contribIds[], offer, amount (anlaşılan tutar),
+//                statusId, ownerId, contact, contactInfo, lastDate, nextDate, note,
+//                scope ('season' ise dönem sponsoru: eventId boş, eventIds[] bağlı etkinlikler),
+//                weOwe[{id,text,done}] bizim taahhütlerimiz, theyOwe[{id,text,done}] onların taahhütleri}
 //   speakers[]  {id, eventId, name, company, topic, sponsorId, statusId, ownerId, contactInfo, slot, needs, materials, nextDate, note}
 //   expenses[]  {id, eventId, title, qty (adet), unit (birim fiyat, KDV hariç), vat (KDV yüzdesi), date,
-//                payer ('a:<hesap>' ya da 'p:<kişi>'), repaid (kişi cebinden ödediyse geri ödendi mi), note}
+//                payer ('a:<hesap>' ya da 'p:<kişi>'), invoice (faturalı mı),
+//                claimFrom (hangi hesaptan geri istenecek, 'a:<hesap>'), claimState ('' | 'istendi' | 'alindi'), note}
 //   meetings[]  {id, title, typeId, date, time (SS:DD, isteğe bağlı), eventId, presentIds[], agenda[{id,text}], notes, decisions[{id,text}]}  (aksiyonlar: tasks[].meetingId)
 //   config      içeriden özelleştirilen listeler (Ayarlar > Listeler). Durum listelerinde kind: open | won | lost
 const Store = (() => {

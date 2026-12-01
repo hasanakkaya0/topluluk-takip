@@ -6,8 +6,8 @@
 <meta name="color-scheme" content="light dark">
 <title>Topluluk Takip</title>
 <link rel="icon" type="image/svg+xml" href="assets/logo.svg">
-<link rel="stylesheet" href="css/style.css?v=20261205">
-<script src="js/appearance.js?v=20261205"></script>
+<link rel="stylesheet" href="css/style.css?v=20261207">
+<script src="js/appearance.js?v=20261207"></script>
 </head>
 <body>
 <div id="splash" aria-hidden="true"><div class="sp-in">
@@ -25,6 +25,7 @@ setTimeout(function () { var s = document.getElementById('splash'); if (s && !wi
     </div>
     <div class="tb-tools">
       <button id="btnQuick" class="qbtn" type="button" title="Hızlı ekle (N)"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>Hızlı ekle</span></button>
+      <button id="btnUndo" class="nav-ico" type="button" title="Geri al (Ctrl+Z)" aria-label="Geri al" hidden><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9h11a5 5 0 0 1 0 10h-2"/><path d="M7 5L3 9l4 4"/></svg></button>
       <button id="btnFind" class="nav-ico" type="button" title="Ara (Ctrl+K)" aria-label="Ara"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg></button>
     </div>
     <nav class="seg" aria-label="Görünüm">
@@ -174,6 +175,11 @@ setTimeout(function () { var s = document.getElementById('splash'); if (s && !wi
         <button type="button" class="btn-ghost" id="btnImport">Yedek yükle</button>
         <input type="file" id="fileImport" accept=".json" hidden>
       </div>
+      <p class="set-hint">Sıfırlama geri alınamaz. Yanlışlıkla basılmasın diye şifreni sorar.</p>
+      <div class="set-row">
+        <button type="button" class="btn-ghost" id="btnResetLists2">Listeleri varsayılana döndür</button>
+        <button type="button" class="btn-ghost danger" id="btnResetAll">Tüm veriyi sıfırla</button>
+      </div>
     </section>
     <section class="set-sec"><h3>Hakkında</h3>
       <p class="set-hint">Topluluk Takip · İstatistik ve Veri Bilimi Topluluğu için görev, etkinlik ve takvim takibi.</p>
@@ -187,6 +193,24 @@ setTimeout(function () { var s = document.getElementById('splash'); if (s && !wi
     <header><h2 id="recTitle">Kayıt</h2><button type="button" class="x" id="recX" aria-label="Kapat">×</button></header>
     <div class="body" id="recBody"></div>
     <footer><button type="submit" class="btn">Kaydet</button><button type="button" class="btn-ghost" id="recCancel">Vazgeç</button></footer>
+  </form>
+</dialog>
+
+<dialog id="dlgPledge" class="wide">
+  <header><h2 id="pledgeTitle">Taahhütler</h2><button type="button" class="x" id="pledgeX" aria-label="Kapat">×</button></header>
+  <div class="body" id="pledgeBody"></div>
+  <footer><span class="sp"></span><button type="button" class="btn" id="pledgeClose">Kapat</button></footer>
+</dialog>
+
+<dialog id="dlgPass">
+  <form id="passForm">
+    <header><h2>Şifreni doğrula</h2><button type="button" class="x" id="passX" aria-label="Kapat">×</button></header>
+    <div class="body">
+      <p class="set-hint" id="passWhy"></p>
+      <label class="fld"><span>Şifre</span><input type="password" id="passInput" autocomplete="current-password"></label>
+      <p class="auth-err" id="passErr" role="alert"></p>
+    </div>
+    <footer><button type="submit" class="btn">Doğrula</button><button type="button" class="btn-ghost" id="passCancel">Vazgeç</button></footer>
   </form>
 </dialog>
 
@@ -231,6 +255,7 @@ setTimeout(function () { var s = document.getElementById('splash'); if (s && !wi
       <div><kbd>N</kbd><span>Hızlı ekle</span></div>
       <div><kbd>/</kbd><kbd>Ctrl</kbd><kbd>K</kbd><span>Ara</span></div>
       <div><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd><kbd>4</kbd><kbd>5</kbd><span>Özet, Görevler, Etkinlikler, Toplantılar, Takvim</span></div>
+      <div><kbd>Ctrl</kbd><kbd>Z</kbd><span>Son değişikliği geri al</span></div>
       <div><kbd>?</kbd><span>Bu liste</span></div>
       <div><kbd>Esc</kbd><span>Açık pencereyi kapat</span></div>
     </div>
@@ -239,20 +264,20 @@ setTimeout(function () { var s = document.getElementById('splash'); if (s && !wi
   <footer><span class="sp"></span><button type="button" class="btn" id="keysClose">Kapat</button></footer>
 </dialog>
 
-<script src="js/store.js?v=20261205"></script>
-<script src="js/templates.js?v=20261205"></script>
-<script src="js/app.js?v=20261205"></script>
-<script src="js/events.js?v=20261205"></script>
-<script src="js/meetings.js?v=20261205"></script>
-<script src="js/lists.js?v=20261205"></script>
-<script src="js/quick.js?v=20261205"></script>
-<script src="js/extra.js?v=20261205"></script>
-<script src="js/boot.js?v=20261205"></script>
+<script src="js/store.js?v=20261207"></script>
+<script src="js/templates.js?v=20261207"></script>
+<script src="js/app.js?v=20261207"></script>
+<script src="js/events.js?v=20261207"></script>
+<script src="js/meetings.js?v=20261207"></script>
+<script src="js/lists.js?v=20261207"></script>
+<script src="js/quick.js?v=20261207"></script>
+<script src="js/extra.js?v=20261207"></script>
+<script src="js/boot.js?v=20261207"></script>
 <!-- Senkron (isteğe bağlı): js/firebase-config.js boşsa sync.js açılış ekranını hemen kaldırır ve sessizce devre dışı kalır. -->
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
-<script src="js/firebase-config.js?v=20261205"></script>
-<script src="js/sync.js?v=20261205"></script>
+<script src="js/firebase-config.js?v=20261207"></script>
+<script src="js/sync.js?v=20261207"></script>
 </body>
 </html>

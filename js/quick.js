@@ -136,12 +136,18 @@ $('findRes').onclick = e => {
 };
 
 // ---------- klavye kısayolları ----------
+$('btnUndo').onclick = () => undo();
 $('btnKeys').onclick = () => $('dlgKeys').showModal();
 $('keysX').onclick = $('keysClose').onclick = () => $('dlgKeys').close();
 const TABKEY = { 1: 'summary', 2: 'all', 3: 'events', 4: 'meetings', 5: 'cal', 6: 'dir' };
 document.addEventListener('keydown', e => {
   if (e.altKey) return;
   if ((e.ctrlKey || e.metaKey) && (e.key === 'k' || e.key === 'K')) { e.preventDefault(); openFind(); return; }
+  if ((e.ctrlKey || e.metaKey) && (e.key === 'z' || e.key === 'Z') && !e.shiftKey) {
+    const el = e.target;
+    if (el && el.matches && el.matches('input,textarea,[contenteditable]')) return; // yazarken tarayıcıya bırak
+    e.preventDefault(); undo(); return;
+  }
   if (e.ctrlKey || e.metaKey) return;
   const t = e.target;
   if (t && t.matches && t.matches('input,select,textarea,[contenteditable]')) return;
