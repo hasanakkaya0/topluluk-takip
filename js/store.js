@@ -43,6 +43,16 @@ const Store = (() => {
       L('red', 'Reddetti', 'lost')],
     speakerStatuses: [L('aday', 'Aday', 'open'), L('davet', 'Davet edildi', 'open'), L('onay', 'Onayladı', 'won'),
       L('red', 'Reddetti', 'lost'), L('yanit', 'Yanıt yok', 'lost')],
+    // Sponsor taahhüt şablonu: tanıtım dosyalarındaki haklar ve sorumluluklar.
+    // Paket başına ayrı değil; sponsora doldurduktan sonra gereksizleri silersin.
+    pledgeWe: [L('pw1', 'Duyuru görsellerinde logo'), L('pw2', 'Etkinlik alanında logo görünürlüğü'),
+      L('pw3', 'Sosyal medyada sponsor paylaşımı'), L('pw4', 'Açılışta teşekkür'),
+      L('pw5', 'Fuaye standı / masa'), L('pw6', 'Kariyer veya staj duyurusu'),
+      L('pw7', 'Programda özel sponsor oturumu'), L('pw8', 'Talent Book erişimi'),
+      L('pw9', 'Etkinlik sonrası görünürlük raporu')],
+    pledgeThey: [L('pt1', 'Sözleşmeyi imzala'), L('pt2', 'Ödemeyi yap'), L('pt3', 'Logo ve tanıtım metnini gönder'),
+      L('pt4', 'Stant materyallerini gönder'), L('pt5', 'Vaka ve veri setini paylaş'),
+      L('pt6', 'Jüri ekibini bildir'), L('pt7', 'Ödül havuzunu aktar')],
     // Sponsor anlaşınca / konuşmacı onaylayınca açılması önerilen görevler (şablon)
     sponsorTasks: [L('st1', 'Logo ve tanıtım metnini iste'), L('st2', 'Sözleşme / protokolü imzala'),
       L('st3', 'Ödemeyi takip et'), L('st4', 'Duyuru görsellerine logoyu ekle'), L('st5', 'Sosyal medya duyurusunu yap'),

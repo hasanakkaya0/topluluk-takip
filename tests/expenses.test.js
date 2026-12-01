@@ -128,3 +128,40 @@ test('hesap: Ayarlar listesinden silinince harcamada boşalır', () => {
   assert.equal(a.get('data.expenses[0].payer'), '');
   assert.deepEqual(a.errors, []);
 });
+
+test('özet: geri alınacak harcamalar listelenir, tıklayınca harcamalar sekmesi açılır', () => {
+  const a = boot(seed());
+  a.w.eval("Object.assign(data.expenses[0], {payer:'a:topluluk', claimFrom:'a:teknokent', claimState:'istendi'}); view='summary'; render()");
+  const box = a.$('summaryBox').textContent.replace(/\s+/g, ' ');
+  assert.match(box, /Geri alınacaklar/);
+  assert.match(box, /₺18\.000,00/);
+  assert.match(box, /istendi, bekliyor/);
+  a.$('summaryBox').querySelector('[data-open-tab="expenses"]').click();
+  assert.equal(a.get('evTab'), 'expenses');
+  // geri alınınca listeden düşer
+  a.w.eval("data.expenses[0].claimState='alindi'; view='summary'; render()");
+  assert.equal(/Geri alınacaklar/.test(a.$('summaryBox').textContent), false);
+  assert.deepEqual(a.errors, []);
+});
+
+test('sponsor: anlaşılan tutar etkinlik kartında gelir olarak görünür', () => {
+  const a = boot(seed());
+  a.w.eval("data.sponsors.push({id:'s9',eventId:'e1',company:'Acme',statusId:'anlasti',amount:20000}); view='events'; render()");
+  assert.match(a.$('eventList').textContent.replace(/\s+/g, ' '), /₺20\.000,00 gelir/);
+  // anlaşılmamış sponsor sayılmaz
+  a.w.eval("data.sponsors[0].statusId='teklif'; render()");
+  assert.equal(/gelir/.test(a.$('eventList').textContent), false);
+  assert.deepEqual(a.errors, []);
+});
+
+test('taahhüt: şablondan doldurur, tekrar basınca kopyalamaz', () => {
+  const a = boot(seed());
+  a.w.eval("data.sponsors.push({id:'s9',eventId:'e1',company:'Acme',statusId:'anlasti'}); openEvent('e1','sponsors'); openPledge('s9')");
+  const fill = () => a.w.document.querySelector('[data-pfill="weOwe"]').click();
+  fill();
+  const n = a.get('data.sponsors[0].weOwe.length');
+  assert.ok(n > 5, 'şablon maddeleri eklenmeli');
+  fill();
+  assert.equal(a.get('data.sponsors[0].weOwe.length'), n, 'ikinci basışta kopya olmamalı');
+  assert.deepEqual(a.errors, []);
+});

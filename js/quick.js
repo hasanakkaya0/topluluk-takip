@@ -17,6 +17,8 @@ function qFields() {
   if (qKind === 'event') return `
     <label class="fld wide"><span>Etkinlik adı</span><input type="text" name="title" required placeholder="ör. Veri Bilimi Zirvesi"></label>
     <label class="fld"><span>Tarih</span><input type="date" name="date"></label>
+    <label class="fld"><span>Bitiş (çok günlüyse)</span><input type="date" name="endDate"></label>
+    <label class="fld chk2"><input type="checkbox" name="tentative"> Tarih kesin değil</label>
     <label class="fld"><span>Tip</span><select name="type">${optsOf('eventTypes')}</select></label>
     <label class="fld"><span>Şablon</span><select name="tpl">${Object.entries(TEMPLATES)
       .map(([k, t]) => `<option value="${k}">${esc(t.name)}</option>`).join('')}</select></label>`;
@@ -48,7 +50,8 @@ $('quickForm').onsubmit = e => {
     mtSel = m.id; view = 'meeting';
   } else if (qKind === 'event') {
     const first = cfgList('eventStatuses')[0];
-    const ev = { id: uid(), title, date: el.date.value, type: el.type.value, status: first ? first.id : '', note: '', links: [] };
+    const ev = { id: uid(), title, date: el.date.value, endDate: el.endDate.value, tentative: el.tentative.checked,
+      type: el.type.value, status: first ? first.id : '', note: '', links: [] };
     data.events.push(ev);
     addTemplateTasks(ev, el.tpl.value);
     evSel = ev.id; evTab = 'tasks'; view = 'event';

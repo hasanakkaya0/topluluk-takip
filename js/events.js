@@ -104,7 +104,9 @@ function evHealth(ev) {
     spCount: sp.length, spWon: won(sp, 'sponsorStatuses').length,
     skCount: sk.length, skWon: skWon.length, companies: companies.size,
     skSponsored: sk.filter(r => spIds.has(r.sponsorId)).length,
-    spend: expSum(expOf(ev)).total
+    spend: expSum(expOf(ev)).total,
+    // Anlaşılan sponsor geliri: yalnızca olumlu sonuçlanan kayıtlar sayılır.
+    income: won(sp, 'sponsorStatuses').reduce((t, r) => t + (Number(r.amount) || 0), 0)
   };
 }
 
@@ -166,6 +168,7 @@ function renderEvents() {
           ${h.unassigned ? `<span class="pill soon">${h.unassigned} atanmamış</span>` : ''}
           ${h.spCount ? `<span class="pill ev">Sponsor ${h.spWon}/${h.spCount}</span>` : ''}
           ${h.skCount ? `<span class="pill ev">Konuşmacı ${h.skWon}/${h.skCount}</span>` : ''}
+          ${h.income ? `<span class="pill fc">${money(h.income)} gelir</span>` : ''}
           ${h.spend ? `<span class="pill ev">${money(h.spend)} harcama</span>` : ''}</div></div>
       <div class="addrow"><button class="btn-ghost sm" data-open-event="${ev.id}">Ayrıntıyı aç →</button></div></section>`;
   }).join('') : `<section class="panel"><div class="empty"><b>${evFilter === 'arsiv' ? 'Arşiv boş.' : data.events.length ? 'Bu filtrede etkinlik yok.' : 'Henüz etkinlik yok.'}</b>
@@ -201,7 +204,7 @@ function renderEventDetail() {
       ${tile('Görevler', `${h.done}/${h.total}`, `<div class="bar"><i style="width:${h.pct}%"></i></div>`)}
       ${tile('Geciken', h.late, '', h.late ? 'bad' : '')}
       ${tile('Atanmamış', h.unassigned, '', h.unassigned ? 'warn' : '')}
-      ${tile('Sponsor', `${h.spWon}/${h.spCount}`, '<small>anlaşılan / aday dışı toplam</small>')}
+      ${tile('Sponsor', `${h.spWon}/${h.spCount}`, `<small>${h.income ? money(h.income) + ' anlaşıldı' : 'anlaşılan / aday dışı toplam'}</small>`)}
       ${tile('Konuşmacı', `${h.skWon}/${h.skCount}`, `<small>${h.companies} şirket · ${h.skSponsored} sponsorlu</small>`)}
       ${tile('Harcama', money(h.spend), '<small>KDV dahil toplam</small>')}
     </div>
@@ -476,11 +479,11 @@ function addTemplateTasks(ev, key) {
 $('eventForm').onsubmit = e => {
   e.preventDefault();
   const first = cfgList('eventStatuses')[0];
-  const ev = { id: uid(), title: $('eTitle').value.trim(), date: $('eDate').value, type: $('eType').value,
-    status: first ? first.id : '', note: '', links: [] };
+  const ev = { id: uid(), title: $('eTitle').value.trim(), date: $('eDate').value, endDate: $('eDateEnd').value,
+    type: $('eType').value, status: first ? first.id : '', note: '', links: [] };
   data.events.push(ev);
   addTemplateTasks(ev, $('eTemplate').value);
-  $('eTitle').value = ''; $('eDate').value = '';
+  $('eTitle').value = ''; $('eDate').value = ''; $('eDateEnd').value = '';
   save();
 };
 
@@ -585,7 +588,9 @@ mainEl.addEventListener('submit', e => {
 // ---------- haklar ve sorumluluklar ----------
 // Tanıtım dosyalarında iki taraflı taahhüt var: biz görünürlük, stant, rapor veriyoruz;
 // sponsor ödeme, logo, vaka, jüri veriyor. Maddeler elle eklenip silinir; şablon dayatılmaz.
-const PSIDES = [['weOwe', 'Biz ne söz verdik'], ['theyOwe', 'Onlar ne söz verdi']];
+// [kayıttaki alan, başlık, Ayarlar'daki şablon listesi]
+const PSIDES = [['weOwe', 'Biz ne söz verdik', 'pledgeWe'], ['theyOwe', 'Onlar ne söz verdi', 'pledgeThey']];
+const pledgeTpl = side => (PSIDES.find(x => x[0] === side) || [])[2];
 let pledgeId = null;
 const pledgeRec = () => data.sponsors.find(x => x.id === pledgeId);
 function openPledge(id) { pledgeId = id; if (renderPledge()) $('dlgPledge').showModal(); }
@@ -593,7 +598,7 @@ function renderPledge() {
   const r = pledgeRec();
   if (!r) { $('dlgPledge').close(); return false; }
   $('pledgeTitle').textContent = r.company || 'Sponsor';
-  $('pledgeBody').innerHTML = PSIDES.map(([k, label]) => {
+  $('pledgeBody').innerHTML = PSIDES.map(([k, label, tpl]) => {
     const list = r[k] || [];
     return `<section class="panel t-lilac"><header><h2>${label}</h2>
       <span class="count">${list.filter(x => x.done).length}/${list.length}</span></header>
@@ -603,12 +608,21 @@ function renderPledge() {
         <div class="tact"><button class="del" type="button" data-prm title="Sil">✕</button></div></li>`).join('')
         || '<li class="hint">Henüz madde yok.</li>'}</ul>
       <form class="addrow" data-pside="${k}"><input type="text" name="text" class="grow" placeholder="Madde ekle…" required
-        aria-label="${label}"><button class="btn sm">Ekle</button></form></section>`;
+        aria-label="${label}"><button class="btn sm">Ekle</button>
+        ${cfgList(tpl).length ? `<button type="button" class="btn-ghost sm" data-pfill="${k}">Şablondan doldur</button>` : ''}
+        </form></section>`;
   }).join('');
   return true;
 }
 $('dlgPledge').addEventListener('click', e => {
   if (e.target === $('dlgPledge')) { $('dlgPledge').close(); return; }
+  const fill = e.target.closest('[data-pfill]');
+  if (fill) {
+    // Şablondaki maddelerden listede olmayanları ekler; var olanlara dokunmaz.
+    const r0 = pledgeRec(), side = fill.dataset.pfill, list = r0[side] || (r0[side] = []);
+    cfgList(pledgeTpl(side)).forEach(t => { if (!list.some(y => y.text === t.name)) list.push({ id: uid(), text: t.name, done: false }); });
+    save(); renderPledge(); return;
+  }
   const r = pledgeRec(), li = e.target.closest('[data-pid]');
   if (!r || !li) return;
   const list = r[li.dataset.pside] || [], x = list.find(y => y.id === li.dataset.pid);

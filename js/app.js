@@ -216,6 +216,19 @@ function renderSummary() {
         <span class="ut"><span class="utt">${esc(x.label || '—')}</span><span class="pill ev">${x.what}</span></span>
         <span class="ul${d <= 0 ? ' soon' : ''}">${d < 0 ? -d + ' gün gecikti' : d === 0 ? 'bugün' : d + ' gün'}</span></button></li>`;
     }).join('')}</ul></section>` : '';
+  // Geri alınacak harcamalar: Teknokent'ten ya da topluluktan geri istenecek tutarlar.
+  const claims = (data.expenses || []).filter(x => x.claimFrom && x.claimState !== 'alindi'
+    && evOf(x.eventId) && !evOf(x.eventId).archived);
+  const claimTotal = claims.reduce((t, x) => t + expCalc(x).total, 0);
+  const claimHtml = claims.length ? `<section class="panel t-butter"><header><h2>Geri alınacaklar</h2>
+      <span class="count">${money(claimTotal)}</span></header>
+    <ul class="upc">${claims.sort((a, b) => (a.date || '').localeCompare(b.date || '')).map(x => `<li>
+      <button data-open-event="${x.eventId}" data-open-tab="expenses">
+        <span class="ut"><span class="utt">${esc(x.title || '—')}</span>
+          <span class="pill ${x.claimState === 'istendi' ? 'soon' : 'late'}">${x.claimState === 'istendi' ? 'istendi, bekliyor' : 'istenmedi'}</span>
+          <span class="pill ev">${esc(payerName(x.claimFrom))}</span></span>
+        <span class="ul">${money(expCalc(x).total)}</span></button></li>`).join('')}</ul></section>` : '';
+
   // KPI şeridi: tek bakışta durum; tıklayınca ilgili yere gider
   const lateN = open.filter(isLate).length, weekN = open.filter(t => t.due && dayDiff(t.due) >= 0 && dayDiff(t.due) <= 7).length;
   const kpi = (go, k, v, s, cls) => `<button class="kpi" ${go}><span class="k">${k}</span><span class="v${cls ? ' ' + cls : ''}">${v}</span><span class="s">${s}</span></button>`;
@@ -233,6 +246,7 @@ function renderSummary() {
       <div class="col">
         ${evHtml ? `<section class="panel t-butter"><header><h2>Yaklaşan etkinlikler</h2><span class="count">${evs.length}</span></header><ul class="upc">${evHtml}</ul></section>` : ''}
         ${mtHtml ? `<section class="panel t-blue"><header><h2>Yaklaşan toplantılar</h2><span class="count">${mts.length}</span></header><ul class="upc">${mtHtml}</ul></section>` : ''}
+        ${claimHtml}
         ${fuHtml}
         <section class="panel t-mint"><header><h2>Ekip yükü</h2><span class="count">${loads.filter(x => x.id !== '_none').length}</span></header>
           <div class="lrows">${loadHtml || `<p class="hint">${data.people.length ? 'Henüz açık iş yok.'

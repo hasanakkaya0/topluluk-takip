@@ -11,6 +11,8 @@ const LISTS = [
   ['sponsorContribs', 'Katkı türleri (ne veriyor)', false],
   ['sponsorStatuses', 'Sponsor durumları', true],
   ['speakerStatuses', 'Konuşmacı durumları', true],
+  ['pledgeWe', 'Sponsora verdiğimiz sözler (şablon)', false],
+  ['pledgeThey', 'Sponsordan beklediklerimiz (şablon)', false],
   ['sponsorTasks', 'Sponsor anlaşınca açılacak görevler (şablon)', false],
   ['speakerTasks', 'Konuşmacı onaylayınca açılacak görevler (şablon)', false]
 ];
