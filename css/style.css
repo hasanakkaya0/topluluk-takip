@@ -593,7 +593,7 @@ details.lst>:not(summary){margin-left:12px;margin-right:12px}
   body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
     background:radial-gradient(60vw 55vh at 8% -5%,color-mix(in srgb,var(--accent) 16%,transparent),transparent 70%),
       radial-gradient(50vw 50vh at 100% 35%,color-mix(in srgb,#4a8af0 10%,transparent),transparent 70%)}
-  .tb-row:not(.dh){width:224px;background:color-mix(in srgb,var(--paper) 72%,transparent);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);padding:22px 14px 16px;gap:8px 4px;grid-template-rows:auto auto 1fr auto auto}
+  .tb-row:not(.dh){width:224px;background:color-mix(in srgb,var(--paper) 72%,transparent);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);padding:22px 14px 16px;gap:8px 4px;grid-template-rows:auto auto auto 1fr auto auto}
   .tb-row:not(.dh) .brand{font-size:17px;padding:0 8px 16px}
   .tb-row:not(.dh) .brand .logo{width:30px;height:30px}
   .tb-row:not(.dh) .seg{gap:2px}
