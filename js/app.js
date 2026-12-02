@@ -40,7 +40,10 @@ const hasPerson = id => data.people.some(p => p.id === id);
 const owner = t => (hasPerson(t.assignee) ? t.assignee : '_none');
 const eventTitle = id => (data.events.find(e => e.id === id) || {}).title;
 const byDue = (a, b) => (a.status === 'done') - (b.status === 'done') || (a.due || '9').localeCompare(b.due || '9');
-const peopleOpts = () => data.people.map(p => `<option value="${p.id}">${esc(p.name)}</option>`).join('');
+const peopleOpts = () => data.people.map(p => {
+  const c = committeeName(p);
+  return `<option value="${p.id}">${esc(p.name)}${c ? ' — ' + esc(c) : ''}</option>`;
+}).join('');
 const isLate = t => t.status !== 'done' && t.due && dayDiff(t.due) < 0;
 // Ayarlar > Listeler'den gelen seçenekler
 const cfgList = k => (data.config && data.config[k]) || [];
@@ -55,6 +58,8 @@ const evOf = id => data.events.find(e => e.id === id);
 // gizlemek süsleme değil, sunucu da aynı kararı veriyor (bkz. firebase/firestore.rules).
 const ROLES = [['chair', 'Başkan'], ['board', 'Yönetim kurulu'], ['member', 'Komite']];
 const roleName = r => (ROLES.find(x => x[0] === r) || [])[1] || 'Komite';
+// Komite yalnızca "kim nerede çalışıyor" bilgisidir; yetkiyi rol belirler.
+const committeeName = p => nameOf('committees', p && p.committeeId);
 // Rol önizlemesi: başkan, ekranın bir YK ya da komite üyesine nasıl göründüğünü görebilsin diye.
 // Yalnızca bu tarayıcıda ve yalnızca görüntü: sunucu kuralları değişmez, kayıtlar yine başkan olarak yazılır.
 let previewRole = '';
@@ -488,12 +493,16 @@ function render() {
     const me = window.TT_UID && p.uid === window.TT_UID;
     return `<li class="prow" data-pid="${p.id}">
       <div class="pinfo"><b>${esc(p.name)}${me ? ' <span class="pme">sen</span>' : ''}</b>${p.title ? `<small>${esc(p.title)}</small>` : ''}</div>
-      ${isChair() ? `<select data-prole aria-label="Rol"${me ? ' disabled title="Kendi rolünü değiştiremezsin"' : ''}>${ROLES
+      ${isChair() ? `<select data-pcom aria-label="Komite" title="Hangi komitede çalışıyor">
+        <option value="">Komite yok</option>${cfgList('committees')
+          .map(c => `<option value="${c.id}"${p.committeeId === c.id ? ' selected' : ''}>${esc(c.name)}</option>`).join('')}</select>
+        <select data-prole aria-label="Rol"${me ? ' disabled title="Kendi rolünü değiştiremezsin"' : ''}>${ROLES
         .map(([k, l]) => `<option value="${k}"${(p.role || 'member') === k ? ' selected' : ''}>${l}</option>`).join('')}</select>
         <input type="text" data-puid value="${esc(p.uid || '')}" placeholder="hesap kodu" aria-label="Hesap kodu"
           title="Kişinin Firebase hesap kodu (uid). Boşken bu kişi giriş yapamaz.">
         <button type="button" class="btn-ghost sm danger" data-pdel="${p.id}">Sil</button>`
-        : `<span class="pill ev">${roleName(p.role)}</span>`}</li>`;
+        : `${committeeName(p) ? `<span class="pill nodate">${esc(committeeName(p))}</span>` : ''}
+          <span class="pill ev">${roleName(p.role)}</span>`}</li>`;
   }).join('') || '<li class="set-hint">Henüz kimse eklenmedi.</li>';
 }
 
@@ -559,7 +568,7 @@ main.addEventListener('click', e => {
 $('personForm').onsubmit = e => {
   e.preventDefault();
   data.people.push({ id: uid(), name: $('pName').value.trim(), title: $('pTitle').value.trim(),
-    role: data.people.length ? 'member' : 'chair', uid: '' });
+    role: data.people.length ? 'member' : 'chair', committeeId: '', uid: '' });
   $('pName').value = ''; $('pTitle').value = '';
   save();
   $('pName').focus(); // arka arkaya kişi eklemek için
@@ -571,6 +580,7 @@ $('peopleList').addEventListener('change', e => {
   const p = data.people.find(x => x.id === row.dataset.pid);
   if (!p) return;
   if (e.target.hasAttribute('data-prole')) p.role = e.target.value;
+  else if (e.target.hasAttribute('data-pcom')) p.committeeId = e.target.value;
   else if (e.target.hasAttribute('data-puid')) p.uid = e.target.value.trim();
   else return;
   save();

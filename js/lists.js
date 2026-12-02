@@ -1,6 +1,7 @@
 // Ayarlar > Listeler: etkinlik tipleri, durumlar, evreler, sponsor türleri… hepsi içeriden özelleştirilir.
 // Kayıtlar listedeki öğeyi id ile tutar; ad değişince eski kayıtlar da yeni adla görünür.
 const LISTS = [
+  ['committees', 'Komiteler', false],
   ['accounts', 'Hesaplar', false],
   ['meetingTypes', 'Toplantı tipleri', false],
   ['eventTypes', 'Etkinlik tipleri', false],
@@ -21,7 +22,7 @@ const KIND_LABEL = { open: 'Süreçte', won: 'Olumlu sonuç', lost: 'Olumsuz son
 // Bir liste öğesini kullanan kayıtlar: [dizi, alan]
 const USAGE = {
   meetingTypes: ['meetings', 'typeId'],  eventTypes: ['events', 'type'], eventStatuses: ['events', 'status'], phases: ['tasks', 'phase'],
-  accounts: ['expenses', 'payer'],
+  accounts: ['expenses', 'payer'], committees: ['people', 'committeeId'],
   sponsorTypes: ['sponsors', 'typeId'], sponsorStatuses: ['sponsors', 'statusId'], speakerStatuses: ['speakers', 'statusId']
 };
 // Katkı türleri bir kayıtta birden fazla seçilebilir (dizi); diğer listeler tek değerdir.

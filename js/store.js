@@ -2,7 +2,8 @@
 // Arayüz yalnızca Store.load() / Store.save(data) / Store.normalize(d) / Store.defaultConfig() çağırır.
 //
 // Veri şekli:
-//   people[]    {id, name, title, role (chair|board|member), uid (bağlı Firebase hesabı)}
+//   people[]    {id, name, title, role (chair|board|member), committeeId (hangi komitede),
+//                uid (bağlı Firebase hesabı)}
 //   tasks[]     {id, title, assignee, due, status, eventId, phase, note, blockedBy (başka görevin id'si),
 //                srcId (şablondan açıldıysa kaynağı olan sponsor/konuşmacı kaydı)}
 //   events[]    {id, title, date, endDate (çok günlü etkinlikte bitiş), tentative (tarih kesin değilse),
@@ -29,6 +30,10 @@ const Store = (() => {
     // Paranın durduğu hesaplar. Topluluk ile vakıf/Teknokent hesabı ayrı tutulur; aralarındaki
     // aktarım iç transferdir, gelir-gider sayılmaz.
     accounts: [L('topluluk', 'Topluluk hesabı'), L('teknokent', 'Teknokent / vakıf hesabı')],
+    // Komiteler: kimin nerede çalıştığını gösterir, yetki vermez. Yetkiler rollerden gelir.
+    committees: [L('baskanlik', 'Başkanlık'), L('finans', 'Finans'), L('sponsorluk', 'Sponsorluk'),
+      L('kariyer', 'Kariyer ve kurumsal ilişkiler'), L('akademik', 'Akademik / eğitim'),
+      L('tasarim', 'Tasarım'), L('medya', 'Sosyal medya'), L('organizasyon', 'Organizasyon')],
     meetingTypes: [L('haftalik', 'Haftalık toplantı'), L('yk', 'YK toplantısı'), L('diger', 'Diğer')],
     eventTypes: [L('buyuk', 'Büyük etkinlik'), L('workshop', 'Workshop'), L('seminer', 'Seminer / Panel'), L('sosyal', 'Sosyal etkinlik')],
     eventStatuses: [L('planlama', 'Planlama', 'open'), L('hazirlik', 'Hazırlık', 'open'), L('tanitim', 'Tanıtım', 'open'),

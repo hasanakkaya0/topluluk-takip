@@ -980,3 +980,35 @@ test('özet: gruplar beşe kadar gösterir, gerisini Görevler sekmesine yollar'
   assert.equal(/tarihsiz/.test(grp.querySelector('li.task').textContent), false, 'grup adı zaten söylüyor');
   assert.deepEqual(a.errors, []);
 });
+
+// ---------- komiteler ----------
+test('komite: başkan kişiye komite seçer, seçim listelerde görünür', () => {
+  const a = boot(seed());
+  const sel = a.$('peopleList').querySelector('[data-pid="p1"] [data-pcom]');
+  assert.ok(sel, 'başkanda komite seçimi olmalı');
+  assert.match(sel.textContent, /Finans/, 'varsayılan komiteler gelsin');
+  sel.value = 'finans';
+  a.fire(sel, 'change');
+  assert.equal(a.get('data.people[0].committeeId'), 'finans');
+  a.show('all');
+  assert.match(a.$('fAssignee').textContent, /Ayşe Yılmaz — Finans/);
+  assert.deepEqual(a.errors, []);
+});
+
+test('komite: komite üyesi yalnızca okur', () => {
+  const a = boot(seed());
+  a.w.eval("data.people[0].committeeId = 'tasarim'; TT_ROLE = 'member'; render()");
+  assert.equal(a.$('peopleList').querySelector('[data-pcom]'), null, 'seçim yalnızca başkanda');
+  assert.match(a.$('peopleList').textContent, /Tasarım/);
+  assert.deepEqual(a.errors, []);
+});
+
+test('komite: Listelerden silinince kişinin komitesi boşalır', () => {
+  const a = boot(seed());
+  a.w.eval("data.people[0].committeeId = 'finans'; render(); $('btnSettings').click()");
+  const row = a.w.document.querySelector('[data-list="committees"] [data-lid="finans"]');
+  assert.ok(row, 'Komiteler listesi Ayarlarda olmalı');
+  row.querySelector('[data-ldel]').click();
+  assert.equal(a.get('data.people[0].committeeId'), '');
+  assert.deepEqual(a.errors, []);
+});
