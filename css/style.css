@@ -344,7 +344,7 @@ dialog{width:min(440px,calc(100vw - 24px));max-height:calc(100vh - 48px);padding
 dialog[open]{display:flex;flex-direction:column}
 dialog.wide{width:min(640px,calc(100vw - 24px))}
 dialog::backdrop{background:var(--scrim)}
-dialog form{display:flex;flex-direction:column;min-height:0}
+dialog > form{display:flex;flex-direction:column;min-height:0}
 dialog header{padding:14px 18px;border-bottom:1px solid var(--rule);display:flex;align-items:center;gap:10px;flex:none}
 dialog header h2{font-size:16px;font-weight:700;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 dialog header .x{margin-left:auto;width:28px;height:28px;border-radius:7px;color:var(--ink-faint);font-size:18px;display:grid;place-items:center}
@@ -752,3 +752,20 @@ li.task.pg{gap:8px;align-items:center}
 li.task.pg input[type=time]{flex:0 0 auto;width:102px}
 li.task.pg input[type=text]{flex:1 1 160px;min-width:0}
 li.task.pg select{flex:0 1 190px;min-width:0}
+
+/* ---- taahhüt maddeleri: sade satır ---- */
+li.pl{display:flex;align-items:center;gap:10px;padding:8px 16px;border-top:1px solid var(--rule)}
+li.pl:first-child{border-top:0}
+li.pl .tt{flex:1 1 auto;min-width:0}
+li.pl.done .tt{text-decoration:line-through;color:var(--ink-faint)}
+li.pl .del{flex:none}
+
+/* ---- geri alınacaklar satırı ---- */
+.clms{display:grid}
+.clm{display:flex;align-items:center;gap:8px;width:100%;text-align:left;padding:9px 16px;border-top:1px solid var(--rule)}
+.clms li:first-child .clm{border-top:0}
+.clm:hover{background:var(--card-2)}
+.clm .ct{flex:1 1 auto;min-width:0;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.clm .pill{flex:none}
+.clm .amt{flex:none;margin-left:4px;font-variant-numeric:tabular-nums;font-weight:750}
+@container (max-width:460px){.clm{flex-wrap:wrap}.clm .ct{flex:1 1 100%}}

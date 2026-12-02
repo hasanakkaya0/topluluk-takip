@@ -91,11 +91,15 @@ function renderSponsorList() {
   $('spCount').textContent = `${shown.length}${shown.length === all.length ? '' : ' / ' + all.length}`;
   $('spBox').innerHTML = shown.length ? `<section class="panel t-mint"><ul class="tasks recs">${shown.map(r => {
     const deals = (r.deals || []).filter(d => evOf(d.eventId));
-    const total = (Number(r.amount) || 0) + deals.reduce((t, d) => t + (Number(d.amount) || 0), 0);
+    const free = Number(r.amount) || 0;                       // etkinliğe bağlı olmayan katkı
+    const evSum = deals.reduce((t, d) => t + (Number(d.amount) || 0), 0);
+    const total = free + evSum;                               // her tutar yalnızca bir kez
     const pills = (isSeason(r) ? `<span class="pill ct">dönem sponsoru${nameOf('sponsorTypes', r.typeId) ? ' · ' + esc(nameOf('sponsorTypes', r.typeId)) : ''}</span>` : '')
       + deals.map(d => `<button class="pill ev" type="button" data-open-event="${d.eventId}" data-open-tab="sponsors"
-          title="Etkinliği aç">${esc(eventTitle(d.eventId))}${nameOf('sponsorTypes', d.typeId) ? ' · ' + esc(nameOf('sponsorTypes', d.typeId)) : ''}</button>`).join('')
-      + (total ? `<span class="pill fc">${money(total)}</span>` : '')
+          title="Etkinliği aç">${esc(eventTitle(d.eventId))}${nameOf('sponsorTypes', d.typeId) ? ' · ' + esc(nameOf('sponsorTypes', d.typeId)) : ''}${
+          Number(d.amount) ? ' · ' + money(d.amount) : ''}</button>`).join('')
+      + (free ? `<span class="pill nodate">etkinlik dışı ${money(free)}</span>` : '')
+      + (total ? `<span class="pill fc">toplam ${money(total)}</span>` : '')
       + pledgePill(r);
     return recRow('sponsors', r, [r.contact, r.contactInfo], pills);
   }).join('')}</ul></section>`
@@ -123,8 +127,7 @@ $('spBox').addEventListener('click', e => {
   if (!row) return;
   if (e.target.closest('[data-rec-edit]')) { openRec('sponsors', row.dataset.rid); return; }
   if (e.target.closest('[data-rec-del]') && confirm('Sponsor silinsin mi? Etkinliklerdeki bağları da gider.')) {
-    data.sponsors = data.sponsors.filter(x => x.id !== row.dataset.rid);
-    data.speakers.forEach(k => { if (k.sponsorId === row.dataset.rid) k.sponsorId = ''; });
+    dropWithTasks('sponsors', row.dataset.rid);
     save();
   }
 });

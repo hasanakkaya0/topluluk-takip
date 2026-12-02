@@ -15,7 +15,8 @@ const REC = {
     fields: [['company', 'Şirket', 'text', true], ['statusId', 'Durum', 'sel:sponsorStatuses'],
       ['ownerId', 'Sorumlu', 'person'], ['contact', 'Yetkili kişi', 'text'],
       ['contactInfo', 'İletişim (e-posta / telefon)', 'text'],
-      ['typeId', 'Dönem paketi (dönem sponsoruysa)', 'sel:sponsorTypes'], ['amount', 'Dönem tutarı (₺)', 'num'],
+      ['typeId', 'Dönem paketi (dönem sponsoruysa)', 'sel:sponsorTypes'],
+      ['amount', 'Etkinliğe bağlı olmayan katkı (₺)', 'num'],
       ['offer', 'Ayrıntı (ör. 50 hediye kartı, stant)', 'text'],
       ['lastDate', 'Son görüşme', 'date'], ['nextDate', 'Takip tarihi', 'date'], ['note', 'Not', 'area']],
     // Bir etkinliğin içinden açıldığında ek olarak sorulanlar (o etkinliğe özel sponsorluk)
@@ -125,7 +126,7 @@ function offerFollowTasks(kind, r, wasWon) {
   r.tplDone = true;
   if (!confirm(`${R.one} olumlu sonuçlandı. “${R.title(r)}” için ${items.length} şablon görevi eklensin mi?\n(Şablonu Ayarlar › Listeler’den düzenlersin.)`)) return;
   const ph = cfgList('phases').some(p => p.id === 'hazirlik') ? 'hazirlik' : '';
-  items.forEach(it => data.tasks.push({ id: uid(), title: `${it.name} — ${R.title(r)}`, assignee: hasPerson(r.ownerId) ? r.ownerId : '',
+  items.forEach(it => data.tasks.push({ id: uid(), srcId: r.id, title: `${it.name} — ${R.title(r)}`, assignee: hasPerson(r.ownerId) ? r.ownerId : '',
     due: '', status: 'todo', eventId: kind === 'sponsors' ? (view === 'event' ? evSel : '') : r.eventId, phase: ph }));
 }
 // Geri sayım rozeti: etkinliğe 30 gün ve altı kala görünür, 7 günde vurgulanır
@@ -623,8 +624,7 @@ mainEl.addEventListener('click', e => {
   if (row && q('[data-rec-del]')) {
     if (confirm('Kayıt silinsin mi?')) {
       const rid = row.dataset.rid;
-      data[kind] = data[kind].filter(r => r.id !== rid);
-      if (kind === 'sponsors') data.speakers.forEach(k => { if (k.sponsorId === rid) k.sponsorId = ''; }); // bağlı konuşmacının şirketi boşalır
+      dropWithTasks(kind, rid);
       save();
     }
     return;
@@ -683,6 +683,15 @@ mainEl.addEventListener('submit', e => {
   }
 });
 
+// Kayıt silinince ondan açılmış şablon görevleri ortada kalmasın: sayısıyla birlikte sorulur.
+function dropWithTasks(kind, rid) {
+  data[kind] = data[kind].filter(r => r.id !== rid);
+  if (kind === 'sponsors') data.speakers.forEach(k => { if (k.sponsorId === rid) k.sponsorId = ''; });
+  const own = data.tasks.filter(t => t.srcId === rid);
+  if (own.length && confirm(`Bu kayıttan açılmış ${own.length} görev var. Onlar da silinsin mi?`))
+    data.tasks = data.tasks.filter(t => t.srcId !== rid);
+}
+
 // ---------- haklar ve sorumluluklar ----------
 // Tanıtım dosyalarında iki taraflı taahhüt var: biz görünürlük, stant, rapor veriyoruz;
 // sponsor ödeme, logo, vaka, jüri veriyor. Maddeler elle eklenip silinir; şablon dayatılmaz.
@@ -700,11 +709,11 @@ function renderPledge() {
     const list = r[k] || [];
     return `<section class="panel t-lilac"><header><h2>${label}</h2>
       <span class="count">${list.filter(x => x.done).length}/${list.length}</span></header>
-      <ul class="tasks">${list.map(x => `<li class="task${x.done ? ' done' : ''}" data-pside="${k}" data-pid="${x.id}">
+      <ul>${list.map(x => `<li class="pl${x.done ? ' done' : ''}" data-pside="${k}" data-pid="${x.id}">
         <button class="chk" type="button" data-pdone aria-label="Tamamlandı">${CHECK}</button>
-        <div class="tx"><span class="tt">${esc(x.text)}</span></div>
-        <div class="tact"><button class="del" type="button" data-prm title="Sil">✕</button></div></li>`).join('')
-        || '<li class="hint">Henüz madde yok.</li>'}</ul>
+        <span class="tt">${esc(x.text)}</span>
+        <button class="del" type="button" data-prm title="Sil">✕</button></li>`).join('')
+        || '<li class="hint" style="padding:10px 16px">Henüz madde yok.</li>'}</ul>
       <form class="addrow" data-pside="${k}"><input type="text" name="text" class="grow" placeholder="Madde ekle…" required
         aria-label="${label}"><button class="btn sm">Ekle</button>
         ${cfgList(tpl).length ? `<button type="button" class="btn-ghost sm" data-pfill="${k}">Şablondan doldur</button>` : ''}

@@ -3,13 +3,16 @@
 //
 // Veri şekli:
 //   people[]    {id, name, title, role (chair|board|member), uid (bağlı Firebase hesabı)}
-//   tasks[]     {id, title, assignee, due, status, eventId, phase, note, blockedBy (başka görevin id'si)}
+//   tasks[]     {id, title, assignee, due, status, eventId, phase, note, blockedBy (başka görevin id'si),
+//                srcId (şablondan açıldıysa kaynağı olan sponsor/konuşmacı kaydı)}
 //   events[]    {id, title, date, endDate (çok günlü etkinlikte bitiş), tentative (tarih kesin değilse),
 //                program[{id, time, title, speakerId, note}] gün akışı,
 //                type, status, note, links[{id,title,url}], archived (arşivdeyse true)}
 //   sponsors[]  Sponsor = şirket. Etkinliğe ait DEĞİLDİR; dönem boyunca yaşar, etkinliklere bağlanır.
 //               {id, company, statusId, ownerId, contact, contactInfo, lastDate, nextDate, note, offer,
-//                typeId / amount / areaId / contribIds[]  → DÖNEM sponsorluğu (boşsa dönem sponsoru değil),
+//                typeId / areaId / contribIds[] → DÖNEM sponsorluğu (boşsa dönem sponsoru değil),
+//                amount → yalnızca etkinliğe BAĞLI OLMAYAN katkı. Etkinliklerin tutarı deals içindedir;
+//                         toplam = amount + deals toplamı, hiçbir tutar iki kez sayılmaz,
 //                deals[{id, eventId, typeId, amount, areaId, contribIds[]}] → ETKİNLİK bazlı sponsorluklar,
 //                weOwe[{id,text,done}] bizim taahhütlerimiz, theyOwe[{id,text,done}] onların taahhütleri}
 //   speakers[]  {id, eventId, name, title (ünvan), company, topic, sponsorId (şirket; sponsor olmak zorunda değil),

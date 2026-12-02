@@ -224,14 +224,14 @@ function renderSummary() {
   const claims = (data.expenses || []).filter(x => x.claimFrom && x.claimState !== 'alindi'
     && evOf(x.eventId) && !evOf(x.eventId).archived);
   const claimTotal = claims.reduce((t, x) => t + expCalc(x).total, 0);
-  const claimHtml = claims.length ? `<section class="panel t-butter"><header><h2>Geri alınacaklar</h2>
+  const claimHtml = claims.length && isChair() ? `<section class="panel t-butter"><header><h2>Geri alınacaklar</h2>
       <span class="count">${money(claimTotal)}</span></header>
-    <ul class="upc">${claims.sort((a, b) => (a.date || '').localeCompare(b.date || '')).map(x => `<li>
-      <button data-open-event="${x.eventId}" data-open-tab="expenses">
-        <span class="ut"><span class="utt">${esc(x.title || '—')}</span>
-          <span class="pill ${x.claimState === 'istendi' ? 'soon' : 'late'}">${x.claimState === 'istendi' ? 'istendi, bekliyor' : 'istenmedi'}</span>
-          <span class="pill ev">${esc(payerName(x.claimFrom))}</span></span>
-        <span class="ul">${money(expCalc(x).total)}</span></button></li>`).join('')}</ul></section>` : '';
+    <ul class="clms">${claims.sort((a, b) => (a.date || '').localeCompare(b.date || '')).map(x => `<li>
+      <button class="clm" data-open-event="${x.eventId}" data-open-tab="expenses">
+        <span class="ct">${esc(x.title || '—')}</span>
+        <span class="pill ${x.claimState === 'istendi' ? 'soon' : 'late'}">${x.claimState === 'istendi' ? 'istendi' : 'istenmedi'}</span>
+        <span class="pill ev">${esc(payerName(x.claimFrom))}</span>
+        <b class="amt">${money(expCalc(x).total)}</b></button></li>`).join('')}</ul></section>` : '';
 
   // KPI şeridi: tek bakışta durum; tıklayınca ilgili yere gider
   const lateN = open.filter(isLate).length, weekN = open.filter(t => t.due && dayDiff(t.due) >= 0 && dayDiff(t.due) <= 7).length;

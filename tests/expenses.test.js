@@ -135,7 +135,7 @@ test('özet: geri alınacak harcamalar listelenir, tıklayınca harcamalar sekme
   const box = a.$('summaryBox').textContent.replace(/\s+/g, ' ');
   assert.match(box, /Geri alınacaklar/);
   assert.match(box, /₺18\.000,00/);
-  assert.match(box, /istendi, bekliyor/);
+  assert.match(box, /istendi/);
   a.$('summaryBox').querySelector('[data-open-tab="expenses"]').click();
   assert.equal(a.get('evTab'), 'expenses');
   // geri alınınca listeden düşer
