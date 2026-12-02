@@ -924,3 +924,24 @@ test('konuşmacı: ünvan ve oturum sırası; akış satırları eklenir ve düz
   assert.equal(a.get('data.events[0].program.length'), 1);
   assert.deepEqual(a.errors, []);
 });
+
+test('sponsor: etkinlik içinden var olan şirket seçilip bağlanır', () => {
+  const a = boot(seed());
+  a.get(`data.sponsors.push({id:'is',company:'Türkiye İş Bankası',statusId:'anlasti',typeId:'anasponsor',amount:100000,deals:[]})`);
+  openEv(a, 'e1', 'sponsors');
+  a.w.document.querySelector('[data-rec-add="sponsors"]').click();
+  const pick = a.w.document.querySelector('#recPick');
+  assert.ok(pick, 'var olan sponsor seçimi çıkmalı');
+  assert.match(pick.textContent, /Türkiye İş Bankası · dönem sponsoru/);
+  pick.value = 'is'; a.fire(pick, 'change');
+  assert.equal(a.w.document.querySelector('#recCo').hidden, true, 'şirket alanları gizlenir');
+  fillDeal(a, { typeId: 'platin', amount: '30000' });
+  a.fire(a.$('recForm'), 'submit');
+  assert.equal(a.get('data.sponsors.length'), 1, 'yeni şirket açılmaz');
+  const d = a.get('data.sponsors[0].deals[0]');
+  assert.deepEqual([d.eventId, d.typeId, d.amount], ['e1', 'platin', 30000]);
+  // dönem bilgisi korunur
+  assert.deepEqual(a.get('[data.sponsors[0].typeId, data.sponsors[0].amount]'), ['anasponsor', 100000]);
+  assert.match(a.$('evDetail').textContent, /Türkiye İş Bankası/);
+  assert.deepEqual(a.errors, []);
+});

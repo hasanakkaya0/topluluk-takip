@@ -324,7 +324,8 @@ function seasonPanel(ev) {
   return `<section class="panel t-butter"><header><h2>Bağlanmamış sponsorlar</h2><span class="count">${free.length}</span>
       <button class="btn-ghost sm" data-goto="sponsors">Sponsorlar sekmesi →</button></header>
     ${free.length ? `<ul class="tasks recs">${rows}</ul>`
-      : '<p class="hint">Bütün sponsorlar bu etkinliğe bağlı. Yeni bir şirket eklemek için Sponsorlar sekmesini kullan.</p>'}</section>`;
+      : `<p class="hint">${data.sponsors.length ? 'Kayıtlı bütün sponsorlar bu etkinliğe bağlı.'
+        : 'Henüz hiç sponsor şirketi yok. Yukarıdaki “+ Sponsor ekle” ile ilkini ekleyebilir ya da Sponsorlar sekmesinden şirketleri girebilirsin.'}</p>`}</section>`;
 }
 
 function renderSponsors(ev) {
@@ -489,9 +490,23 @@ function openRec(kind, id, scope) {
   // Etkinlik içinden açıldıysa o etkinliğe özel sponsorluk alanları da sorulur.
   const dealEv = kind === 'sponsors' && view === 'event' && evSel ? evSel : '';
   const deal = dealEv && cur ? (dealOf(cur, dealEv) || {}) : {};
-  $('recBody').innerHTML = `<div class="fgrid">${R.fields.map(f => field(f, val(f[0]), 'data-f')).join('')}</div>` +
+  // Etkinliğe sponsor eklerken çoğu zaman şirket zaten kayıtlıdır: önce onu seçtir.
+  const pickable = dealEv && !cur ? data.sponsors.filter(sp => !dealOf(sp, dealEv))
+    .sort((x, y) => String(x.company || '').localeCompare(String(y.company || ''), 'tr')) : [];
+  const picker = pickable.length ? `<label class="fld wide"><span>Var olan sponsoru bağla</span>
+    <select id="recPick"><option value="">— yeni şirket ekleyeceğim —</option>${pickable.map(sp =>
+      `<option value="${sp.id}">${esc(sp.company)}${isSeason(sp) ? ' · dönem sponsoru' : ''}</option>`).join('')}</select></label>
+    <p class="set-hint">Birini seçersen aşağıdaki şirket bilgileri o kayıttan gelir; yalnızca bu etkinlikteki sponsorluğu doldurursun.</p>` : '';
+  $('recBody').innerHTML = `<div class="fgrid">${picker}</div><div class="fgrid" id="recCo">${R.fields.map(f => field(f, val(f[0]), 'data-f')).join('')}</div>` +
     (dealEv ? `<p class="set-hint">Bu etkinlikteki sponsorluk</p><div class="fgrid">${(R.dealFields || [])
       .map(f => field(f, deal[f[0]] === undefined ? (f[2] === 'num' ? 0 : '') : deal[f[0]], 'data-d')).join('')}</div>` : '');
+  const pick = $('recPick');
+  if (pick) pick.onchange = () => {
+    // Var olan seçilince şirket alanları gizlenir; kayıt o şirkete bağlanır.
+    $('recCo').hidden = !!pick.value;
+    const co = $('recBody').querySelector('[data-f="company"]');
+    if (co) co.required = !pick.value;
+  };
   $('dlgRec').showModal();
   const first = $('recBody').querySelector('input[type=text]'); if (first) first.focus();
 }
@@ -510,7 +525,11 @@ $('recForm').onsubmit = e => {
   (REC[kind].dealFields || []).forEach(([k, , type]) => { if (type === 'num' && k in dealVals) dealVals[k] = parseNum(dealVals[k]); });
   let rec, wasWon = false;
   if (id) { rec = data[kind].find(r => r.id === id); wasWon = kindOf(REC[kind].statusKey, rec.statusId) === 'won'; Object.assign(rec, vals); }
-  else if (kind === 'sponsors') { rec = Object.assign({ id: uid(), deals: [] }, vals); data[kind].push(rec); }
+  else if (kind === 'sponsors') {
+    const pickEl = document.getElementById('recPick'), picked = pickEl && pickEl.value;
+    if (picked) rec = data.sponsors.find(x => x.id === picked);   // var olan şirkete bağlanıyoruz
+    else { rec = Object.assign({ id: uid(), deals: [] }, vals); data[kind].push(rec); }
+  }
   else { rec = Object.assign({ id: uid(), eventId: evSel }, vals); data[kind].push(rec); }
   // Etkinlik bazlı sponsorluk: o etkinliğin bağı güncellenir ya da açılır.
   if (kind === 'sponsors' && Object.keys(dealVals).length && evSel && view === 'event') {
