@@ -80,16 +80,30 @@ function depChoices(t) {
   return data.tasks.filter(c => c.id !== t.id && (c.eventId || '') === (t.eventId || '') && (c.status !== 'done' || c.id === t.blockedBy) && !loops(c));
 }
 
-function taskItem(t, showEvent) {
+// Özet'te satırlar sade: başlık, etiketler, kim. Düzenleme kutuları ancak satıra tıklayınca açılır,
+// yoksa ekran yüzlerce açılır listeyle doluyor.
+let openTask = null;
+function taskItem(t, showEvent, slim, hideDue) {
   const done = t.status === 'done';
   const blk = done ? null : blockerOf(t), dch = depChoices(t);
   const evT = showEvent && (eventTitle(t.eventId) || (t.meetingId && mtTitleById(t.meetingId)));
   const aopts = '<option value="">Atanmadı</option>' + data.people
     .map(p => `<option value="${p.id}"${p.id === t.assignee ? ' selected' : ''}>${esc(p.name)}</option>`).join('');
-  return `<li class="task${done ? ' done' : ''}" data-id="${t.id}">
+  const meta = `${t.status === 'doing' ? '<span class="pill doing">yapılıyor</span>' : ''}${hideDue ? '' : duePill(t)}${
+    evT ? `<span class="pill ev">${esc(evT)}</span>` : ''}${
+    blk ? `<span class="pill blk" title="Bu görev şunun bitmesini bekliyor">⛓ ${esc(blk.title)} bekleniyor</span>` : ''}`;
+  if (slim && openTask !== t.id) {
+    return `<li class="task slim${done ? ' done' : ''}" data-id="${t.id}">
+      <button class="chk" data-act="toggle" aria-label="Tamamlandı olarak işaretle" title="Tamamla">${CHECK}</button>
+      <button type="button" class="tx" data-topen title="Düzenlemek için aç">
+        <span class="tt">${esc(t.title)}</span>${meta ? `<span class="meta">${meta}</span>` : ''}
+        ${t.note ? `<span class="note">${esc(t.note)}</span>` : ''}</button>
+      <span class="whot${hasPerson(t.assignee) ? '' : ' none'}">${hasPerson(t.assignee) ? esc(personName(t.assignee)) : 'Atanmadı'}</span></li>`;
+  }
+  return `<li class="task${done ? ' done' : ''}${slim ? ' opened' : ''}" data-id="${t.id}">
     <button class="chk" data-act="toggle" aria-label="Tamamlandı olarak işaretle" title="Tamamla">${CHECK}</button>
     <div class="tx"><span class="tt">${esc(t.title)}</span>
-      <div class="meta">${t.status === 'doing' ? '<span class="pill doing">yapılıyor</span>' : ''}${duePill(t)}${evT ? `<span class="pill ev">${esc(evT)}</span>` : ''}${blk ? `<span class="pill blk" title="Bu görev şunun bitmesini bekliyor">⛓ ${esc(blk.title)} bekleniyor</span>` : ''}</div>
+      <div class="meta">${meta}</div>
       ${t.note ? `<div class="note">${esc(t.note)}</div>` : ''}</div>
     <select class="who${hasPerson(t.assignee) ? '' : ' none'}" data-act="assignee" title="Atanan kişi">${aopts}</select>
     <div class="tact">
@@ -137,7 +151,16 @@ function renderHead() {
 }
 
 // ---------- özet ----------
+// Hangi kişi kaydı benim: hesap kodu Ayarlar › Ekip'te bağlandıysa bulunur.
+const myPerson = () => data.people.find(p => p.uid && p.uid === window.TT_UID);
+let sumPersonSet = false;
 function renderSummary() {
+  if (!sumPersonSet) {
+    // Başkan ekibin tamamıyla, diğerleri kendi işleriyle açılır.
+    const me = myPerson();
+    sumPerson = isChair() || !me ? '' : me.id;
+    sumPersonSet = true;
+  }
   if (sumPerson && sumPerson !== '_none' && !hasPerson(sumPerson)) sumPerson = '';
   const open = data.tasks.filter(t => t.status !== 'done');
   const unassigned = open.filter(t => owner(t) === '_none');
@@ -152,17 +175,23 @@ function renderSummary() {
     }).join('');
 
   const shown = open.filter(t => !sumPerson || owner(t) === sumPerson);
+  const MAXROW = 5;                       // Özet özetler: fazlası Görevler sekmesinde
+  const oneEvent = new Set(data.tasks.map(t => t.eventId || '')).size <= 1;
   const groups = [
-    ['Gecikenler', 'peach', shown.filter(isLate)],
-    ['Bu hafta', 'blue', shown.filter(t => t.due && dayDiff(t.due) >= 0 && dayDiff(t.due) <= 7)],
-    ['Sonra', 'lilac', shown.filter(t => t.due && dayDiff(t.due) > 7)],
-    ['Tarihsiz', 'butter', shown.filter(t => !t.due)]
+    ['Gecikenler', 'peach', shown.filter(isLate), false],
+    ['Bugün', 'blue', shown.filter(t => t.due && dayDiff(t.due) === 0 && !isLate(t)), true],
+    ['Bu hafta', 'blue', shown.filter(t => t.due && dayDiff(t.due) > 0 && dayDiff(t.due) <= 7), false],
+    ['Sonra', 'lilac', shown.filter(t => t.due && dayDiff(t.due) > 7), false],
+    ['Tarihsiz', 'butter', shown.filter(t => !t.due), true]   // grubun adı zaten "tarihsiz" diyor
   ].filter(g => g[2].length);
-  const sections = groups.map(([title, tint, ts]) =>
-    `<section class="panel grp t-${tint}"><header>
+  const sections = groups.map(([title, tint, ts, hideDue]) => {
+    const list = ts.sort(byDue), more = list.length - MAXROW;
+    return `<section class="panel grp t-${tint}"><header>
       <h2>${title}</h2>
-      <span class="count">${ts.length}</span></header>
-      <ul class="tasks">${ts.sort(byDue).map(t => taskItem(t, true)).join('')}</ul></section>`).join('') ||
+      <span class="count">${list.length}</span></header>
+      <ul class="tasks">${list.slice(0, MAXROW).map(t => taskItem(t, !oneEvent, true, hideDue)).join('')}</ul>
+      ${more > 0 ? `<div class="addrow"><button type="button" class="btn-ghost sm" data-goto="all">${more} tane daha · hepsini gör →</button></div>` : ''}</section>`;
+  }).join('') ||
     `<section class="panel t-lilac"><div class="empty"><b>${sumPerson ? 'Bu kişinin açık işi yok.' : 'Açık iş yok.'}</b>
       <span>${sumPerson ? 'Başka bir kişi seç ya da Herkes\'e dön.' : 'İlk görevi buradan ekleyebilirsin.'}</span>${sumPerson ? '' : '<button type="button" class="btn sm" data-quick="task">+ Görev ekle</button>'}</div></section>`;
 
@@ -233,6 +262,62 @@ function renderSummary() {
         <span class="pill ev">${esc(payerName(x.claimFrom))}</span>
         <b class="amt">${money(expCalc(x).total)}</b></button></li>`).join('')}</ul></section>` : '';
 
+  // Başkan için: kimseye verilmemiş işler tek kart hâlinde, en üstte
+  const unassignedHtml = isChair() && unassigned.length ? `<section class="panel t-peach warncard">
+    <div class="wc"><div><b>${unassigned.length} iş kimseye verilmedi</b>
+      <span>Sahibi olmayan iş ilerlemiyor; dağıtılması gerekiyor.</span></div>
+      <button type="button" class="btn sm" data-goto="all" data-filter="_none">Dağıt &rarr;</button></div></section>` : '';
+
+  // Başkan için: hangi etkinlik geride
+  const liveEvents = data.events.filter(e => !e.archived)
+    .sort((a, b) => (a.date || '9').localeCompare(b.date || '9'));
+  const evBreak = isChair() && liveEvents.length ? `<section class="panel t-lilac"><header><h2>Etkinlik kırılımı</h2>
+      <span class="count">${liveEvents.length}</span></header>
+    <ul class="clms">${liveEvents.map(ev => {
+      const ts = data.tasks.filter(t => t.eventId === ev.id), op = ts.filter(t => t.status !== 'done');
+      const un = op.filter(t => owner(t) === '_none').length, lt = op.filter(isLate).length;
+      const pct = ts.length ? Math.round((ts.length - op.length) / ts.length * 100) : 0;
+      return `<li><button class="clm" data-open-event="${ev.id}">
+        <span class="ct">${esc(ev.title)}</span>
+        <span class="pill nodate">${op.length} açık</span>
+        ${un ? `<span class="pill soon">${un} sahipsiz</span>` : ''}
+        ${lt ? `<span class="pill late">${lt} gecikmiş</span>` : ''}
+        <b class="amt">%${pct}</b></button></li>`;
+    }).join('')}</ul></section>` : '';
+
+  // Başkan için: karar bekleyen işler (para dışındakiler)
+  const tent = liveEvents.filter(e => e.tentative && e.date && dayDiff(e.date) >= 0 && dayDiff(e.date) <= 60);
+  const halfPledge = data.sponsors.filter(sp => {
+    const all = (sp.weOwe || []).concat(sp.theyOwe || []);
+    return all.length && all.some(x => !x.done) && (sp.deals || []).some(d => {
+      const ev = evOf(d.eventId);
+      return ev && !ev.archived && ev.date && dayDiff(ev.date) >= 0;
+    });
+  });
+  const decideHtml = isChair() && (tent.length || halfPledge.length) ? `<section class="panel t-butter">
+    <header><h2>Karar bekleyenler</h2><span class="count">${tent.length + halfPledge.length}</span></header>
+    <ul class="clms">${tent.map(e => `<li><button class="clm" data-open-event="${e.id}">
+        <span class="ct">${esc(e.title)}</span><span class="pill soon">tarih hâlâ kesin değil</span>
+        <b class="amt">${fmt(e.date)}</b></button></li>`).join('')}
+      ${halfPledge.map(sp => {
+        const all = (sp.weOwe || []).concat(sp.theyOwe || []);
+        return `<li><button class="clm" data-goto="sponsors">
+          <span class="ct">${esc(sp.company)}</span><span class="pill late">taahhütler yarım</span>
+          <b class="amt">${all.filter(x => x.done).length}/${all.length}</b></button></li>`;
+      }).join('')}</ul></section>` : '';
+
+  // Üye için: başkasının beklediği kendi işleri
+  const mine = sumPerson && sumPerson !== '_none' ? sumPerson : '';
+  const blocking = mine ? open.filter(t => t.assignee === mine
+    && data.tasks.some(o => o.blockedBy === t.id && o.status !== 'done')) : [];
+  const blockHtml = !isChair() && blocking.length ? `<section class="panel t-peach"><header><h2>Bana bağımlı işler</h2>
+      <span class="count">${blocking.length}</span></header>
+    <ul class="clms">${blocking.map(t => {
+      const waiting = data.tasks.filter(o => o.blockedBy === t.id && o.status !== 'done').length;
+      return `<li><button class="clm" data-goto="all">
+        <span class="ct">${esc(t.title)}</span><span class="pill blk">${waiting} iş bekliyor</span></button></li>`;
+    }).join('')}</ul></section>` : '';
+
   // KPI şeridi: tek bakışta durum; tıklayınca ilgili yere gider
   const lateN = open.filter(isLate).length, weekN = open.filter(t => t.due && dayDiff(t.due) >= 0 && dayDiff(t.due) <= 7).length;
   const kpi = (go, k, v, s, cls) => `<button class="kpi" ${go}><span class="k">${k}</span><span class="v${cls ? ' ' + cls : ''}">${v}</span><span class="s">${s}</span></button>`;
@@ -244,36 +329,38 @@ function renderSummary() {
     ${ne ? kpi(`data-open-event="${ne.id}"`, 'Sıradaki etkinlik', dayDiff(ne.date) === 0 ? 'bugün' : dayDiff(ne.date) + ' gün', esc(ne.title)) : kpi('data-goto="events"', 'Sıradaki etkinlik', '—', 'tarihli etkinlik yok')}
     ${nm ? kpi(`data-open-meeting="${nm.id}"`, 'Sıradaki toplantı', dayDiff(nm.date) === 0 ? 'bugün' : dayDiff(nm.date) === 1 ? 'yarın' : dayDiff(nm.date) + ' gün', esc(mtTitle(nm))) : kpi('data-goto="meetings"', 'Sıradaki toplantı', '—', 'planlı toplantı yok')}
   </div>`;
-  $('summaryBox').innerHTML = `${kpisHtml}<div class="chips" style="margin-bottom:18px">${chips}</div>
+  $('summaryBox').innerHTML = `${kpisHtml}${unassignedHtml}<div class="chips" style="margin-bottom:18px">${chips}</div>
     <div class="grid2">
       <div class="col">${sections}</div>
       <div class="col">
         ${evHtml ? `<section class="panel t-butter"><header><h2>Yaklaşan etkinlikler</h2><span class="count">${evs.length}</span></header><ul class="upc">${evHtml}</ul></section>` : ''}
         ${mtHtml ? `<section class="panel t-blue"><header><h2>Yaklaşan toplantılar</h2><span class="count">${mts.length}</span></header><ul class="upc">${mtHtml}</ul></section>` : ''}
+        ${blockHtml}
+        ${evBreak}
+        ${decideHtml}
         ${claimHtml}
         ${fuHtml}
-        <section class="panel t-mint"><header><h2>Ekip yükü</h2><span class="count">${loads.filter(x => x.id !== '_none').length}</span></header>
-          <div class="lrows">${loadHtml || `<p class="hint">${data.people.length ? 'Henüz açık iş yok.'
-            : 'Henüz kimse eklenmedi. Ayarlar › Ekip bölümünden başla.'}</p>`}</div>
-          ${idle > 0 && loads.length ? `<p class="hint">${idle} kişide açık iş yok.</p>` : ''}
-
-        </section>
       </div>
     </div>`;
 }
 
 // ---------- görevler ----------
+let pendingFilter = null;   // Özet'ten gelen "şunu göster" isteği
 function renderAll() {
   const curA = $('fAssignee').value, curF = $('filterPerson').value, curE = $('fEvent').value, curFE = $('filterEvent').value;
   const evOpts = data.events.map(e => `<option value="${e.id}">${esc(e.title)}</option>`).join('');
   $('fAssignee').innerHTML = '<option value="">Atanan kişi</option>' + peopleOpts();
-  $('filterPerson').innerHTML = '<option value="">Herkes</option>' + peopleOpts();
+  $('filterPerson').innerHTML = '<option value="">Herkes</option><option value="_none">Atanmamış</option>' + peopleOpts();
   $('fEvent').innerHTML = '<option value="">Etkinliksiz</option>' + evOpts;
   $('filterEvent').innerHTML = '<option value="">Tüm etkinlikler</option><option value="none">Sadece etkinliksiz</option>' + evOpts;
   $('fAssignee').value = curA; $('filterPerson').value = curF; $('fEvent').value = curE; $('filterEvent').value = curFE;
+  if (pendingFilter !== null) {
+    $('filterPerson').value = pendingFilter; $('filterStatus').value = ''; $('filterEvent').value = '';
+    pendingFilter = null;
+  }
 
   const fp = $('filterPerson').value, fs = $('filterStatus').value, fe = $('filterEvent').value;
-  const tasks = data.tasks.filter(t => (!fp || t.assignee === fp) && (!fs || t.status === fs) &&
+  const tasks = data.tasks.filter(t => (!fp || (fp === '_none' ? owner(t) === '_none' : t.assignee === fp)) && (!fs || t.status === fs) &&
     (!fe || (fe === 'none' ? !t.eventId : t.eventId === fe))).sort(byDue);
   $('list').innerHTML = tasks.length ? tasks.map(t => taskItem(t, true)).join('')
     : '<li class="empty"><b>Görev yok.</b><span>Yukarıdan ekleyebilirsin.</span></li>';
@@ -432,10 +519,16 @@ main.addEventListener('click', e => {
   if (dc) { calSel = dc.dataset.day; render(); return; }
   const sp = e.target.closest('[data-sperson]');
   if (sp) { sumPerson = sumPerson === sp.dataset.sperson ? '' : sp.dataset.sperson; render(); return; }
+  const to = e.target.closest('[data-topen]');
+  if (to) { const li = to.closest('li.task'); openTask = openTask === li.dataset.id ? null : li.dataset.id; render(); return; }
   const qa = e.target.closest('[data-quick]');
   if (qa) { openQuick(qa.dataset.quick); return; }
   const go = e.target.closest('[data-goto]');
-  if (go) { view = go.dataset.goto; render(); return; }
+  if (go) {
+    view = go.dataset.goto;
+    if (go.dataset.filter) pendingFilter = go.dataset.filter;   // seçenekler çizildikten sonra uygulanır
+    render(); return;
+  }
   const btn = e.target.closest('[data-act]');
   if (!btn) return;
   const act = btn.dataset.act;

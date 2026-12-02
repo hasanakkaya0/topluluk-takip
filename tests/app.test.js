@@ -163,16 +163,26 @@ test('özet: kişi çipi filtreler, tekrar tıklayınca kalkar', () => {
   assert.equal(a.w.document.querySelector('.grp li.task .tt').textContent, 'Sahipsiz');
 });
 
-test('özet: yan panelde işi olmayan kişi gizlenir, ünvan görünür', () => {
+test('özet: başkana etkinlik kırılımı ve sahipsiz iş uyarısı çıkar', () => {
   const a = boot(seed());
-  const names = [...a.w.document.querySelectorAll('.lrow .pname b')].map(n => n.textContent);
-  assert.deepEqual(names, ['Ayşe Yılmaz', 'Atanmamış']); // Mert'in açık işi yok
-  assert.ok(a.$('summaryBox').textContent.includes('1 kişide açık iş yok'));
-  assert.ok(a.$('summaryBox').textContent.includes('Sponsorluk'));
+  const box = a.$('summaryBox').textContent.replace(/\s+/g, ' ');
+  assert.match(box, /1 iş kimseye verilmedi/);
+  assert.match(box, /Etkinlik kırılımı/);
+  assert.match(box, /Zirve/);
+  assert.equal(/Ekip yükü/.test(box), false, 'kişi kırılımı yerine etkinlik kırılımı');
+  // "Dağıt" Görevler'i sahipsizlere filtreler
+  a.$('summaryBox').querySelector('[data-filter="_none"]').click();
+  assert.equal(a.get('view'), 'all');
+  assert.equal(a.$('filterPerson').value, '_none');
+  assert.deepEqual([...a.w.document.querySelectorAll('#list li.task .tt')].map(n => n.textContent), ['Sahipsiz']);
+  assert.deepEqual(a.errors, []);
 });
 
 test('özet: atanmamış işe satırdan kişi atanınca çipler güncellenir', () => {
   const a = boot(seed());
+  // Özet'te satırlar sade; düzenleme kutuları satıra tıklayınca açılır
+  assert.equal(a.w.document.querySelector('li[data-id="t4"] [data-act=assignee]'), null);
+  a.w.document.querySelector('li[data-id="t4"] [data-topen]').click();
   const sel = a.w.document.querySelector('li[data-id="t4"] [data-act=assignee]');
   sel.value = 'p2'; a.fire(sel, 'change');
   assert.equal(a.w.document.querySelector('.chip[data-sperson="_none"]'), null); // atanmamış kalmadı
@@ -943,5 +953,30 @@ test('sponsor: etkinlik içinden var olan şirket seçilip bağlanır', () => {
   // dönem bilgisi korunur
   assert.deepEqual(a.get('[data.sponsors[0].typeId, data.sponsors[0].amount]'), ['anasponsor', 100000]);
   assert.match(a.$('evDetail').textContent, /Türkiye İş Bankası/);
+  assert.deepEqual(a.errors, []);
+});
+
+test('özet: komite üyesi kendi işleriyle açılır, ekip kutuları çıkmaz', () => {
+  const a = boot(seed());
+  a.w.TT_ROLE = 'member'; a.w.TT_UID = 'U1';
+  a.w.eval("data.people[0].uid='U1'; sumPersonSet=false; render()");
+  assert.equal(a.get('sumPerson'), 'p1', 'kendi adı seçili gelir');
+  const box = a.$('summaryBox').textContent.replace(/\s+/g, ' ');
+  assert.equal(/kimseye verilmedi/.test(box), false);
+  assert.equal(/Etkinlik kırılımı/.test(box), false);
+  assert.equal(/Karar bekleyenler/.test(box), false);
+  // başkasının beklediği işi varsa uyarır
+  a.w.eval("data.tasks[1].blockedBy='t1'; render()");
+  assert.match(a.$('summaryBox').textContent, /Bana bağımlı işler/);
+  assert.deepEqual(a.errors, []);
+});
+
+test('özet: gruplar beşe kadar gösterir, gerisini Görevler sekmesine yollar', () => {
+  const a = boot(seed());
+  a.w.eval("for (let i=0;i<8;i++) data.tasks.push({id:'x'+i,title:'İş '+i,assignee:'p1',due:'',status:'todo',eventId:''}); render()");
+  const grp = [...a.w.document.querySelectorAll('.grp')].find(g => g.textContent.includes('Tarihsiz'));
+  assert.equal(grp.querySelectorAll('li.task').length, 5);
+  assert.match(grp.textContent, /3 tane daha/);
+  assert.equal(/tarihsiz/.test(grp.querySelector('li.task').textContent), false, 'grup adı zaten söylüyor');
   assert.deepEqual(a.errors, []);
 });

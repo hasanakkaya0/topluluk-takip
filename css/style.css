@@ -769,3 +769,21 @@ li.pl .del{flex:none}
 .clm .pill{flex:none}
 .clm .amt{flex:none;margin-left:4px;font-variant-numeric:tabular-nums;font-weight:750}
 @container (max-width:460px){.clm{flex-wrap:wrap}.clm .ct{flex:1 1 100%}}
+
+/* ---- sade görev satırı (Özet) ---- */
+li.task.slim{align-items:center}
+li.task.slim .tx{display:flex;align-items:center;gap:8px;flex-wrap:wrap;text-align:left;width:100%;min-width:0;
+  padding:2px 0;border-radius:8px}
+li.task.slim .tx:hover .tt{color:var(--accent)}
+li.task.slim .meta{display:flex;gap:5px;flex-wrap:wrap}
+li.task.slim .note{flex:1 1 100%;font-size:12px}
+.whot{flex:none;font-size:12.5px;color:var(--ink-soft);white-space:nowrap}
+.whot.none{color:var(--ink-faint);font-style:italic}
+li.task.opened{background:var(--card-2);border-radius:10px}
+
+/* ---- uyarı kartı (sahipsiz işler) ---- */
+.warncard{margin-bottom:18px}
+.warncard .wc{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:14px 16px}
+.warncard .wc>div{flex:1 1 220px;display:grid;gap:2px}
+.warncard b{font-size:15px}
+.warncard span{font-size:12.5px;color:var(--ink-soft)}

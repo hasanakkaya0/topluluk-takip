@@ -126,8 +126,11 @@ function offerFollowTasks(kind, r, wasWon) {
   r.tplDone = true;
   if (!confirm(`${R.one} olumlu sonuçlandı. “${R.title(r)}” için ${items.length} şablon görevi eklensin mi?\n(Şablonu Ayarlar › Listeler’den düzenlersin.)`)) return;
   const ph = cfgList('phases').some(p => p.id === 'hazirlik') ? 'hazirlik' : '';
-  items.forEach(it => data.tasks.push({ id: uid(), srcId: r.id, title: `${it.name} — ${R.title(r)}`, assignee: hasPerson(r.ownerId) ? r.ownerId : '',
-    due: '', status: 'todo', eventId: kind === 'sponsors' ? (view === 'event' ? evSel : '') : r.eventId, phase: ph }));
+  // Sahipsiz ve tarihsiz dökülmesin: kaydın sorumlusuna atanır, etkinlik gününe tarihlenir.
+  const evId = kind === 'sponsors' ? (view === 'event' ? evSel : '') : r.eventId;
+  const due = (evOf(evId) || {}).date || '';
+  items.forEach(it => data.tasks.push({ id: uid(), srcId: r.id, title: `${it.name} — ${R.title(r)}`,
+    assignee: hasPerson(r.ownerId) ? r.ownerId : '', due, status: 'todo', eventId: evId, phase: ph }));
 }
 // Geri sayım rozeti: etkinliğe 30 gün ve altı kala görünür, 7 günde vurgulanır
 function countdown(ev) {
