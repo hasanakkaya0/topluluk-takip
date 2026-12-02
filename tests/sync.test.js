@@ -39,7 +39,9 @@ function fakeFirebase(w) {
   };
   const firestore = () => db;
   firestore.FieldValue = { serverTimestamp: () => 'TS' };
-  w.firebase = { initializeApp() {}, auth: () => auth, firestore };
+  const authFn = () => auth;
+  authFn.EmailAuthProvider = { credential: (mail, pass) => ({ mail, pass }) };
+  w.firebase = { initializeApp() {}, auth: authFn, firestore };
   // onSnapshot'ın tetiklenmesi: buluttaki belgeleri dinleyiciye verir
   fake.emit = () => fake.snapCb({ size: docs.size, forEach: f => docs.forEach((v, id) => f({ id, data: () => v })) });
   fake.roles = map => docs.set('roles', { byUid: map });
@@ -55,8 +57,23 @@ function withSync(a, configured = true) {
   a.w.eval(SYNC);
   return fake;
 }
-const signIn = (a, fake) => fake.cb({ email: 'hasan_baskan@topluluk-takip.local', uid: 'BASKAN' });
-const signInMember = (a, fake) => fake.cb({ email: 'ayse@topluluk-takip.local', uid: 'UYE' });
+// Oturumdaki kullanıcı: şifre işlemleri bu nesne üzerinden yürür
+const userObj = (fake, email, uid) => ({
+  email, uid,
+  reauthenticateWithCredential(cred) {
+    fake.cred = cred;
+    return cred.pass === fake.realPass ? Promise.resolve() : Promise.reject({ code: 'auth/wrong-password' });
+  },
+  updatePassword(p) { fake.newPass = p; return Promise.resolve(); }
+});
+const signIn = (a, fake) => {
+  fake.realPass = fake.realPass || 'ilkSifre123';
+  return fake.cb(userObj(fake, 'hasan_baskan@topluluk-takip.local', 'BASKAN'));
+};
+const signInMember = (a, fake) => {
+  fake.realPass = fake.realPass || 'ilkSifre123';
+  return fake.cb(userObj(fake, 'ayse@topluluk-takip.local', 'UYE'));
+};
 
 test('senkron: yapılandırılmamışsa açılış ekranı kalkar, uygulama yerelde çalışır', () => {
   const a = boot(seed());
@@ -322,5 +339,92 @@ test('önizleme: komite üyesi bunu kullanamaz', () => {
   assert.equal(a.$('roleBar').hidden, true);
   a.w.eval('renderAppearance()');
   assert.match(a.w.document.querySelector('#sPreview').textContent, /Yalnızca başkan/);
+  assert.deepEqual(a.errors, []);
+});
+
+// ---------- kendi şifresini değiştirme ----------
+const pwFill = (a, old, yeni, tekrar) => {
+  a.$('pwOld').value = old;
+  a.$('pwNew').value = yeni;
+  a.$('pwNew2').value = tekrar === undefined ? yeni : tekrar;
+};
+const pwSubmit = a => a.$('pwForm').dispatchEvent(new a.w.Event('submit', { cancelable: true }));
+
+test('şifre: Ayarlarda düğmesi var, pencere açılır', () => {
+  const a = boot(seed());
+  const fake = withSync(a);
+  signIn(a, fake);
+  a.w.eval('Sync.paint()');
+  const btn = a.w.document.querySelector('#syncBox #syPw');
+  assert.ok(btn, 'Senkron bölümünde şifre düğmesi olmalı');
+  btn.click();
+  assert.equal(a.$('dlgPw').open, true);
+  assert.deepEqual(a.errors, []);
+});
+
+test('şifre: doğru mevcut şifreyle yenisi yazılır', async () => {
+  const a = boot(seed());
+  const fake = withSync(a);
+  signIn(a, fake);
+  a.w.eval('Sync.changePass()');
+  pwFill(a, 'ilkSifre123', 'yeniSifre456');
+  pwSubmit(a);
+  await tick(); await tick();
+  assert.equal(fake.newPass, 'yeniSifre456');
+  assert.equal(fake.cred.mail, 'hasan_baskan@topluluk-takip.local');
+  assert.match(a.$('pwOk').textContent, /değişti/);
+  assert.equal(a.$('pwErr').textContent, '');
+  assert.deepEqual(a.errors, []);
+});
+
+test('şifre: mevcut şifre yanlışsa değişmez', async () => {
+  const a = boot(seed());
+  const fake = withSync(a);
+  signIn(a, fake);
+  a.w.eval('Sync.changePass()');
+  pwFill(a, 'yanlisSifre', 'yeniSifre456');
+  pwSubmit(a);
+  await tick(); await tick();
+  assert.equal(fake.newPass, undefined, 'yeni şifre yazılmamalı');
+  assert.match(a.$('pwErr').textContent, /yanlış/);
+  assert.equal(a.$('pwGo').disabled, false, 'tekrar denenebilmeli');
+  assert.deepEqual(a.errors, []);
+});
+
+test('şifre: kısa ya da birbirini tutmayan yeni şifre sunucuya gitmez', async () => {
+  const a = boot(seed());
+  const fake = withSync(a);
+  signIn(a, fake);
+  a.w.eval('Sync.changePass()');
+  pwFill(a, 'ilkSifre123', 'kisa12');
+  pwSubmit(a);
+  await tick();
+  assert.match(a.$('pwErr').textContent, /8 karakter/);
+  assert.equal(fake.cred, undefined, 'doğrulama bile denenmemeli');
+  pwFill(a, 'ilkSifre123', 'yeniSifre456', 'yeniSifre457');
+  pwSubmit(a);
+  await tick();
+  assert.match(a.$('pwErr').textContent, /aynı yaz/);
+  pwFill(a, 'ilkSifre123', 'ilkSifre123');
+  pwSubmit(a);
+  await tick();
+  assert.match(a.$('pwErr').textContent, /farklı olsun/);
+  assert.equal(fake.newPass, undefined);
+  assert.deepEqual(a.errors, []);
+});
+
+test('şifre: komite üyesi de kendi şifresini değiştirebilir', async () => {
+  const a = boot(seed());
+  const fake = withSync(a);
+  signInMember(a, fake);
+  fake.roles({ UYE: 'member' });
+  fake.emit();
+  a.w.eval('Sync.paint()');
+  assert.ok(a.w.document.querySelector('#syncBox #syPw'), 'üyede de düğme olmalı');
+  a.w.eval('Sync.changePass()');
+  pwFill(a, 'ilkSifre123', 'uyeSifresi99');
+  pwSubmit(a);
+  await tick(); await tick();
+  assert.equal(fake.newPass, 'uyeSifresi99');
   assert.deepEqual(a.errors, []);
 });

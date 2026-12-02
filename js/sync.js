@@ -126,6 +126,8 @@
     if (code.includes('too-many-requests')) return 'Çok fazla deneme oldu, biraz sonra tekrar dene.';
     if (code.includes('network')) return 'İnternete ulaşılamadı.';
     if (code.includes('permission-denied')) return 'Bu hesabın erişim izni yok. Hesabı ekleyen kişiye haber ver.';
+    if (code.includes('weak-password')) return 'Yeni şifre çok kısa, en az 8 karakter olsun.';
+    if (code.includes('requires-recent-login')) return 'Oturum eskidi: çıkıp yeniden gir, sonra tekrar dene.';
     return (e && e.message) || 'Bilinmeyen hata.';
   }
 
@@ -256,7 +258,12 @@
       ${window.TT_ROLE === 'member' ? '<p class="set-hint">Komite üyesisin: kayıt ekleyip düzenleyebilirsin. Listeler, Ekip, yedek ve kalıcı silme yönetim kurulunda.</p>' : ''}
       <p class="set-hint">Değişiklikler kendiliğinden gidip geliyor; onay sorulmuyor. Ekipten biri bir şey
         değiştirdiğinde sende de anında görünür.</p>
-      <div class="set-row"><button type="button" class="btn-ghost" id="syOut">Çıkış yap</button></div>`;
+      <p class="set-hint">Şifreni sana ilk veren kişi de dahil kimse bilmesin: aşağıdan kendi belirlediğin
+        bir şifreye geç. Unutursan hesabını açan kişiden sıfırlamasını istemen gerekir.</p>
+      <div class="set-row">
+        <button type="button" class="btn-ghost" id="syPw">Şifremi değiştir</button>
+        <button type="button" class="btn-ghost" id="syOut">Çıkış yap</button>
+      </div>`;
   }
   function paint() {
     const box = document.getElementById('syncBox');
@@ -264,6 +271,8 @@
     box.innerHTML = html();
     const out = document.getElementById('syOut');
     if (out) out.onclick = () => { stopListening(); auth.signOut(); };
+    const pw = document.getElementById('syPw');
+    if (pw) pw.onclick = changePass;
   }
 
   /* ---------------- başlangıç ---------------- */
@@ -308,6 +317,43 @@
     });
   }
 
-  window.Sync = { init, html, paint, verify, push: pushNow, changedParts, PARTS, state: () => ({ status, lastError, lastAt, user: user && user.email }) };
+  // Kendi şifresini değiştirir. İlk şifreyi yönetim verdiği için herkesin kendi şifresine
+  // geçebilmesi gerekir; sıfırlama postası uydurma alan adında çalışmıyor.
+  const PW_MIN = 8;
+  function changePass() {
+    if (!ready() || !user) return;
+    const q = id => document.getElementById(id);
+    const dlg = q('dlgPw');
+    if (!dlg) return;
+    const err = q('pwErr'), ok = q('pwOk');
+    const fields = ['pwOld', 'pwNew', 'pwNew2'];
+    fields.forEach(id => { q(id).value = ''; });
+    err.textContent = ''; ok.textContent = '';
+    q('pwGo').disabled = false;
+    const close = () => { q('pwForm').onsubmit = null; dlg.close(); };
+    q('pwX').onclick = q('pwCancel').onclick = close;
+    q('pwForm').onsubmit = e => {
+      e.preventDefault();
+      const old = q('pwOld').value, yeni = q('pwNew').value, tekrar = q('pwNew2').value;
+      err.textContent = ''; ok.textContent = '';
+      if (!old || !yeni) { err.textContent = 'Şu anki ve yeni şifreyi yaz.'; return; }
+      if (yeni.length < PW_MIN) { err.textContent = `Yeni şifre en az ${PW_MIN} karakter olmalı.`; return; }
+      if (yeni !== tekrar) { err.textContent = 'Yeni şifreyi iki kutuya aynı yaz.'; return; }
+      if (yeni === old) { err.textContent = 'Yeni şifre eskisinden farklı olsun.'; return; }
+      q('pwGo').disabled = true;
+      const cred = firebase.auth.EmailAuthProvider.credential(user.email, old);
+      user.reauthenticateWithCredential(cred)
+        .then(() => user.updatePassword(yeni))
+        .then(() => {
+          fields.forEach(id => { q(id).value = ''; });
+          ok.textContent = 'Şifren değişti. Bundan sonra yenisiyle gir.';
+          setTimeout(() => { if (dlg.open) close(); }, 1600);
+        }, x => { q('pwGo').disabled = false; err.textContent = friendlyErr(x); });
+    };
+    dlg.showModal();
+    setTimeout(() => q('pwOld').focus(), 50);
+  }
+
+  window.Sync = { init, html, paint, verify, changePass, push: pushNow, changedParts, PARTS, state: () => ({ status, lastError, lastAt, user: user && user.email }) };
   init();
 })();
