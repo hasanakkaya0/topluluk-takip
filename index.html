@@ -6,8 +6,8 @@
 <meta name="color-scheme" content="light dark">
 <title>Topluluk Takip</title>
 <link rel="icon" type="image/svg+xml" href="assets/logo.svg">
-<link rel="stylesheet" href="css/style.css?v=20261217">
-<script src="js/appearance.js?v=20261217"></script>
+<link rel="stylesheet" href="css/style.css?v=20261218">
+<script src="js/appearance.js?v=20261218"></script>
 </head>
 <body>
 <div id="splash" aria-hidden="true"><div class="sp-in">
@@ -58,6 +58,11 @@ setTimeout(function () { var s = document.getElementById('splash'); if (s && !wi
     </div>
   </div>
 </div></header>
+
+<div id="roleBar" class="rolebar" hidden>
+  <span id="roleBarText"></span>
+  <button type="button" id="roleBarExit" class="btn sm">Başkana dön</button>
+</div>
 
 <main class="wrap">
   <section id="viewSummary"><div id="summaryBox"></div></section>
@@ -181,6 +186,11 @@ setTimeout(function () { var s = document.getElementById('splash'); if (s && !wi
     <section class="set-sec"><h3>Senkron</h3>
       <div id="syncBox"></div>
     </section>
+    <section class="set-sec chair-only"><h3>Ekip gözüyle bak</h3>
+      <p class="set-hint">Ekranın bir yönetim kurulu ya da komite üyesine nasıl göründüğünü dene. Yalnızca görünüm değişir;
+        yetkilerin ve kayıtların olduğu gibi kalır, veriye bir şey olmaz. Çıkmak için üstteki şeritteki düğmeyi kullan.</p>
+      <div class="set-row"><span class="set-l">Görünüm</span><div class="opts" id="sPreview"></div></div>
+    </section>
     <section class="set-sec chair-only"><h3>Kayıt</h3>
       <p class="set-hint">Veriler şu an yalnızca bu tarayıcıda saklanıyor. Yedek dosyası ile başka bir cihaza taşıyabilirsin.</p>
       <div class="set-row">
@@ -277,20 +287,20 @@ setTimeout(function () { var s = document.getElementById('splash'); if (s && !wi
   <footer><span class="sp"></span><button type="button" class="btn" id="keysClose">Kapat</button></footer>
 </dialog>
 
-<script src="js/store.js?v=20261217"></script>
-<script src="js/templates.js?v=20261217"></script>
-<script src="js/app.js?v=20261217"></script>
-<script src="js/events.js?v=20261217"></script>
-<script src="js/meetings.js?v=20261217"></script>
-<script src="js/lists.js?v=20261217"></script>
-<script src="js/quick.js?v=20261217"></script>
-<script src="js/extra.js?v=20261217"></script>
-<script src="js/boot.js?v=20261217"></script>
+<script src="js/store.js?v=20261218"></script>
+<script src="js/templates.js?v=20261218"></script>
+<script src="js/app.js?v=20261218"></script>
+<script src="js/events.js?v=20261218"></script>
+<script src="js/meetings.js?v=20261218"></script>
+<script src="js/lists.js?v=20261218"></script>
+<script src="js/quick.js?v=20261218"></script>
+<script src="js/extra.js?v=20261218"></script>
+<script src="js/boot.js?v=20261218"></script>
 <!-- Senkron (isteğe bağlı): js/firebase-config.js boşsa sync.js açılış ekranını hemen kaldırır ve sessizce devre dışı kalır. -->
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
-<script src="js/firebase-config.js?v=20261217"></script>
-<script src="js/sync.js?v=20261217"></script>
+<script src="js/firebase-config.js?v=20261218"></script>
+<script src="js/sync.js?v=20261218"></script>
 </body>
 </html>

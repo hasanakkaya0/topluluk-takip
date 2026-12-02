@@ -55,13 +55,27 @@ const evOf = id => data.events.find(e => e.id === id);
 // gizlemek süsleme değil, sunucu da aynı kararı veriyor (bkz. firebase/firestore.rules).
 const ROLES = [['chair', 'Başkan'], ['board', 'Yönetim kurulu'], ['member', 'Komite']];
 const roleName = r => (ROLES.find(x => x[0] === r) || [])[1] || 'Komite';
-const myRole = () => window.TT_ROLE || 'chair';            // senkron yoksa tek kullanıcı: tam yetki
+// Rol önizlemesi: başkan, ekranın bir YK ya da komite üyesine nasıl göründüğünü görebilsin diye.
+// Yalnızca bu tarayıcıda ve yalnızca görüntü: sunucu kuralları değişmez, kayıtlar yine başkan olarak yazılır.
+let previewRole = '';
+const realRole = () => window.TT_ROLE || 'chair';          // senkron yoksa tek kullanıcı: tam yetki
+const myRole = () => previewRole || realRole();
 const isChair = () => myRole() === 'chair';   // Ayarlar'ın tamamı ve kalıcı silmeler
 // YK ile komite şu an aynı yetkide; aradaki fark "her YK kendi komitesinden sorumlu" modeliyle gelecek.
 const isBoard = () => myRole() === 'chair' || myRole() === 'board';
 function applyRole() {
   document.body.classList.toggle('not-chair', !isChair());
   document.body.classList.toggle('not-board', !isBoard());
+  const bar = $('roleBar');
+  if (!bar) return;
+  bar.hidden = !previewRole;
+  if (previewRole) $('roleBarText').textContent = `${roleName(previewRole)} gözüyle bakıyorsun — yalnızca görünüm, yetkilerin değişmedi`;
+}
+function setPreview(r) {
+  previewRole = realRole() === 'chair' && r !== realRole() ? r : '';
+  sumPersonSet = false;      // açılış filtresi role göre yeniden belirlensin
+  openTask = null;
+  render();
 }
 
 function duePill(t) {
@@ -646,15 +660,22 @@ function renderAppearance() {
     `<button type="button" class="pal" data-pal-opt="${k}" aria-pressed="${A.palette() === k}">
       <span class="dots">${dots.map(c => `<i style="background:${c}"></i>`).join('')}</span>${label}</button>`).join('');
   $('themeBtn').innerHTML = A.effective() === 'dark' ? SUN : MOON;
+  // Rol önizlemesi yalnızca gerçek başkan hesabında anlamlı
+  $('sPreview').innerHTML = realRole() === 'chair'
+    ? ROLES.map(([k, label]) => `<button type="button" class="opt" data-preview-opt="${k}"
+        aria-pressed="${myRole() === k}">${label}</button>`).join('')
+    : '<span class="set-hint">Yalnızca başkan kullanabilir.</span>';
 }
 window.addEventListener('appearance', renderAppearance);
 $('themeBtn').onclick = () => Appearance.toggle();
 $('btnSettings').onclick = () => { renderAppearance(); $('dlgSettings').showModal(); };
 $('tabSettings').onclick = () => $('btnSettings').click();
+$('roleBarExit').onclick = () => setPreview('');
 $('btnCloseSettings').onclick = $('btnDoneSettings').onclick = () => $('dlgSettings').close();
 $('dlgSettings').addEventListener('click', e => {
   const d = e.target.closest('button')?.dataset;
   if (!d) return;
+  if (d.previewOpt) { $('dlgSettings').close(); setPreview(d.previewOpt); return; }
   if (d.themeOpt) Appearance.setTheme(d.themeOpt);
   else if (d.palOpt) Appearance.setPalette(d.palOpt);
   else if (d.fsOpt) Appearance.setFs(d.fsOpt);

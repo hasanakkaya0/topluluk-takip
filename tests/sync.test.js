@@ -228,7 +228,7 @@ test('yetki: komite üyesinde Ayarlar bölümleri ve kalıcı silmeler kapalı',
   assert.equal(a.w.document.body.classList.contains('not-board'), true);
   // Ekip başkana, Listeler ve Kayıt yönetim kuruluna özel; Görünüm herkeste
   assert.deepEqual([...a.w.document.querySelectorAll('#dlgSettings .set-sec.chair-only h3')].map(h => h.textContent),
-    ['Ekip', 'Listeler', 'Kayıt']);
+    ['Ekip', 'Listeler', 'Ekip gözüyle bak', 'Kayıt']);
   assert.equal(a.w.document.querySelector('#dlgSettings .set-sec:not(.chair-only) h3').textContent, 'Görünüm');
   // etkinlik silme düğmesi hiç çizilmiyor
   a.w.eval("openEvent('e1')");
@@ -291,5 +291,36 @@ test('yetki: başkan rol verince bulut rol belgesi güncellenir', async () => {
   await tick();
   // jsdom nesnesi başka bir realm'de: karşılaştırmayı metin üzerinden yap
   assert.equal(JSON.stringify(fake.docs.get('roles').byUid), JSON.stringify({ UYE: 'board', BASKAN: 'chair' }));
+  assert.deepEqual(a.errors, []);
+});
+
+test('önizleme: başkan ekibin gözüyle bakar, çıkınca geri döner', () => {
+  const a = boot(seed());
+  const fake = withSync(a);
+  signIn(a, fake);
+  assert.equal(a.get('isChair()'), true);
+  a.w.eval("setPreview('member')");
+  assert.equal(a.get('isChair()'), false, 'görünüm komite üyesi gibi');
+  assert.equal(a.w.document.body.classList.contains('not-chair'), true);
+  assert.equal(a.$('roleBar').hidden, false);
+  assert.match(a.$('roleBarText').textContent, /Komite gözüyle/);
+  assert.equal(a.get('realRole()'), 'chair', 'gerçek rol değişmez');
+  a.$('roleBarExit').click();
+  assert.equal(a.get('isChair()'), true);
+  assert.equal(a.$('roleBar').hidden, true);
+  assert.deepEqual(a.errors, []);
+});
+
+test('önizleme: komite üyesi bunu kullanamaz', () => {
+  const a = boot(seed());
+  const fake = withSync(a);
+  signInMember(a, fake);
+  fake.roles({ UYE: 'member' });
+  fake.emit();
+  a.w.eval("setPreview('chair')");
+  assert.equal(a.get('isChair()'), false, 'üye kendini başkan yapamaz');
+  assert.equal(a.$('roleBar').hidden, true);
+  a.w.eval('renderAppearance()');
+  assert.match(a.w.document.querySelector('#sPreview').textContent, /Yalnızca başkan/);
   assert.deepEqual(a.errors, []);
 });
