@@ -22,17 +22,28 @@ const KIND_LABEL = { open: 'Süreçte', won: 'Olumlu sonuç', lost: 'Olumsuz son
 const USAGE = {
   meetingTypes: ['meetings', 'typeId'],  eventTypes: ['events', 'type'], eventStatuses: ['events', 'status'], phases: ['tasks', 'phase'],
   accounts: ['expenses', 'payer'],
-  sponsorTypes: ['sponsors', 'typeId'], sponsorAreas: ['sponsors', 'areaId'], sponsorStatuses: ['sponsors', 'statusId'], speakerStatuses: ['speakers', 'statusId']
+  sponsorTypes: ['sponsors', 'typeId'], sponsorStatuses: ['sponsors', 'statusId'], speakerStatuses: ['speakers', 'statusId']
 };
 // Katkı türleri bir kayıtta birden fazla seçilebilir (dizi); diğer listeler tek değerdir.
+const DEAL_KEYS = { sponsorTypes: 'typeId', sponsorAreas: 'areaId' };
+const dealUses = (field, id) => data.sponsors.filter(sp => (sp.deals || []).some(d => d[field] === id));
 const usedBy = (key, id) => (key === 'accounts' ? data.expenses.filter(r => r.payer === 'a:' + id)
+  : key === 'sponsorAreas' ? dealUses('areaId', id)
+  : key === 'sponsorTypes' ? data.sponsors.filter(sp => sp.typeId === id).concat(dealUses('typeId', id))
   : key === 'sponsorContribs'
-  ? data.sponsors.filter(r => (r.contribIds || []).includes(id))
+  ? data.sponsors.filter(r => (r.contribIds || []).includes(id) || (r.deals || []).some(d => (d.contribIds || []).includes(id)))
   : USAGE[key] ? data[USAGE[key][0]].filter(r => r[USAGE[key][1]] === id) : []); // şablon listeleri hiçbir kayıtta tutulmaz
 const clearUsage = (key, id, r) => {
-  if (!USAGE[key] && key !== 'sponsorContribs') return;
+  if (!USAGE[key] && !DEAL_KEYS[key] && key !== 'sponsorContribs') return;
   if (key === 'accounts') r.payer = '';
-  else if (key === 'sponsorContribs') r.contribIds = (r.contribIds || []).filter(c => c !== id);
+  else if (DEAL_KEYS[key]) {
+    const f = DEAL_KEYS[key];
+    if (r[f] === id) r[f] = '';
+    (r.deals || []).forEach(d => { if (d[f] === id) d[f] = ''; });
+  } else if (key === 'sponsorContribs') {
+    r.contribIds = (r.contribIds || []).filter(c => c !== id);
+    (r.deals || []).forEach(d => { d.contribIds = (d.contribIds || []).filter(c => c !== id); });
+  }
   else r[USAGE[key][1]] = '';
 };
 

@@ -119,7 +119,7 @@ test('senkron: başka bölüm uzaktan gelince benim bölümümdeki değişiklik 
   fake.emit();
   await tick();
   // ben sponsor ekliyorum (henüz gönderilmedi), aynı anda uzaktan görev geliyor
-  a.w.eval("data.sponsors.push({id:'s9',eventId:'e1',company:'Benim sponsorum',statusId:'aday'});");
+  a.w.eval("data.sponsors.push({id:'s9',company:'Benim sponsorum',statusId:'aday',deals:[]});");
   fake.put('tasks', [{ id: 't5', title: 'Uzak iş', assignee: '', due: '', status: 'todo', eventId: '' }]);
   fake.emit();
   await tick();

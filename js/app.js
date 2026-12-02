@@ -114,6 +114,9 @@ function renderHead() {
     const m = mtOf(mtSel);
     $('dhTitle').textContent = mtTitle(m);
     $('dhSub').textContent = [nameOf('meetingTypes', m.typeId), m.date ? fmt(m.date) + (m.time ? ' ' + m.time : '') : ''].filter(Boolean).join(' · ');
+  } else if (view === 'sponsors') {
+    $('dhTitle').textContent = 'Sponsorlar';
+    $('dhSub').textContent = 'dönem boyunca; etkinliklere bağlanır';
   } else if (view === 'dir') {
     $('dhTitle').textContent = 'Rehber';
     $('dhSub').textContent = 'sponsor ve konuşmacı kayıtlarından';
@@ -206,12 +209,13 @@ function renderSummary() {
   const fu = [
     ...data.sponsors.map(r => ({ r, kind: 'sponsors', label: r.company, what: 'Sponsor', sk: 'sponsorStatuses' })),
     ...data.speakers.map(r => ({ r, kind: 'speakers', label: r.name, what: 'Konuşmacı', sk: 'speakerStatuses' }))
-  ].filter(x => x.r.nextDate && evOf(x.r.eventId) && !evOf(x.r.eventId).archived && kindOf(x.sk, x.r.statusId) === 'open' && dayDiff(x.r.nextDate) <= 7)
+  ].filter(x => x.r.nextDate && kindOf(x.sk, x.r.statusId) === 'open' && dayDiff(x.r.nextDate) <= 7
+    && (x.kind === 'sponsors' || (evOf(x.r.eventId) && !evOf(x.r.eventId).archived)))
     .sort((a, b) => a.r.nextDate.localeCompare(b.r.nextDate));
   const fuHtml = fu.length ? `<section class="panel t-peach"><header><h2>Takip bekleyenler</h2><span class="count">${fu.length}</span></header>
     <ul class="upc">${fu.map(x => {
       const d = dayDiff(x.r.nextDate), dt = new Date(x.r.nextDate + 'T00:00:00');
-      return `<li><button data-open-event="${x.r.eventId}" data-open-tab="${x.kind}">
+      return `<li><button ${x.kind === 'sponsors' ? 'data-goto="sponsors"' : `data-open-event="${x.r.eventId}" data-open-tab="${x.kind}"`}>
         <span class="ud"><b>${dt.getDate()}</b>${dt.toLocaleDateString('tr-TR', { month: 'short' })}</span>
         <span class="ut"><span class="utt">${esc(x.label || '—')}</span><span class="pill ev">${x.what}</span></span>
         <span class="ul${d <= 0 ? ' soon' : ''}">${d < 0 ? -d + ' gün gecikti' : d === 0 ? 'bugün' : d + ' gün'}</span></button></li>`;

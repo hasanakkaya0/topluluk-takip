@@ -146,7 +146,7 @@ test('özet: geri alınacak harcamalar listelenir, tıklayınca harcamalar sekme
 
 test('sponsor: anlaşılan tutar etkinlik kartında gelir olarak görünür', () => {
   const a = boot(seed());
-  a.w.eval("data.sponsors.push({id:'s9',eventId:'e1',company:'Acme',statusId:'anlasti',amount:20000}); view='events'; render()");
+  a.w.eval("data.sponsors.push({id:'s9',company:'Acme',statusId:'anlasti',deals:[{id:'d9',eventId:'e1',amount:20000}]}); view='events'; render()");
   assert.match(a.$('eventList').textContent.replace(/\s+/g, ' '), /₺20\.000,00 gelir/);
   // anlaşılmamış sponsor sayılmaz
   a.w.eval("data.sponsors[0].statusId='teklif'; render()");
@@ -156,7 +156,7 @@ test('sponsor: anlaşılan tutar etkinlik kartında gelir olarak görünür', ()
 
 test('taahhüt: şablondan doldurur, tekrar basınca kopyalamaz', () => {
   const a = boot(seed());
-  a.w.eval("data.sponsors.push({id:'s9',eventId:'e1',company:'Acme',statusId:'anlasti'}); openEvent('e1','sponsors'); openPledge('s9')");
+  a.w.eval("data.sponsors.push({id:'s9',company:'Acme',statusId:'anlasti',deals:[{id:'d9',eventId:'e1'}]}); openEvent('e1','sponsors'); openPledge('s9')");
   const fill = () => a.w.document.querySelector('[data-pfill="weOwe"]').click();
   fill();
   const n = a.get('data.sponsors[0].weOwe.length');

@@ -6,11 +6,13 @@
 //   tasks[]     {id, title, assignee, due, status, eventId, phase, note, blockedBy (başka görevin id'si)}
 //   events[]    {id, title, date, endDate (çok günlü etkinlikte bitiş), tentative (tarih kesin değilse),
 //                type, status, note, links[{id,title,url}], archived (arşivdeyse true)}
-//   sponsors[]  {id, eventId, company, areaId, typeId, contribIds[], offer, amount (anlaşılan tutar),
-//                statusId, ownerId, contact, contactInfo, lastDate, nextDate, note,
-//                scope ('season' ise dönem sponsoru: eventId boş, eventIds[] bağlı etkinlikler),
+//   sponsors[]  Sponsor = şirket. Etkinliğe ait DEĞİLDİR; dönem boyunca yaşar, etkinliklere bağlanır.
+//               {id, company, statusId, ownerId, contact, contactInfo, lastDate, nextDate, note, offer,
+//                typeId / amount / areaId / contribIds[]  → DÖNEM sponsorluğu (boşsa dönem sponsoru değil),
+//                deals[{id, eventId, typeId, amount, areaId, contribIds[]}] → ETKİNLİK bazlı sponsorluklar,
 //                weOwe[{id,text,done}] bizim taahhütlerimiz, theyOwe[{id,text,done}] onların taahhütleri}
-//   speakers[]  {id, eventId, name, company, topic, sponsorId, statusId, ownerId, contactInfo, slot, needs, materials, nextDate, note}
+//   speakers[]  {id, eventId, name, title (ünvan), company, topic, sponsorId (şirket; sponsor olmak zorunda değil),
+//                statusId, ownerId, contactInfo, slot, order (kaçıncı oturum), needs, materials, nextDate, note}
 //   expenses[]  {id, eventId, title, qty (adet), unit (birim fiyat, KDV hariç), vat (KDV yüzdesi), date,
 //                payer ('a:<hesap>' ya da 'p:<kişi>'), invoice (faturalı mı),
 //                claimFrom (hangi hesaptan geri istenecek, 'a:<hesap>'), claimState ('' | 'istendi' | 'alindi'), note}
@@ -61,8 +63,27 @@ const Store = (() => {
     speakerTasks: [L('kt1', 'Biyografi ve fotoğraf iste'), L('kt2', 'Oturum saatini ve konusunu netleştir'), L('kt3', 'Ulaşım / konaklama ihtiyacını sor'), L('kt4', 'Sunum dosyasını iste'), L('kt5', 'Teşekkür mesajı gönder')]
   });
   // Eksik alanları tamamlar: eski veri ya da yedek dosyası hatasız açılır.
+  // Eski kayıtları yeni şekle taşır: sponsor bir etkinliğe aitken, etkinliğe bağlanan şirkete dönüştü.
+  const rid = () => 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  const migrate = out => {
+    out.sponsors.forEach(sp => {
+      if (!Array.isArray(sp.deals)) sp.deals = [];
+      if (sp.eventId) {
+        sp.deals.push({ id: rid(), eventId: sp.eventId, typeId: sp.typeId || '', amount: sp.amount || 0,
+          areaId: sp.areaId || '', contribIds: sp.contribIds || [] });
+        if (sp.scope !== 'season') { sp.typeId = ''; sp.amount = 0; sp.areaId = ''; sp.contribIds = []; }
+        delete sp.eventId;
+      }
+      (sp.eventIds || []).forEach(id => {   // eski "dönem sponsoru" bağları
+        if (!sp.deals.some(x => x.eventId === id)) sp.deals.push({ id: rid(), eventId: id, typeId: '', amount: 0, areaId: '', contribIds: [] });
+      });
+      delete sp.eventIds; delete sp.scope;
+    });
+    return out;
+  };
   const normalize = d => {
     const out = Object.assign({ people: [], tasks: [], events: [], sponsors: [], speakers: [], meetings: [], expenses: [] }, d && typeof d === 'object' ? d : {});
+    migrate(out);
     const def = defaultConfig(), saved = out.config && typeof out.config === 'object' ? out.config : {};
     out.config = {};
     for (const k in def) out.config[k] = Array.isArray(saved[k]) ? saved[k] : def[k];

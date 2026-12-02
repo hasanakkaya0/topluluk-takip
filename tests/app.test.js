@@ -4,6 +4,13 @@ const { boot, iso } = require('./helper');
 
 // Etkinlik detayını doğrudan aç / kayıt penceresini doldur
 const openEv = (a, id = 'e1', tab) => a.w.eval(`openEvent('${id}', ${tab ? `'${tab}'` : 'undefined'})`);
+const fillDeal = (a, vals) => {
+  for (const [k, v] of Object.entries(vals)) {
+    const el = a.w.document.querySelector(`#recBody [data-d="${k}"]`);
+    if (el.hasAttribute('data-multi')) el.querySelectorAll('input').forEach(i => { i.checked = v.includes(i.value); });
+    else el.value = v;
+  }
+};
 const fill = (a, vals) => {
   for (const [k, v] of Object.entries(vals)) {
     const el = a.w.document.querySelector(`#recBody [data-f="${k}"]`);
@@ -107,12 +114,14 @@ test('etkinlik detayı: görev evreyle birlikte eklenir ve evre başlığı alt�
 
 test('etkinlik silinince görevleri, sponsorları ve konuşmacıları da silinir; bağımsız görevler kalır', () => {
   const a = boot(seed());
-  a.get(`data.sponsors.push({id:'s1',eventId:'e1',company:'X',statusId:'aday'}); data.speakers.push({id:'k1',eventId:'e1',name:'Y',statusId:'aday'})`);
+  a.get(`data.sponsors.push({id:'s1',company:'X',statusId:'aday',deals:[{id:'d1',eventId:'e1'}]}); data.speakers.push({id:'k1',eventId:'e1',name:'Y',statusId:'aday'})`);
   openEv(a);
   a.w.document.querySelector('[data-edel]').click();
   assert.equal(a.get('data.events.length'), 0);
   assert.deepEqual(a.get('data.tasks.map(t=>t.id)').sort(), ['t2', 't4']);
-  assert.equal(a.get('data.sponsors.length'), 0); assert.equal(a.get('data.speakers.length'), 0);
+  assert.equal(a.get('data.sponsors.length'), 1, 'şirket kaydı kalır'); // yalnızca etkinlik bağı kopar
+  assert.deepEqual(a.get('data.sponsors[0].deals'), []);
+  assert.equal(a.get('data.speakers.length'), 0);
   assert.equal(a.get('view'), 'events'); // listeye döner
 });
 
@@ -429,11 +438,14 @@ test('sponsor: alan, paket ve katkıyla eklenir; durum / sorumlu değişir; düz
   openEv(a, 'e1', 'sponsors');
   a.w.document.querySelector('[data-rec-add="sponsors"]').click();
   assert.ok(a.$('dlgRec').hasAttribute('open'));
-  fill(a, { company: 'Acme', areaId: 'fuaye', typeId: 'altin', contribIds: ['para', 'cekilis'], offer: '50 hediye kartı', ownerId: 'p1', contact: 'Ali', nextDate: iso(2) });
+  fill(a, { company: 'Acme', offer: '50 hediye kartı', ownerId: 'p1', contact: 'Ali', nextDate: iso(2) });
+  fillDeal(a, { areaId: 'fuaye', typeId: 'altin', contribIds: ['para', 'cekilis'] });
   a.fire(a.$('recForm'), 'submit');
   const r = a.get('data.sponsors[0]');
-  assert.deepEqual([r.company, r.eventId, r.statusId, r.areaId, r.typeId, r.ownerId], ['Acme', 'e1', 'aday', 'fuaye', 'altin', 'p1']);
-  assert.deepEqual(r.contribIds, ['para', 'cekilis']);
+  const d = r.deals[0];
+  assert.deepEqual([r.company, r.statusId, r.ownerId], ['Acme', 'aday', 'p1']);
+  assert.deepEqual([d.eventId, d.areaId, d.typeId], ['e1', 'fuaye', 'altin']);
+  assert.deepEqual(d.contribIds, ['para', 'cekilis']);
   assert.equal(a.$('dlgRec').hasAttribute('open'), false);
   const t = text(a);
   assert.ok(t.includes('Acme') && t.includes('Fuaye') && t.includes('Altın') && t.includes('Para') && t.includes('Çekiliş ürünü') && t.includes('50 hediye kartı'));
@@ -444,11 +456,12 @@ test('sponsor: alan, paket ve katkıyla eklenir; durum / sorumlu değişir; düz
   assert.ok([...a.w.document.querySelectorAll('.hstat')].some(n => n.textContent.includes('Sponsor') && n.textContent.includes('1/1')));
   a.w.document.querySelector('[data-rec-edit]').click();
   assert.equal(a.w.document.querySelector('#recBody [data-f="company"]').value, 'Acme'); // dolu açılır
-  assert.ok(a.w.document.querySelector('#recBody [data-f="contribIds"] input[value="cekilis"]').checked);
-  fill(a, { company: 'Acme A.Ş.', contribIds: ['urun'] });
+  assert.ok(a.w.document.querySelector('#recBody [data-d="contribIds"] input[value="cekilis"]').checked);
+  fill(a, { company: 'Acme A.Ş.' });
+  fillDeal(a, { contribIds: ['urun'] });
   a.fire(a.$('recForm'), 'submit');
   assert.equal(a.get('data.sponsors.length'), 1); assert.equal(a.get('data.sponsors[0].company'), 'Acme A.Ş.');
-  assert.deepEqual(a.get('data.sponsors[0].contribIds'), ['urun']);
+  assert.deepEqual(a.get('data.sponsors[0].deals[0].contribIds'), ['urun']);
   a.w.document.querySelector('[data-rec-del]').click();
   assert.equal(a.get('data.sponsors.length'), 0);
 });
@@ -456,13 +469,13 @@ test('sponsor: alan, paket ve katkıyla eklenir; durum / sorumlu değişir; düz
 test('sponsor: alana göre gruplanır; alan ve katkı özetleri reddedilenleri saymaz; durum çipi filtreler', () => {
   const a = boot(seed());
   a.get(`data.sponsors.push(
-    {id:'a',eventId:'e1',company:'A',areaId:'fuaye',statusId:'anlasti',contribIds:['para']},
-    {id:'b',eventId:'e1',company:'B',areaId:'fuaye',statusId:'red',contribIds:['para']},
-    {id:'c',eventId:'e1',company:'C',areaId:'ikram',statusId:'aday',contribIds:['urun','cekilis']},
-    {id:'d',eventId:'e1',company:'D',statusId:'aday'})`);
+    {id:'a',company:'A',statusId:'anlasti',deals:[{id:'da',eventId:'e1',areaId:'fuaye',contribIds:['para']}]},
+    {id:'b',company:'B',statusId:'red',deals:[{id:'db',eventId:'e1',areaId:'fuaye',contribIds:['para']}]},
+    {id:'c',company:'C',statusId:'aday',deals:[{id:'dc',eventId:'e1',areaId:'ikram',contribIds:['urun','cekilis']}]},
+    {id:'d',company:'D',statusId:'aday',deals:[{id:'dd',eventId:'e1'}]})`);
   openEv(a, 'e1', 'sponsors');
   const heads = [...a.w.document.querySelectorAll('.evtab .panel>header h2')].map(n => n.textContent);
-  assert.deepEqual(heads, ['Sponsorlar', 'Fuaye standı', 'İkram ve ürün', 'Alan belirtilmemiş', 'Dönem sponsorları']);
+  assert.deepEqual(heads, ['Sponsorlar', 'Fuaye standı', 'İkram ve ürün', 'Alan belirtilmemiş', 'Bağlanmamış sponsorlar']);
   const t = text(a);
   assert.ok(t.includes('Fuaye standı 1 · İkram ve ürün 1')); // reddedilen B sayılmadı
   assert.ok(t.includes('Para 1') && t.includes('Ürün 1') && t.includes('Çekiliş ürünü 1'));
@@ -488,14 +501,14 @@ test('konuşmacı: onaylı ve şirket sayısı (aynı şirket tek sayılır), re
 
 test('özet: takip tarihi yaklaşan kayıtlar listelenir, anlaşılanlar listelenmez, tıklayınca ilgili sekme açılır', () => {
   const a = boot(seed());
-  a.get(`data.sponsors.push({id:'x1',eventId:'e1',company:'Takipçi A.Ş.',statusId:'gorusme',nextDate:'${iso(-2)}'},{id:'x2',eventId:'e1',company:'Bitti Ltd',statusId:'anlasti',nextDate:'${iso(-2)}'},{id:'x3',eventId:'e1',company:'Uzak Ltd',statusId:'aday',nextDate:'${iso(30)}'})`);
+  a.get(`data.sponsors.push({id:'x1',company:'Takipçi A.Ş.',statusId:'gorusme',nextDate:'${iso(-2)}'},{id:'x2',company:'Bitti Ltd',statusId:'anlasti',nextDate:'${iso(-2)}'},{id:'x3',company:'Uzak Ltd',statusId:'aday',nextDate:'${iso(30)}'})`);
   a.show('summary');
   const t = a.$('summaryBox').textContent;
   assert.ok(t.includes('Takip bekleyenler') && t.includes('Takipçi A.Ş.'));
   assert.ok(!t.includes('Bitti Ltd') && !t.includes('Uzak Ltd'));
-  a.w.document.querySelector('[data-open-tab="sponsors"]').click();
-  assert.equal(a.get('view'), 'event'); assert.equal(a.get('evTab'), 'sponsors');
-  assert.ok(text(a).includes('takip:') && text(a).includes('gün gecikti'));
+  a.$('summaryBox').querySelector('[data-goto="sponsors"]').click();
+  assert.equal(a.get('view'), 'sponsors'); // sponsor artık etkinliğe değil döneme ait
+  assert.match(a.$('spBox').textContent, /Takipçi A\.Ş\./);
 });
 
 test('linkler: https eklenir, tehlikeli adres reddedilir, silinir; etkinlik notu kaydedilir', () => {
@@ -533,7 +546,7 @@ test('listeler: ad değişir, öğe eklenir, sıra değişir, kullanılan öğe 
   assert.equal(a.get('kindOf("sponsorStatuses", data.config.sponsorStatuses[7].id)'), 'won');
   row('phases', 'tanitim').querySelector('[data-lmove="-1"]').click();
   assert.equal(a.get('data.config.phases[0].id'), 'tanitim');
-  a.get(`data.sponsors.push({id:'z',eventId:'e1',company:'Z',typeId:'bronz',statusId:'aday'})`);
+  a.get(`data.sponsors.push({id:'z',company:'Z',typeId:'bronz',statusId:'aday'})`);
   row('sponsorTypes', 'bronz').querySelector('[data-ldel]').click();
   assert.equal(a.get('data.sponsors[0].typeId'), ''); // kullanılan öğe silinince kayıtta boşalır
   assert.equal(a.get('data.config.sponsorTypes.some(x=>x.id==="bronz")'), false);
@@ -545,13 +558,13 @@ test('listeler: ad değişir, öğe eklenir, sıra değişir, kullanılan öğe 
 
 test('listeler: durum anlamı sayıları belirler (özel "olumlu" durum onaylı sayılır)', () => {
   const a = boot(seed());
-  a.get(`data.config.sponsorStatuses.push({id:'imza',name:'İmzalandı',kind:'won'}); data.sponsors.push({id:'q',eventId:'e1',company:'Q',statusId:'imza'})`);
+  a.get(`data.config.sponsorStatuses.push({id:'imza',name:'İmzalandı',kind:'won'}); data.sponsors.push({id:'q',company:'Q',statusId:'imza',deals:[{id:'dq',eventId:'e1'}]})`);
   assert.equal(a.get('evHealth(evOf("e1")).spWon'), 1);
 });
 
 test('tüm görünümler yeni verilerle hatasız çizilir', () => {
   const a = boot(seed());
-  a.get(`data.sponsors.push({id:'a',eventId:'e1',company:'A',typeId:'anasponsor',statusId:'aday',ownerId:'p1',nextDate:'${iso(1)}'}); data.speakers.push({id:'b',eventId:'e1',name:'B',statusId:'onay'})`);
+  a.get(`data.sponsors.push({id:'a',company:'A',typeId:'anasponsor',statusId:'aday',ownerId:'p1',deals:[{id:'da2',eventId:'e1'}],nextDate:'${iso(1)}'}); data.speakers.push({id:'b',eventId:'e1',name:'B',statusId:'onay'})`);
   for (const tab of ['tasks', 'sponsors', 'speakers', 'links']) { openEv(a, 'e1', tab); }
   for (const v of ['summary', 'all', 'events', 'cal']) a.show(v);
   a.$('btnSettings').click();
@@ -560,7 +573,7 @@ test('tüm görünümler yeni verilerle hatasız çizilir', () => {
 
 test('konuşmacı: sponsorlu / sponsorsuz gruplanır; sponsor silinince bağlantı kalkar', () => {
   const a = boot(seed());
-  a.get(`data.sponsors.push({id:'s1',eventId:'e1',company:'Acme',areaId:'konusmaci',statusId:'anlasti'});
+  a.get(`data.sponsors.push({id:'s1',company:'Acme',statusId:'anlasti',deals:[{id:'ds1',eventId:'e1',areaId:'konusmaci'}]});
     data.speakers.push({id:'k1',eventId:'e1',name:'Ece',company:'Google',statusId:'onay',sponsorId:'s1'},
       {id:'k2',eventId:'e1',name:'Can',company:'Getir',statusId:'davet'})`);
   openEv(a, 'e1', 'speakers');
@@ -587,7 +600,7 @@ test('konuşmacı: sponsorlu / sponsorsuz gruplanır; sponsor silinince bağlant
 
 test('etkinlik bölümleri: seçili segment işaretlenir, sayaçlar görünür, tıklayınca içerik değişir', () => {
   const a = boot(seed());
-  a.get(`data.sponsors.push({id:'a',eventId:'e1',company:'A',statusId:'aday'})`);
+  a.get(`data.sponsors.push({id:'a',company:'A',statusId:'aday',deals:[{id:'da3',eventId:'e1'}]})`);
   openEv(a, 'e1');
   const tabs = [...a.w.document.querySelectorAll('.subseg [data-evtab]')];
   assert.equal(tabs.length, 5);
@@ -602,12 +615,12 @@ test('etkinlik bölümleri: seçili segment işaretlenir, sayaçlar görünür, 
 test('listeler: alan ve katkı türleri özelleştirilir; silinen katkı kayıtlardan çıkar', () => {
   const a = boot(seed());
   assert.equal(a.get('data.config.sponsorAreas.length'), 8); assert.equal(a.get('data.config.sponsorContribs.length'), 7);
-  a.get(`data.sponsors.push({id:'z',eventId:'e1',company:'Z',areaId:'fuaye',contribIds:['para','urun'],statusId:'aday'})`);
+  a.get(`data.sponsors.push({id:'z',company:'Z',statusId:'aday',deals:[{id:'dz',eventId:'e1',areaId:'fuaye',contribIds:['para','urun']}]})`);
   const row = (key, id) => a.w.document.querySelector(`[data-list="${key}"] [data-lid="${id}"]`);
   row('sponsorContribs', 'para').querySelector('[data-ldel]').click();
-  assert.deepEqual(a.get('data.sponsors[0].contribIds'), ['urun']);
+  assert.deepEqual(a.get('data.sponsors[0].deals[0].contribIds'), ['urun']);
   row('sponsorAreas', 'fuaye').querySelector('[data-ldel]').click();
-  assert.equal(a.get('data.sponsors[0].areaId'), '');
+  assert.equal(a.get('data.sponsors[0].deals[0].areaId'), '');
   const f = a.w.document.querySelector('[data-list="sponsorAreas"] .lstadd');
   f.querySelector('input').value = 'Stant'; a.fire(f, 'submit');
   assert.equal(a.get('nameOf("sponsorAreas", data.config.sponsorAreas[data.config.sponsorAreas.length-1].id)'), 'Stant');
@@ -712,7 +725,7 @@ test('toplantı: XSS kaçışı ve eski veride (meetings yok) hatasız açılır
 test('şablon: sponsor anlaştı → şablon görevleri eklenir, bir kez sorar', () => {
   const a = boot(seed());
   a.w.confirm = () => true;
-  a.w.eval(`data.sponsors.push({id:'s1',eventId:'e1',company:'Acme',statusId:'aday',ownerId:'p1'})`);
+  a.w.eval(`data.sponsors.push({id:'s1',company:'Acme',statusId:'aday',ownerId:'p1',deals:[{id:'ds2',eventId:'e1'}]})`);
   openEv(a, 'e1', 'sponsors');
   const sel = a.$('evDetail').querySelector('[data-rec-status]');
   sel.value = 'anlasti'; sel.dispatchEvent(new a.w.Event('change', { bubbles: true }));
@@ -849,5 +862,32 @@ test('özet: boş durumdaki düğme hızlı ekle penceresini açar', () => {
   assert.ok(btn, 'boş durumda görev ekle düğmesi olmalı');
   btn.click();
   assert.equal(a.$('dlgQuick').hasAttribute('open'), true);
+  assert.deepEqual(a.errors, []);
+});
+
+test('sponsor: etkinlikten bağımsız yaşar, etkinliklere bağlanır ve bağı kalkar', () => {
+  const a = boot(seed());
+  // Sponsorlar sekmesinden şirket eklenir: hiçbir etkinliğe bağlı değildir
+  a.show('sponsors');
+  a.$('btnSpAdd').click();
+  fill(a, { company: 'İş Bankası', typeId: 'anasponsor', amount: '100000' });
+  assert.equal(a.w.document.querySelector('#recBody [data-d="typeId"]'), null, 'etkinlik dışında etkinlik alanı sorulmaz');
+  a.fire(a.$('recForm'), 'submit');
+  const sp = a.get('data.sponsors[0]');
+  assert.deepEqual([sp.company, sp.typeId, sp.amount, sp.deals], ['İş Bankası', 'anasponsor', 100000, []]);
+  assert.match(a.$('spBox').textContent, /dönem sponsoru/);
+  // etkinliğin içinden bağlanır
+  openEv(a, 'e1', 'sponsors');
+  assert.match(a.$('evDetail').textContent, /Bağlanmamış sponsorlar/);
+  a.$('evDetail').querySelector('[data-seasonlink]').click();
+  assert.deepEqual(a.get('data.sponsors[0].deals.map(d=>d.eventId)'), ['e1']);
+  // dönem tutarı etkinlik gelirine karışmaz
+  a.w.eval("data.sponsors[0].statusId='anlasti'; view='events'; render()");
+  assert.equal(/gelir/.test(a.$('eventList').textContent), false, 'etkinlik tutarı girilmedikçe gelir sayılmaz');
+  // bağ kaldırılır, şirket kalır
+  openEv(a, 'e1', 'sponsors');
+  a.$('evDetail').querySelector('[data-unlink]').click();
+  assert.deepEqual(a.get('data.sponsors[0].deals'), []);
+  assert.equal(a.get('data.sponsors.length'), 1);
   assert.deepEqual(a.errors, []);
 });

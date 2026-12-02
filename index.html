@@ -6,8 +6,8 @@
 <meta name="color-scheme" content="light dark">
 <title>Topluluk Takip</title>
 <link rel="icon" type="image/svg+xml" href="assets/logo.svg">
-<link rel="stylesheet" href="css/style.css?v=20261211">
-<script src="js/appearance.js?v=20261211"></script>
+<link rel="stylesheet" href="css/style.css?v=20261212">
+<script src="js/appearance.js?v=20261212"></script>
 </head>
 <body>
 <div id="splash" aria-hidden="true"><div class="sp-in">
@@ -34,6 +34,7 @@ setTimeout(function () { var s = document.getElementById('splash'); if (s && !wi
       <button id="tabEvents" aria-selected="false"><svg class="ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/></svg><span>Etkinlikler</span></button>
       <button id="tabMeetings" aria-selected="false"><svg class="ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M16 5.2a3 3 0 0 1 0 5.6M18 14.3c1.8.8 3 2.6 3 4.7"/></svg><span>Toplantılar</span></button>
       <button id="tabCal" aria-selected="false"><svg class="ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2.5"/><path d="M3 10h18M8 3v4M16 3v4"/></svg><span>Takvim</span></button>
+      <button id="tabSponsors" aria-selected="false"><svg class="ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8.5h18v11a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 19.5z"/><path d="M8.5 8.5V6a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2v2.5M3 13h18"/></svg><span>Sponsorlar</span></button>
       <button id="tabDir" aria-selected="false"><svg class="ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5h12.5a1 1 0 0 1 1 1v15a1 1 0 0 1-1 1H6z"/><path d="M4 7h2M4 12h2M4 17h2"/><circle cx="12.5" cy="10" r="2"/><path d="M9.3 16c0-1.8 1.4-3.2 3.2-3.2s3.2 1.4 3.2 3.2"/></svg><span>Rehber</span></button>
       <button id="tabSettings" class="side-only" type="button"><svg class="ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg><span>Ayarlar</span></button>
     </nav>
@@ -128,6 +129,17 @@ setTimeout(function () { var s = document.getElementById('splash'); if (s && !wi
       </div>
       <section class="panel t-blue" id="calDayPanel"></section>
     </div>
+  </section>
+
+  <section id="viewSponsors" hidden>
+    <div class="panel t-lilac" style="margin-bottom:18px">
+      <header><h2>Sponsorlar</h2><span class="count" id="spCount"></span>
+        <button class="btn sm" id="btnSpAdd" type="button">+ Sponsor ekle</button></header>
+      <div class="tfind"><input id="spQ" type="search" class="grow" placeholder="Şirket, yetkili, iletişim…" aria-label="Sponsorlarda ara"></div>
+      <div class="chips pad" id="spChips" style="padding-bottom:14px"></div>
+      <p class="set-hint">Sponsor bir şirkettir, etkinliğe ait değildir. Dönem sponsorluğunu burada belirlersin; etkinliklere ise etkinliğin Sponsorlar sekmesinden bağlarsın.</p>
+    </div>
+    <div id="spBox"></div>
   </section>
 
   <section id="viewDir" hidden>
@@ -255,7 +267,7 @@ setTimeout(function () { var s = document.getElementById('splash'); if (s && !wi
     <div class="keys">
       <div><kbd>N</kbd><span>Hızlı ekle</span></div>
       <div><kbd>/</kbd><kbd>Ctrl</kbd><kbd>K</kbd><span>Ara</span></div>
-      <div><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd><kbd>4</kbd><kbd>5</kbd><span>Özet, Görevler, Etkinlikler, Toplantılar, Takvim</span></div>
+      <div><kbd>1</kbd>–<kbd>7</kbd><span>Özet, Görevler, Etkinlikler, Toplantılar, Takvim, Sponsorlar, Rehber</span></div>
       <div><kbd>Ctrl</kbd><kbd>Z</kbd><span>Son değişikliği geri al</span></div>
       <div><kbd>?</kbd><span>Bu liste</span></div>
       <div><kbd>Esc</kbd><span>Açık pencereyi kapat</span></div>
@@ -265,20 +277,20 @@ setTimeout(function () { var s = document.getElementById('splash'); if (s && !wi
   <footer><span class="sp"></span><button type="button" class="btn" id="keysClose">Kapat</button></footer>
 </dialog>
 
-<script src="js/store.js?v=20261211"></script>
-<script src="js/templates.js?v=20261211"></script>
-<script src="js/app.js?v=20261211"></script>
-<script src="js/events.js?v=20261211"></script>
-<script src="js/meetings.js?v=20261211"></script>
-<script src="js/lists.js?v=20261211"></script>
-<script src="js/quick.js?v=20261211"></script>
-<script src="js/extra.js?v=20261211"></script>
-<script src="js/boot.js?v=20261211"></script>
+<script src="js/store.js?v=20261212"></script>
+<script src="js/templates.js?v=20261212"></script>
+<script src="js/app.js?v=20261212"></script>
+<script src="js/events.js?v=20261212"></script>
+<script src="js/meetings.js?v=20261212"></script>
+<script src="js/lists.js?v=20261212"></script>
+<script src="js/quick.js?v=20261212"></script>
+<script src="js/extra.js?v=20261212"></script>
+<script src="js/boot.js?v=20261212"></script>
 <!-- Senkron (isteğe bağlı): js/firebase-config.js boşsa sync.js açılış ekranını hemen kaldırır ve sessizce devre dışı kalır. -->
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
-<script src="js/firebase-config.js?v=20261211"></script>
-<script src="js/sync.js?v=20261211"></script>
+<script src="js/firebase-config.js?v=20261212"></script>
+<script src="js/sync.js?v=20261212"></script>
 </body>
 </html>

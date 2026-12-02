@@ -84,8 +84,9 @@ function findHits(q) {
       s: sub([m.date ? fmt(m.date) : '', m.time, nameOf('meetingTypes', m.typeId)]) });
   });
   data.sponsors.forEach(r => {
-    if (has(r.company, r.contact, r.contactInfo, r.offer, r.note)) out.push({ k: 'sponsor', id: r.id, ev: r.eventId,
-      lab: 'Sponsor', t: r.company, s: sub([nameOf('sponsorStatuses', r.statusId), r.contact, eventTitle(r.eventId)]) });
+    if (has(r.company, r.contact, r.contactInfo, r.offer, r.note)) out.push({ k: 'sponsor', id: r.id,
+      lab: 'Sponsor', t: r.company, s: sub([nameOf('sponsorStatuses', r.statusId), r.contact,
+        (r.deals || []).map(d => eventTitle(d.eventId)).filter(Boolean).join(', ')]) });
   });
   data.speakers.forEach(r => {
     if (has(r.name, r.company, r.topic, r.contactInfo, r.note)) out.push({ k: 'speaker', id: r.id, ev: r.eventId,
@@ -112,7 +113,8 @@ function openHit(h) {
   if (!h) return;
   $('dlgFind').close();
   if (h.k === 'event') { openEvent(h.id); return; }
-  if (h.k === 'sponsor' || h.k === 'speaker') { openEvent(h.ev, h.k === 'sponsor' ? 'sponsors' : 'speakers'); return; }
+  if (h.k === 'sponsor') { view = 'sponsors'; spQ = h.t || ''; render(); return; }
+  if (h.k === 'speaker') { openEvent(h.ev, 'speakers'); return; }
   if (h.k === 'expense') { openEvent(h.ev, 'expenses'); return; }
   if (h.k === 'meeting') { mtSel = h.id; view = 'meeting'; render(); return; }
   // görev: filtreler sıfırlanır ki arananlar listede kesin görünsün, sonra kısa süre vurgulanır
@@ -142,7 +144,7 @@ $('findRes').onclick = e => {
 $('btnUndo').onclick = () => undo();
 $('btnKeys').onclick = () => $('dlgKeys').showModal();
 $('keysX').onclick = $('keysClose').onclick = () => $('dlgKeys').close();
-const TABKEY = { 1: 'summary', 2: 'all', 3: 'events', 4: 'meetings', 5: 'cal', 6: 'dir' };
+const TABKEY = { 1: 'summary', 2: 'all', 3: 'events', 4: 'meetings', 5: 'cal', 6: 'sponsors', 7: 'dir' };
 document.addEventListener('keydown', e => {
   if (e.altKey) return;
   if ((e.ctrlKey || e.metaKey) && (e.key === 'k' || e.key === 'K')) { e.preventDefault(); openFind(); return; }

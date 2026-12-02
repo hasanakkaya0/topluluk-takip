@@ -90,7 +90,8 @@ test('arşiv: Özet yaklaşan etkinliklerden ve takip listesinden düşer, geri 
   archive(a, 'e1');
   a.show('summary');
   assert.equal(/Yaklaşan etkinlikler/.test(a.$('summaryBox').textContent), false);
-  assert.equal(/Takip bekleyenler/.test(a.$('summaryBox').textContent), false);
+  // sponsor artık etkinliğe değil döneme ait: arşiv onu takip listesinden düşürmez
+  assert.match(a.$('summaryBox').textContent, /Takip bekleyenler/);
   // geri alma
   a.w.eval("openEvent('e1')");
   a.$('evDetail').querySelector('[data-earchive="e1"]').click();

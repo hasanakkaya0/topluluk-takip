@@ -21,7 +21,8 @@ function dirEntries() {
     e.recs.push(o.rec);
   };
   data.sponsors.forEach(r => push(r.company, { kind: 'sponsors', person: r.contact, info: r.contactInfo,
-    rec: { kind: 'sponsors', eventId: r.eventId, status: nameOf('sponsorStatuses', r.statusId), cls: stClass('sponsorStatuses', r.statusId) } }));
+    rec: { kind: 'sponsors', eventId: ((r.deals || [])[0] || {}).eventId || '',
+      status: nameOf('sponsorStatuses', r.statusId), cls: stClass('sponsorStatuses', r.statusId) } }));
   data.speakers.forEach(r => push(r.name, { kind: 'speakers', company: r.company, info: r.contactInfo,
     rec: { kind: 'speakers', eventId: r.eventId, status: nameOf('speakerStatuses', r.statusId), cls: stClass('speakerStatuses', r.statusId) } }));
   return [...map.values()].sort((a, b) => a.name.localeCompare(b.name, 'tr'));
@@ -70,3 +71,71 @@ $('dirChips').onclick = e => {
   const b = e.target.closest('[data-dfilter]');
   if (b) { dirFilter = b.dataset.dfilter; renderDir(); }
 };
+
+
+// ---------- sponsorlar (etkinlikten bağımsız) ----------
+let spQ = '', spFilter = '';
+function spShown() {
+  const n = norm(spQ).trim();
+  return data.sponsors.filter(r => (!spFilter || r.statusId === spFilter)
+    && (!n || [r.company, r.contact, r.contactInfo, r.offer, r.note].some(v => norm(v).includes(n))))
+    .sort((a, b) => (isSeason(b) - isSeason(a)) || String(a.company || '').localeCompare(String(b.company || ''), 'tr'));
+}
+function renderSponsorList() {
+  const all = data.sponsors, shown = spShown();
+  if ($('spQ').value !== spQ) $('spQ').value = spQ;
+  const chip = (id, label, n) => `<button class="chip" aria-pressed="${spFilter === id}" data-spf="${id}">${label}<span class="n">${n}</span></button>`;
+  $('spChips').innerHTML = chip('', 'Tümü', all.length) + cfgList('sponsorStatuses')
+    .filter(st => all.some(r => r.statusId === st.id) || spFilter === st.id)
+    .map(st => chip(st.id, esc(st.name), all.filter(r => r.statusId === st.id).length)).join('');
+  $('spCount').textContent = `${shown.length}${shown.length === all.length ? '' : ' / ' + all.length}`;
+  $('spBox').innerHTML = shown.length ? `<section class="panel t-mint"><ul class="tasks recs">${shown.map(r => {
+    const deals = (r.deals || []).filter(d => evOf(d.eventId));
+    const total = (Number(r.amount) || 0) + deals.reduce((t, d) => t + (Number(d.amount) || 0), 0);
+    const pills = (isSeason(r) ? `<span class="pill ct">dönem sponsoru${nameOf('sponsorTypes', r.typeId) ? ' · ' + esc(nameOf('sponsorTypes', r.typeId)) : ''}</span>` : '')
+      + deals.map(d => `<button class="pill ev" type="button" data-open-event="${d.eventId}" data-open-tab="sponsors"
+          title="Etkinliği aç">${esc(eventTitle(d.eventId))}${nameOf('sponsorTypes', d.typeId) ? ' · ' + esc(nameOf('sponsorTypes', d.typeId)) : ''}</button>`).join('')
+      + (total ? `<span class="pill fc">${money(total)}</span>` : '')
+      + pledgePill(r);
+    return recRow('sponsors', r, [r.contact, r.contactInfo], pills);
+  }).join('')}</ul></section>`
+    : `<section class="panel"><div class="empty"><b>${all.length ? 'Aramaya uyan sponsor yok.' : 'Henüz sponsor yok.'}</b>
+        <span>${all.length ? 'Aramayı ya da durum filtresini değiştir.' : 'Şirketi buraya ekle, sonra etkinliklere bağla.'}</span>
+        ${all.length ? '' : '<button type="button" class="btn sm" id="spEmptyAdd">+ Sponsor ekle</button>'}</div></section>`;
+  const ea = $('spEmptyAdd');
+  if (ea) ea.onclick = () => openRec('sponsors');
+}
+VIEW_ID.sponsors = 'Sponsors';
+VIEWS.sponsors = () => renderSponsorList();
+$('tabSponsors').onclick = () => { view = 'sponsors'; render(); };
+$('btnSpAdd').onclick = () => openRec('sponsors');
+$('spQ').oninput = () => { spQ = $('spQ').value; renderSponsorList(); };
+$('spChips').onclick = e => {
+  const b = e.target.closest('[data-spf]');
+  if (b) { spFilter = spFilter === b.dataset.spf ? '' : b.dataset.spf; renderSponsorList(); }
+};
+// Sponsorlar ekranındaki satır işlemleri (etkinlik içindeki akıştan ayrı)
+$('spBox').addEventListener('click', e => {
+  if (view !== 'sponsors') return;
+  const pl = e.target.closest('[data-pledge]');
+  if (pl) { openPledge(pl.dataset.pledge); return; }
+  const row = e.target.closest('li.rec');
+  if (!row) return;
+  if (e.target.closest('[data-rec-edit]')) { openRec('sponsors', row.dataset.rid); return; }
+  if (e.target.closest('[data-rec-del]') && confirm('Sponsor silinsin mi? Etkinliklerdeki bağları da gider.')) {
+    data.sponsors = data.sponsors.filter(x => x.id !== row.dataset.rid);
+    data.speakers.forEach(k => { if (k.sponsorId === row.dataset.rid) k.sponsorId = ''; });
+    save();
+  }
+});
+$('spBox').addEventListener('change', e => {
+  if (view !== 'sponsors') return;
+  const row = e.target.closest('li.rec');
+  if (!row) return;
+  const r = data.sponsors.find(x => x.id === row.dataset.rid);
+  if (!r) return;
+  if (e.target.hasAttribute('data-rec-status')) r.statusId = e.target.value;
+  else if (e.target.hasAttribute('data-rec-owner')) r.ownerId = e.target.value;
+  else return;
+  save();
+});

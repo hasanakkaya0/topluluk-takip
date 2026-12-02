@@ -9,13 +9,18 @@ const recFilter = { sponsors: '', speakers: '' };
 // Kayıt türleri: alanlar [anahtar, etiket, tür, zorunlu].
 // Tür: text | date | area | check | sel:<liste> | multi:<liste> | person | sponsor
 const REC = {
+  // Sponsor = şirket. Dönem boyunca yaşar; etkinliklere "deal" ile bağlanır.
   sponsors: {
     one: 'Sponsor', statusKey: 'sponsorStatuses', title: r => r.company,
-    fields: [['company', 'Şirket', 'text', true], ['areaId', 'Sponsorluk alanı', 'sel:sponsorAreas'], ['typeId', 'Sponsorluk paketi', 'sel:sponsorTypes'],
-      ['contribIds', 'Ne veriyor?', 'multi:sponsorContribs'], ['amount', 'Anlaşılan tutar (₺)', 'num'],
+    fields: [['company', 'Şirket', 'text', true], ['statusId', 'Durum', 'sel:sponsorStatuses'],
+      ['ownerId', 'Sorumlu', 'person'], ['contact', 'Yetkili kişi', 'text'],
+      ['contactInfo', 'İletişim (e-posta / telefon)', 'text'],
+      ['typeId', 'Dönem paketi (dönem sponsoruysa)', 'sel:sponsorTypes'], ['amount', 'Dönem tutarı (₺)', 'num'],
       ['offer', 'Ayrıntı (ör. 50 hediye kartı, stant)', 'text'],
-      ['statusId', 'Durum', 'sel:sponsorStatuses'], ['ownerId', 'Sorumlu', 'person'], ['contact', 'Yetkili kişi', 'text'],
-      ['contactInfo', 'İletişim (e-posta / telefon)', 'text'], ['lastDate', 'Son görüşme', 'date'], ['nextDate', 'Takip tarihi', 'date'], ['note', 'Not', 'area']]
+      ['lastDate', 'Son görüşme', 'date'], ['nextDate', 'Takip tarihi', 'date'], ['note', 'Not', 'area']],
+    // Bir etkinliğin içinden açıldığında ek olarak sorulanlar (o etkinliğe özel sponsorluk)
+    dealFields: [['typeId', 'Bu etkinlikteki paket', 'sel:sponsorTypes'], ['amount', 'Bu etkinlikteki tutar (₺)', 'num'],
+      ['areaId', 'Sponsorluk alanı', 'sel:sponsorAreas'], ['contribIds', 'Ne veriyor?', 'multi:sponsorContribs']]
   },
   speakers: {
     one: 'Konuşmacı', statusKey: 'speakerStatuses', title: r => r.name,
@@ -94,7 +99,8 @@ function evHealth(ev) {
   const done = ts.filter(t => t.status === 'done').length;
   const open = ts.filter(t => t.status !== 'done');
   const won = (rs, key) => rs.filter(r => kindOf(key, r.statusId) === 'won');
-  const sp = liveRecs('sponsors', 'sponsorStatuses', ev), sk = liveRecs('speakers', 'speakerStatuses', ev);
+  const sp = sponsorsOf(ev.id).filter(r => kindOf('sponsorStatuses', r.statusId) !== 'lost');
+  const sk = liveRecs('speakers', 'speakerStatuses', ev);
   const skWon = won(sk, 'speakerStatuses');
   const companies = new Set(skWon.map(r => (r.company || '').trim().toLowerCase()).filter(Boolean));
   const spIds = new Set(sp.map(s => s.id));
@@ -106,7 +112,7 @@ function evHealth(ev) {
     skSponsored: sk.filter(r => spIds.has(r.sponsorId)).length,
     spend: expSum(expOf(ev)).total,
     // Anlaşılan sponsor geliri: yalnızca olumlu sonuçlanan kayıtlar sayılır.
-    income: won(sp, 'sponsorStatuses').reduce((t, r) => t + (Number(r.amount) || 0), 0)
+    income: won(sp, 'sponsorStatuses').reduce((t, r) => t + dealAmount(r, ev.id), 0)
   };
 }
 
@@ -119,7 +125,7 @@ function offerFollowTasks(kind, r, wasWon) {
   if (!confirm(`${R.one} olumlu sonuçlandı. “${R.title(r)}” için ${items.length} şablon görevi eklensin mi?\n(Şablonu Ayarlar › Listeler’den düzenlersin.)`)) return;
   const ph = cfgList('phases').some(p => p.id === 'hazirlik') ? 'hazirlik' : '';
   items.forEach(it => data.tasks.push({ id: uid(), title: `${it.name} — ${R.title(r)}`, assignee: hasPerson(r.ownerId) ? r.ownerId : '',
-    due: '', status: 'todo', eventId: r.eventId, phase: ph }));
+    due: '', status: 'todo', eventId: kind === 'sponsors' ? (view === 'event' ? evSel : '') : r.eventId, phase: ph }));
 }
 // Geri sayım rozeti: etkinliğe 30 gün ve altı kala görünür, 7 günde vurgulanır
 function countdown(ev) {
@@ -182,7 +188,7 @@ function renderEventDetail() {
   const h = evHealth(ev);
   const fld = (label, inner) => `<label class="fld"><span>${label}</span>${inner}</label>`;
   const tile = (label, val, sub, cls) => `<div class="hstat ${cls || ''}"><span>${label}</span><b>${val}</b>${sub || ''}</div>`;
-  const counts = { tasks: h.total, sponsors: data.sponsors.filter(r => r.eventId === ev.id).length,
+  const counts = { tasks: h.total, sponsors: sponsorsOf(ev.id).length,
     speakers: data.speakers.filter(r => r.eventId === ev.id).length, expenses: expOf(ev).length, links: (ev.links || []).length };
   const tabs = [['tasks', 'Görevler'], ['sponsors', 'Sponsorlar'], ['speakers', 'Konuşmacılar'],
     ['expenses', 'Harcamalar'], ['links', 'Linkler & Notlar']];
@@ -282,6 +288,11 @@ const recOrder = (kind, shown) => {
 const groupPanel = (title, tint, count, rows) => `<section class="panel t-${tint}"><header><h2>${esc(title)}</h2>
   <span class="count">${count}</span></header><ul class="tasks recs">${rows}</ul></section>`;
 
+// Etkinlik bağları
+const dealOf = (sp, evId) => (sp.deals || []).find(d => d.eventId === evId);
+const sponsorsOf = evId => data.sponsors.filter(sp => dealOf(sp, evId));
+const isSeason = sp => !!(sp.typeId || Number(sp.amount));
+const dealAmount = (sp, evId) => { const d = dealOf(sp, evId); return Number(d && d.amount) || 0; };
 const amountPill = r => (Number(r.amount) ? `<span class="pill fc">${money(r.amount)}</span>` : '');
 const pledges = (r, side) => (r[side] || []);
 const pledgeCount = r => {
@@ -295,40 +306,45 @@ const pledgePill = r => {
 };
 
 // Dönem sponsoru: tek bir etkinliğe ait değil, istenen etkinliklere bağlanır.
+// Bu etkinliğe henüz bağlanmamış sponsorlar: tek tıkla bağlanır.
 function seasonPanel(ev) {
-  const list = data.sponsors.filter(r => r.scope === 'season')
-    .sort((a, b) => String(a.company || '').localeCompare(String(b.company || ''), 'tr'));
-  const rows = list.map(r => {
-    const on = (r.eventIds || []).includes(ev.id);
-    const pills = (nameOf('sponsorTypes', r.typeId) ? `<span class="pill ev">${esc(nameOf('sponsorTypes', r.typeId))}</span>` : '') +
-      amountPill(r) + pledgePill(r) +
-      `<button class="pill link${on ? ' ok' : ''}" type="button" data-seasonlink="${r.id}"
-        title="Bu etkinlikle ilişkisini aç / kapat">${on ? '✓ bu etkinliğe bağlı' : '+ bu etkinliğe bağla'}</button>`;
-    return recRow('sponsors', r, [r.contact, r.offer], pills);
+  const free = data.sponsors.filter(r => !dealOf(r, ev.id))
+    .sort((a, b) => (isSeason(b) - isSeason(a)) || String(a.company || '').localeCompare(String(b.company || ''), 'tr'));
+  const rows = free.map(r => {
+    const pills = (isSeason(r) ? `<span class="pill ct">dönem sponsoru${nameOf('sponsorTypes', r.typeId) ? ' · ' + esc(nameOf('sponsorTypes', r.typeId)) : ''}</span>` : '') +
+      amountPill(r) +
+      `<button class="pill link" type="button" data-seasonlink="${r.id}">+ bu etkinliğe bağla</button>`;
+    return recRow('sponsors', r, [r.contact], pills);
   }).join('');
-  return `<section class="panel t-butter"><header><h2>Dönem sponsorları</h2><span class="count">${list.length}</span>
-      <button class="btn sm" data-rec-add="sponsors" data-rec-scope="season">+ Dönem sponsoru ekle</button></header>
-    ${list.length ? `<ul class="tasks recs">${rows}</ul>` : '<p class="hint">Dönem boyunca süren bir ana sponsorun varsa buraya ekle; sonra istediğin etkinliklere bağlarsın.</p>'}</section>`;
+  return `<section class="panel t-butter"><header><h2>Bağlanmamış sponsorlar</h2><span class="count">${free.length}</span>
+      <button class="btn-ghost sm" data-goto="sponsors">Sponsorlar sekmesi →</button></header>
+    ${free.length ? `<ul class="tasks recs">${rows}</ul>`
+      : '<p class="hint">Bütün sponsorlar bu etkinliğe bağlı. Yeni bir şirket eklemek için Sponsorlar sekmesini kullan.</p>'}</section>`;
 }
 
 function renderSponsors(ev) {
-  const all = data.sponsors.filter(r => r.scope !== 'season' && r.eventId === ev.id), sf = recFilter.sponsors;
+  const all = sponsorsOf(ev.id), sf = recFilter.sponsors;
   const shown = recOrder('sponsors', all.filter(r => !sf || r.statusId === sf));
-  const live = liveRecs('sponsors', 'sponsorStatuses', ev);
-  const areaLine = countParts(cfgList('sponsorAreas'), a => live.filter(r => r.areaId === a.id).length);
-  const contribLine = countParts(cfgList('sponsorContribs'), c => live.filter(r => (r.contribIds || []).includes(c.id)).length);
+  const live = all.filter(r => kindOf('sponsorStatuses', r.statusId) !== 'lost');
+  const dl = r => dealOf(r, ev.id) || {};
+  const areaLine = countParts(cfgList('sponsorAreas'), a => live.filter(r => dl(r).areaId === a.id).length);
+  const contribLine = countParts(cfgList('sponsorContribs'), c => live.filter(r => (dl(r).contribIds || []).includes(c.id)).length);
   const hints = (areaLine ? `<p class="hint"><b>Alan:</b> ${areaLine}</p>` : '') + (contribLine ? `<p class="hint"><b>Katkı:</b> ${contribLine}</p>` : '');
   const areas = cfgList('sponsorAreas');
-  const areaOf = r => (areas.some(a => a.id === r.areaId) ? r.areaId : '');
+  const areaOf = r => { const d = dealOf(r, ev.id) || {}; return areas.some(a => a.id === d.areaId) ? d.areaId : ''; };
   const groups = [...areas.map(a => [a.name, a.id]), ['Alan belirtilmemiş', '']];
   const panels = groups.map(([name, id], i) => {
     const g = shown.filter(r => areaOf(r) === id);
     if (!g.length) return '';
     return groupPanel(name, TINTS[(i + 1) % TINTS.length], g.length, g.map(r => {
-      const pills = (nameOf('sponsorTypes', r.typeId) ? `<span class="pill ev">${esc(nameOf('sponsorTypes', r.typeId))}</span>` : '') +
-        (r.contribIds || []).map(c => nameOf('sponsorContribs', c)).filter(Boolean).map(n => `<span class="pill ct">${esc(n)}</span>`).join('') +
-        data.speakers.filter(k => k.sponsorId === r.id).map(k => `<span class="pill fc">Konuşmacı: ${esc(k.name)}</span>`).join('');
-      return recRow('sponsors', r, [r.contact, r.offer], pills + amountPill(r) + pledgePill(r));
+      const d = dealOf(r, ev.id) || {};
+      const pills = (nameOf('sponsorTypes', d.typeId) ? `<span class="pill ev">${esc(nameOf('sponsorTypes', d.typeId))}</span>` : '') +
+        (isSeason(r) ? '<span class="pill ct">dönem sponsoru</span>' : '') +
+        (d.contribIds || []).map(c => nameOf('sponsorContribs', c)).filter(Boolean).map(n => `<span class="pill ct">${esc(n)}</span>`).join('') +
+        data.speakers.filter(k => k.sponsorId === r.id && k.eventId === ev.id).map(k => `<span class="pill fc">Konuşmacı: ${esc(k.name)}</span>`).join('');
+      const amt = Number(d.amount) ? `<span class="pill fc">${money(d.amount)}</span>` : '';
+      return recRow('sponsors', r, [r.contact, r.offer], pills + amt + pledgePill(r) +
+        `<button class="pill link" type="button" data-unlink="${r.id}" title="Bu etkinlikten çıkar">✕ bağı kaldır</button>`);
     }).join(''));
   }).join('');
   return recTop('sponsors', all, hints) + (panels || (all.length ? '<p class="hint">Bu durumda kayıt yok.</p>' : '')) + seasonPanel(ev);
@@ -337,7 +353,7 @@ function renderSponsors(ev) {
 function renderSpeakers(ev) {
   const all = data.speakers.filter(r => r.eventId === ev.id), sf = recFilter.speakers;
   const shown = recOrder('speakers', all.filter(r => !sf || r.statusId === sf));
-  const sponsorOf = r => data.sponsors.find(s => s.id === r.sponsorId && s.eventId === ev.id);
+  const sponsorOf = r => data.sponsors.find(sp => sp.id === r.sponsorId);
   const live = liveRecs('speakers', 'speakerStatuses', ev);
   const withSp = live.filter(sponsorOf).length;
   const companies = new Set(live.map(r => (r.company || '').trim().toLowerCase()).filter(Boolean)).size;
@@ -413,35 +429,41 @@ function openRec(kind, id, scope) {
       : (k === 'statusId' ? (cfgList(R.statusKey)[0] || {}).id : ''));
     return v === undefined || v === null ? '' : v;
   };
-  $('recBody').innerHTML = `<div class="fgrid">${R.fields.map(([k, label, type, req]) => {
-    const v = val(k);
-    if (type === 'check') return `<label class="fld chk2"><input type="checkbox" data-f="${k}"${cur && cur[k] ? ' checked' : ''}> ${label}</label>`;
+  const field = ([k, label, type, req], v, attr) => {
+    if (type === 'check') return `<label class="fld chk2"><input type="checkbox" ${attr}="${k}"${v ? ' checked' : ''}> ${label}</label>`;
     if (type.startsWith('multi:')) {
-      const opts = cfgList(type.slice(6)), chosen = (cur && cur[k]) || [];
-      return `<div class="fld wide"><span>${label}</span><div class="mchips" data-f="${k}" data-multi>${opts.map(o =>
+      const opts = cfgList(type.slice(6)), chosen = Array.isArray(v) ? v : [];
+      return `<div class="fld wide"><span>${label}</span><div class="mchips" ${attr}="${k}" data-multi>${opts.map(o =>
         `<label class="mchip"><input type="checkbox" value="${o.id}"${chosen.includes(o.id) ? ' checked' : ''}><span>${esc(o.name)}</span></label>`).join('') ||
         '<small class="hint">Ayarlar › Listeler’den seçenek ekleyebilirsin.</small>'}</div></div>`;
     }
     let input;
-    if (type === 'account') input = `<select data-f="${k}"><option value="">Geri istenmeyecek</option>${cfgList('accounts')
+    if (type === 'account') input = `<select ${attr}="${k}"><option value="">Geri istenmeyecek</option>${cfgList('accounts')
       .map(o => `<option value="a:${o.id}"${v === 'a:' + o.id ? ' selected' : ''}>${esc(o.name)}</option>`).join('')}</select>`;
-    else if (type === 'claim') input = `<select data-f="${k}">${Object.entries(CLAIM)
+    else if (type === 'claim') input = `<select ${attr}="${k}">${Object.entries(CLAIM)
       .map(([ck, cl]) => `<option value="${ck}"${v === ck ? ' selected' : ''}>${cl}</option>`).join('')}</select>`;
-    else if (type === 'payer') input = `<select data-f="${k}"><option value="">—</option>
+    else if (type === 'payer') input = `<select ${attr}="${k}"><option value="">—</option>
       <optgroup label="Hesaptan">${cfgList('accounts').map(o =>
         `<option value="a:${o.id}"${v === 'a:' + o.id ? ' selected' : ''}>${esc(o.name)}</option>`).join('')}</optgroup>
       <optgroup label="Kişi cebinden">${data.people.map(pp =>
         `<option value="p:${pp.id}"${v === 'p:' + pp.id ? ' selected' : ''}>${esc(pp.name)}</option>`).join('')}</optgroup></select>`;
-    else if (type === 'num') input = `<input type="text" inputmode="decimal" data-f="${k}" value="${esc(v)}">`;
-    else if (type === 'area') input = `<textarea data-f="${k}">${esc(v)}</textarea>`;
-    else if (type === 'date') input = `<input type="date" data-f="${k}" value="${esc(v)}">`;
-    else if (type === 'person') input = `<select data-f="${k}"><option value="">—</option>${peopleOpts().replace(`value="${v}"`, `value="${v}" selected`)}</select>`;
-    else if (type === 'sponsor') input = `<select data-f="${k}"><option value="">Sponsorsuz</option>${data.sponsors.filter(s => s.eventId === evSel)
-      .map(s => `<option value="${s.id}"${s.id === v ? ' selected' : ''}>${esc(s.company)}</option>`).join('')}</select>`;
-    else if (type.startsWith('sel:')) { const key = type.slice(4); input = `<select data-f="${k}">${optsOf(key, v, key === R.statusKey ? undefined : '—')}</select>`; }
-    else input = `<input type="text" data-f="${k}" value="${esc(v)}"${req ? ' required' : ''}>`;
+    else if (type === 'num') input = `<input type="text" inputmode="decimal" ${attr}="${k}" value="${esc(v)}">`;
+    else if (type === 'area') input = `<textarea ${attr}="${k}">${esc(v)}</textarea>`;
+    else if (type === 'date') input = `<input type="date" ${attr}="${k}" value="${esc(v)}">`;
+    else if (type === 'person') input = `<select ${attr}="${k}"><option value="">—</option>${peopleOpts().replace(`value="${v}"`, `value="${v}" selected`)}</select>`;
+    else if (type === 'sponsor') input = `<select ${attr}="${k}"><option value="">Şirket yok</option>${data.sponsors
+      .slice().sort((x, y) => String(x.company || '').localeCompare(String(y.company || ''), 'tr'))
+      .map(sp => `<option value="${sp.id}"${sp.id === v ? ' selected' : ''}>${esc(sp.company)}</option>`).join('')}</select>`;
+    else if (type.startsWith('sel:')) { const key = type.slice(4); input = `<select ${attr}="${k}">${optsOf(key, v, key === R.statusKey ? undefined : '—')}</select>`; }
+    else input = `<input type="text" ${attr}="${k}" value="${esc(v)}"${req ? ' required' : ''}>`;
     return `<label class="fld${type === 'area' ? ' wide' : ''}"><span>${label}</span>${input}</label>`;
-  }).join('')}</div>`;
+  };
+  // Etkinlik içinden açıldıysa o etkinliğe özel sponsorluk alanları da sorulur.
+  const dealEv = kind === 'sponsors' && view === 'event' && evSel ? evSel : '';
+  const deal = dealEv && cur ? (dealOf(cur, dealEv) || {}) : {};
+  $('recBody').innerHTML = `<div class="fgrid">${R.fields.map(f => field(f, val(f[0]), 'data-f')).join('')}</div>` +
+    (dealEv ? `<p class="set-hint">Bu etkinlikteki sponsorluk</p><div class="fgrid">${(R.dealFields || [])
+      .map(f => field(f, deal[f[0]] === undefined ? (f[2] === 'num' ? 0 : '') : deal[f[0]], 'data-d')).join('')}</div>` : '');
   $('dlgRec').showModal();
   const first = $('recBody').querySelector('input[type=text]'); if (first) first.focus();
 }
@@ -449,18 +471,26 @@ $('recForm').onsubmit = e => {
   e.preventDefault();
   if (!recCtx) return;
   const { kind, id, scope } = recCtx, vals = {};
-  $('recBody').querySelectorAll('[data-f]').forEach(el => {
-    vals[el.dataset.f] = el.hasAttribute('data-multi') ? [...el.querySelectorAll('input:checked')].map(i => i.value)
+  const read = (el, into, key) => {
+    into[key] = el.hasAttribute('data-multi') ? [...el.querySelectorAll('input:checked')].map(i => i.value)
       : el.type === 'checkbox' ? el.checked : el.value.trim();
-  });
+  };
+  $('recBody').querySelectorAll('[data-f]').forEach(el => read(el, vals, el.dataset.f));
+  const dealVals = {};
+  $('recBody').querySelectorAll('[data-d]').forEach(el => read(el, dealVals, el.dataset.d));
   REC[kind].fields.forEach(([k, , type]) => { if (type === 'num') vals[k] = parseNum(vals[k]); });
+  (REC[kind].dealFields || []).forEach(([k, , type]) => { if (type === 'num' && k in dealVals) dealVals[k] = parseNum(dealVals[k]); });
   let rec, wasWon = false;
   if (id) { rec = data[kind].find(r => r.id === id); wasWon = kindOf(REC[kind].statusKey, rec.statusId) === 'won'; Object.assign(rec, vals); }
-  else if (scope === 'season') {
-    // Dönem sponsoru tek bir etkinliğe ait değil; açıldığı etkinliğe baştan bağlanır.
-    rec = Object.assign({ id: uid(), eventId: '', scope: 'season', eventIds: [evSel] }, vals);
-    data[kind].push(rec);
-  } else { rec = Object.assign({ id: uid(), eventId: evSel }, vals); data[kind].push(rec); }
+  else if (kind === 'sponsors') { rec = Object.assign({ id: uid(), deals: [] }, vals); data[kind].push(rec); }
+  else { rec = Object.assign({ id: uid(), eventId: evSel }, vals); data[kind].push(rec); }
+  // Etkinlik bazlı sponsorluk: o etkinliğin bağı güncellenir ya da açılır.
+  if (kind === 'sponsors' && Object.keys(dealVals).length && evSel && view === 'event') {
+    const deals = rec.deals || (rec.deals = []);
+    let d = deals.find(x => x.eventId === evSel);
+    if (!d) { d = { id: uid(), eventId: evSel }; deals.push(d); }
+    Object.assign(d, dealVals);
+  }
   $('dlgRec').close(); recCtx = null;
   offerFollowTasks(kind, rec, wasWon);
   save();
@@ -508,11 +538,11 @@ mainEl.addEventListener('click', e => {
     save(); return;
   }
   const del = isChair() && q('[data-edel]');
-  if (del && confirm('Etkinlik; görevleri, sponsorları, konuşmacıları ve harcamalarıyla birlikte silinsin mi?')) {
+  if (del && confirm('Etkinlik; görevleri, konuşmacıları ve harcamalarıyla birlikte silinsin mi? Sponsor şirketleri kalır, yalnızca bu etkinlikle bağları kopar.')) {
     const id = del.dataset.edel;
     data.events = data.events.filter(x => x.id !== id);
     data.tasks = data.tasks.filter(t => t.eventId !== id);
-    data.sponsors = data.sponsors.filter(r => r.eventId !== id);
+    data.sponsors.forEach(sp => { sp.deals = (sp.deals || []).filter(d => d.eventId !== id); }); // şirket kalır, bağı gider
     data.speakers = data.speakers.filter(r => r.eventId !== id);
     data.expenses = (data.expenses || []).filter(r => r.eventId !== id);
     data.meetings.forEach(m => { if (m.eventId === id) m.eventId = ''; });
@@ -521,9 +551,13 @@ mainEl.addEventListener('click', e => {
   const sl = q('[data-seasonlink]');
   if (sl) {
     const r = data.sponsors.find(x => x.id === sl.dataset.seasonlink);
-    const ids = r.eventIds || (r.eventIds = []);
-    const i = ids.indexOf(evSel);
-    if (i < 0) ids.push(evSel); else ids.splice(i, 1);
+    if (r && !dealOf(r, evSel)) (r.deals || (r.deals = [])).push({ id: uid(), eventId: evSel, typeId: '', amount: 0, areaId: '', contribIds: [] });
+    save(); return;
+  }
+  const ul = q('[data-unlink]');
+  if (ul && confirm('Bu sponsorun etkinlikle bağı kaldırılsın mı? Şirket kaydı Sponsorlar sekmesinde kalır.')) {
+    const r = data.sponsors.find(x => x.id === ul.dataset.unlink);
+    if (r) r.deals = (r.deals || []).filter(d => d.eventId !== evSel);
     save(); return;
   }
   const pl = q('[data-pledge]');
@@ -537,7 +571,7 @@ mainEl.addEventListener('click', e => {
     if (confirm('Kayıt silinsin mi?')) {
       const rid = row.dataset.rid;
       data[kind] = data[kind].filter(r => r.id !== rid);
-      if (kind === 'sponsors') data.speakers.forEach(k => { if (k.sponsorId === rid) k.sponsorId = ''; }); // bağlı konuşmacı sponsorsuz kalır
+      if (kind === 'sponsors') data.speakers.forEach(k => { if (k.sponsorId === rid) k.sponsorId = ''; }); // bağlı konuşmacının şirketi boşalır
       save();
     }
     return;
