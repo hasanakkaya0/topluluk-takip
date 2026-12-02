@@ -746,3 +746,9 @@ li.task.exp .meta .sub{font-size:12px}
 
 /* ---- boş durumda kullanıcıyı bir sonraki adıma götür ---- */
 .empty .btn{margin-top:6px}
+
+/* ---- gün akışı ---- */
+li.task.pg{gap:8px;align-items:center}
+li.task.pg input[type=time]{flex:0 0 auto;width:102px}
+li.task.pg input[type=text]{flex:1 1 160px;min-width:0}
+li.task.pg select{flex:0 1 190px;min-width:0}

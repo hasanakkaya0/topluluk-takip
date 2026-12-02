@@ -24,7 +24,8 @@ const REC = {
   },
   speakers: {
     one: 'Konuşmacı', statusKey: 'speakerStatuses', title: r => r.name,
-    fields: [['name', 'İsim', 'text', true], ['company', 'Şirket', 'text'], ['topic', 'Konu / oturum başlığı', 'text'],
+    fields: [['name', 'İsim', 'text', true], ['title', 'Ünvan (ör. Data Scientist)', 'text'],
+      ['company', 'Şirket', 'text'], ['topic', 'Konu / oturum başlığı', 'text'], ['order', 'Kaçıncı oturum', 'num'],
       ['sponsorId', 'Sponsoru (varsa)', 'sponsor'], ['statusId', 'Durum', 'sel:speakerStatuses'], ['ownerId', 'Sorumlu', 'person'],
       ['contactInfo', 'İletişim', 'text'], ['slot', 'Oturum saati', 'text'], ['needs', 'İhtiyaçlar (ekipman, ulaşım…)', 'text'],
       ['materials', 'Sunum dosyası geldi', 'check'], ['nextDate', 'Takip tarihi', 'date'], ['note', 'Not', 'area']]
@@ -189,11 +190,13 @@ function renderEventDetail() {
   const fld = (label, inner) => `<label class="fld"><span>${label}</span>${inner}</label>`;
   const tile = (label, val, sub, cls) => `<div class="hstat ${cls || ''}"><span>${label}</span><b>${val}</b>${sub || ''}</div>`;
   const counts = { tasks: h.total, sponsors: sponsorsOf(ev.id).length,
-    speakers: data.speakers.filter(r => r.eventId === ev.id).length, expenses: expOf(ev).length, links: (ev.links || []).length };
+    speakers: data.speakers.filter(r => r.eventId === ev.id).length, expenses: expOf(ev).length,
+    program: (ev.program || []).length, links: (ev.links || []).length };
   const tabs = [['tasks', 'Görevler'], ['sponsors', 'Sponsorlar'], ['speakers', 'Konuşmacılar'],
-    ['expenses', 'Harcamalar'], ['links', 'Linkler & Notlar']];
+    ['program', 'Akış'], ['expenses', 'Harcamalar'], ['links', 'Linkler & Notlar']];
   const body = evTab === 'sponsors' ? renderSponsors(ev) : evTab === 'speakers' ? renderSpeakers(ev)
-    : evTab === 'expenses' ? renderExpenses(ev) : evTab === 'links' ? renderLinks(ev) : renderEvTasks(ev);
+    : evTab === 'program' ? renderProgram(ev) : evTab === 'expenses' ? renderExpenses(ev)
+    : evTab === 'links' ? renderLinks(ev) : renderEvTasks(ev);
   $('evDetail').innerHTML = `
     <div class="crumb"><button class="btn-ghost back" data-back><span aria-hidden="true">←</span> Etkinlikler</button></div>
     <section class="panel t-lilac evhead"><header>
@@ -283,7 +286,9 @@ const countParts = (items, count) => items.map(i => [i.name, count(i)]).filter(x
 const recOrder = (kind, shown) => {
   const R = REC[kind], st = cfgList(R.statusKey);
   const o = r => { const i = st.findIndex(s => s.id === r.statusId); return i < 0 ? 99 : i; };
-  return shown.sort((a, b) => o(a) - o(b) || String(R.title(a)).localeCompare(String(R.title(b)), 'tr'));
+  // Konuşmacılarda oturum sırası verilmişse önce ona bakılır.
+  const seq = r => (kind === 'speakers' && Number(r.order) ? Number(r.order) : 999);
+  return shown.sort((a, b) => o(a) - o(b) || seq(a) - seq(b) || String(R.title(a)).localeCompare(String(R.title(b)), 'tr'));
 };
 const groupPanel = (title, tint, count, rows) => `<section class="panel t-${tint}"><header><h2>${esc(title)}</h2>
   <span class="count">${count}</span></header><ul class="tasks recs">${rows}</ul></section>`;
@@ -360,8 +365,9 @@ function renderSpeakers(ev) {
   const hints = `<p class="hint">${live.length} konuşmacı · ${withSp} sponsorlu · ${live.length - withSp} sponsorsuz · ${companies} şirket</p>`;
   const row = r => {
     const s = sponsorOf(r);
-    return recRow('speakers', r, [r.company, r.topic, r.slot],
-      (s ? `<span class="pill ct">Sponsor: ${esc(s.company)}</span>` : '') + (r.materials ? '<span class="pill doing">sunum geldi</span>' : ''));
+    return recRow('speakers', r, [r.title, r.company, r.topic, r.slot],
+      (Number(r.order) ? `<span class="pill ev">${num(r.order)}. oturum</span>` : '') +
+      (s ? `<span class="pill ct">${esc(s.company)}</span>` : '') + (r.materials ? '<span class="pill doing">sunum geldi</span>' : ''));
   };
   const a = shown.filter(sponsorOf), b = shown.filter(r => !sponsorOf(r));
   return recTop('speakers', all, hints) +
@@ -376,6 +382,28 @@ const cleanUrl = u => {
   if (!/^[a-z][a-z0-9+.-]*:/i.test(u)) u = 'https://' + u;
   return /^https?:\/\//i.test(u) ? u : '';
 };
+// ---------- gün akışı (program) ----------
+// Büyük etkinliklerde saat saat program: kayıt, açılış, oturumlar, ara. Satırlar yerinde düzenlenir.
+const pgList = ev => (ev.program || []).slice()
+  .sort((a, b) => String(a.time || '99').localeCompare(String(b.time || '99')));
+function renderProgram(ev) {
+  const spk = data.speakers.filter(k => k.eventId === ev.id);
+  const opts = (cur) => '<option value="">Konuşmacısız</option>' + spk
+    .map(k => `<option value="${k.id}"${k.id === cur ? ' selected' : ''}>${esc(k.name)}${k.title ? ' — ' + esc(k.title) : ''}</option>`).join('');
+  const rows = pgList(ev).map(x => `<li class="task pg" data-pgid="${x.id}">
+    <input type="time" data-pg="time" value="${esc(x.time || '')}" aria-label="Saat">
+    <input type="text" data-pg="title" class="grow" value="${esc(x.title || '')}" aria-label="Başlık">
+    <select data-pg="speakerId" class="who" aria-label="Konuşmacı">${opts(x.speakerId)}</select>
+    <div class="tact"><button type="button" class="del" data-pgdel title="Sil">✕</button></div></li>`).join('');
+  return `<section class="panel t-blue"><header><h2>Gün akışı</h2><span class="count">${(ev.program || []).length}</span></header>
+    ${rows ? `<ul class="tasks">${rows}</ul>` : '<div class="empty"><b>Akış yok.</b><span>Kayıt, açılış, oturumlar ve aralar saatleriyle buraya girilir.</span></div>'}
+    <form class="addrow" id="pgForm">
+      <input type="time" name="time" aria-label="Saat">
+      <input type="text" name="title" class="grow" placeholder="Oturum, açılış, ara…" required aria-label="Başlık">
+      <select name="speakerId" aria-label="Konuşmacı">${opts('')}</select>
+      <button class="btn sm">Ekle</button></form></section>`;
+}
+
 // ---------- harcamalar ----------
 function renderExpenses(ev) {
   const list = expOf(ev).slice().sort((a, b) =>
@@ -548,6 +576,12 @@ mainEl.addEventListener('click', e => {
     data.meetings.forEach(m => { if (m.eventId === id) m.eventId = ''; });
     view = 'events'; save(); return;
   }
+  const pd = q('[data-pgdel]');
+  if (pd) {
+    const ev2 = evOf(evSel), id = pd.closest('[data-pgid]').dataset.pgid;
+    ev2.program = (ev2.program || []).filter(x => x.id !== id);
+    save(); return;
+  }
   const sl = q('[data-seasonlink]');
   if (sl) {
     const r = data.sponsors.find(x => x.id === sl.dataset.seasonlink);
@@ -584,6 +618,12 @@ mainEl.addEventListener('click', e => {
 mainEl.addEventListener('change', e => {
   if (view !== 'event') return;
   const t = e.target, ev = evOf(evSel), host = t.closest('.evtab');
+  const pgRow = t.closest('[data-pgid]');
+  if (pgRow && t.dataset.pg && ev) {
+    const x = (ev.program || []).find(y => y.id === pgRow.dataset.pgid);
+    if (x) { x[t.dataset.pg] = t.value; save(); }
+    return;
+  }
   if (t.dataset.evf && ev) {
     const f = t.dataset.evf; let v = t.type === 'checkbox' ? t.checked : t.value;
     if (f === 'title') { v = String(v).trim(); if (!v) { render(); return; } }
@@ -605,7 +645,12 @@ mainEl.addEventListener('change', e => {
 mainEl.addEventListener('submit', e => {
   if (view !== 'event') return;
   const f = e.target, el = f.elements, ev = evOf(evSel);
-  if (f.id === 'evTaskForm') {
+  if (f.id === 'pgForm') {
+    e.preventDefault();
+    (ev.program || (ev.program = [])).push({ id: uid(), time: el.time.value, title: el.title.value.trim(),
+      speakerId: el.speakerId.value, note: '' });
+    save();
+  } else if (f.id === 'evTaskForm') {
     e.preventDefault();
     data.tasks.push({ id: uid(), title: el.title.value.trim(), assignee: el.assignee.value, due: el.due.value,
       status: 'todo', eventId: ev.id, phase: el.phase.value });

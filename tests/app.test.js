@@ -579,7 +579,7 @@ test('konuşmacı: sponsorlu / sponsorsuz gruplanır; sponsor silinince bağlant
   openEv(a, 'e1', 'speakers');
   const heads = [...a.w.document.querySelectorAll('.evtab .panel>header h2')].map(n => n.textContent);
   assert.deepEqual(heads, ['Konuşmacılar', 'Sponsorlu konuşmacılar', 'Sponsorsuz konuşmacılar']);
-  assert.ok(text(a).includes('1 sponsorlu · 1 sponsorsuz') && text(a).includes('Sponsor: Acme'));
+  assert.ok(text(a).includes('1 sponsorlu · 1 sponsorsuz') && text(a).includes('Acme'));
   openEv(a, 'e1', 'sponsors');
   assert.ok(text(a).includes('Konuşmacı: Ece')); // sponsor satırında bağlı konuşmacı görünür
   const h = a.get('evHealth(evOf("e1"))');
@@ -603,7 +603,7 @@ test('etkinlik bölümleri: seçili segment işaretlenir, sayaçlar görünür, 
   a.get(`data.sponsors.push({id:'a',company:'A',statusId:'aday',deals:[{id:'da3',eventId:'e1'}]})`);
   openEv(a, 'e1');
   const tabs = [...a.w.document.querySelectorAll('.subseg [data-evtab]')];
-  assert.equal(tabs.length, 5);
+  assert.equal(tabs.length, 6);
   assert.equal(tabs.filter(t => t.getAttribute('aria-selected') === 'true').length, 1);
   assert.ok(tabs[1].textContent.includes('Sponsorlar') && tabs[1].querySelector('.n').textContent === '1');
   tabs[1].click();
@@ -889,5 +889,38 @@ test('sponsor: etkinlikten bağımsız yaşar, etkinliklere bağlanır ve bağı
   a.$('evDetail').querySelector('[data-unlink]').click();
   assert.deepEqual(a.get('data.sponsors[0].deals'), []);
   assert.equal(a.get('data.sponsors.length'), 1);
+  assert.deepEqual(a.errors, []);
+});
+
+test('konuşmacı: ünvan ve oturum sırası; akış satırları eklenir ve düzenlenir', () => {
+  const a = boot(seed());
+  a.get(`data.speakers.push(
+    {id:'k1',eventId:'e1',name:'Ece',title:'Data Scientist',company:'Google',statusId:'onay',order:2},
+    {id:'k2',eventId:'e1',name:'Can',statusId:'onay',order:1})`);
+  openEv(a, 'e1', 'speakers');
+  const t = text(a);
+  assert.match(t, /Data Scientist/);
+  assert.match(t, /1\. oturum/);
+  assert.deepEqual([...a.w.document.querySelectorAll('li.rec .tt')].map(n => n.textContent), ['Can', 'Ece'],
+    'oturum sırası sıralamayı belirler');
+  // akış
+  openEv(a, 'e1', 'program');
+  assert.match(text(a), /Akış yok/);
+  const addRow = (time, title, sp) => {
+    const f = a.w.document.querySelector('#pgForm');
+    f.elements.time.value = time; f.elements.title.value = title; f.elements.speakerId.value = sp;
+    a.fire(f, 'submit');
+  };
+  addRow('10:00', 'Açılış', 'k2');
+  addRow('09:30', 'Kayıt', '');
+  assert.equal(a.get('data.events[0].program.length'), 2);
+  const rows = [...a.w.document.querySelectorAll('li.pg input[data-pg="title"]')].map(i => i.value);
+  assert.deepEqual(rows, ['Kayıt', 'Açılış'], 'saate göre sıralanır');
+  // yerinde düzenleme
+  const inp = a.w.document.querySelector('li.pg input[data-pg="title"]');
+  inp.value = 'Kayıt ve karşılama'; a.fire(inp, 'change');
+  assert.match(a.get('JSON.stringify(data.events[0].program)'), /Kayıt ve karşılama/);
+  a.w.document.querySelector('li.pg [data-pgdel]').click();
+  assert.equal(a.get('data.events[0].program.length'), 1);
   assert.deepEqual(a.errors, []);
 });
