@@ -726,9 +726,12 @@ li.task.exp{align-items:center}
 /* ---- yetki: rolü yetmeyende gizlenenler ---- */
 .not-chair .chair-only{display:none}
 .not-board .board-only{display:none}
-.prow{flex-wrap:wrap}
-.prow select[data-prole]{flex:0 0 auto;max-width:150px}
-.prow input[data-puid]{flex:1 1 150px;min-width:110px;font-size:12.5px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+/* Satırda isim + komite + rol + hesap kodu yan yana durur. İsim sütunu ezilmesin diye
+   kendi alt sınırı var; sığmayınca kutular alt satıra iner, isim bölünmez. */
+.prow{flex-wrap:wrap;row-gap:6px}
+#peopleList .pinfo{flex:1 1 100%;min-width:140px}
+.prow select[data-pcom],.prow select[data-prole]{flex:1 1 140px;min-width:120px;max-width:190px}
+.prow input[data-puid]{flex:2 1 150px;min-width:110px;font-size:12.5px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
 .pme{font-size:10.5px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--accent);
   background:var(--accent-soft);padding:2px 7px;border-radius:99px;margin-left:6px;vertical-align:middle}
 .noaccess{max-width:420px;text-align:center;display:grid;gap:12px;justify-items:center}
