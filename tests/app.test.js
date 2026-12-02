@@ -1012,3 +1012,47 @@ test('komite: Listelerden silinince kişinin komitesi boşalır', () => {
   assert.equal(a.get('data.people[0].committeeId'), '');
   assert.deepEqual(a.errors, []);
 });
+
+test('sponsor listesi: dönem, etkinlik ve bağlanmamış diye öbeklenir', () => {
+  const a = boot(seed());
+  a.w.eval(`data.sponsors = [
+    { id: 's1', company: 'Banka', statusId: 'anlasti', typeId: 'anasponsor', amount: 60000, deals: [{ id: 'd1', eventId: 'e1', amount: 30000 }] },
+    { id: 's2', company: 'Sakız', statusId: 'anlasti', deals: [{ id: 'd2', eventId: 'e1' }] },
+    { id: 's3', company: 'Aday Ltd', statusId: 'aday', deals: [] }
+  ]; view = 'sponsors'; render()`);
+  const heads = [...a.$('spBox').querySelectorAll('.panel header h2')].map(h => h.textContent);
+  assert.deepEqual(heads, ['Dönem sponsorları', 'Etkinliğe bağlı sponsorlar', 'Henüz bağlanmamış']);
+  const panels = a.$('spBox').querySelectorAll('.panel');
+  assert.match(panels[0].textContent, /Banka/);
+  assert.match(panels[1].textContent, /Sakız/);
+  assert.match(panels[2].textContent, /Aday Ltd/);
+  assert.deepEqual(a.errors, []);
+});
+
+test('sponsor listesi: etkinlik çipi yalnızca o etkinliğe bağlı şirketleri bırakır', () => {
+  const a = boot(seed());
+  a.w.eval(`data.events.push({ id: 'e2', title: 'Datathon', date: '${iso(40)}' });
+    data.sponsors = [
+      { id: 's1', company: 'Banka', statusId: 'anlasti', deals: [{ id: 'd1', eventId: 'e1' }] },
+      { id: 's2', company: 'Sakız', statusId: 'anlasti', deals: [{ id: 'd2', eventId: 'e2' }] },
+      { id: 's3', company: 'Aday Ltd', statusId: 'aday', deals: [] }
+    ]; view = 'sponsors'; render()`);
+  const chips = [...a.$('spEvChips').querySelectorAll('[data-spe]')].map(c => c.dataset.spe);
+  assert.deepEqual(chips, ['', 'e1', 'e2']);
+  a.$('spEvChips').querySelector('[data-spe="e2"]').click();
+  const t = a.$('spBox').textContent;
+  assert.match(t, /Sakız/);
+  assert.equal(/Banka/.test(t), false, 'başka etkinliğin sponsoru görünmemeli');
+  assert.equal(/Aday Ltd/.test(t), false, 'bağlanmamış şirket de elenmeli');
+  a.$('spEvChips').querySelector('[data-spe="e2"]').click(); // ikinci basış filtreyi kaldırır
+  assert.match(a.$('spBox').textContent, /Banka/);
+  assert.deepEqual(a.errors, []);
+});
+
+test('sponsor listesi: hiç bağ yoksa etkinlik çipi sırası çıkmaz', () => {
+  const a = boot(seed());
+  a.w.eval("data.sponsors = [{ id: 's3', company: 'Aday Ltd', statusId: 'aday', deals: [] }]; view = 'sponsors'; render()");
+  assert.equal(a.$('spEvChips').textContent, '');
+  assert.match(a.$('spBox').textContent, /Henüz bağlanmamış/);
+  assert.deepEqual(a.errors, []);
+});

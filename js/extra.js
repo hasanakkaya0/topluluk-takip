@@ -74,37 +74,59 @@ $('dirChips').onclick = e => {
 
 
 // ---------- sponsorlar (etkinlikten bağımsız) ----------
-let spQ = '', spFilter = '';
+let spQ = '', spFilter = '', spEvent = '';
+// Bir şirketin geçerli (etkinliği silinmemiş) etkinlik bağları
+const spDeals = r => (r.deals || []).filter(d => evOf(d.eventId));
+// Liste üç öbeğe ayrılır: dönem boyunca süren, tek etkinliğe bağlı, henüz hiçbir yere bağlanmamış.
+const SP_GROUPS = [
+  ['season', 'Dönem sponsorları', 'Dönem boyunca sürer; ayrıca etkinliklere de bağlanabilir.'],
+  ['event', 'Etkinliğe bağlı sponsorlar', 'Yalnızca bağlandıkları etkinlik için geçerli.'],
+  ['none', 'Henüz bağlanmamış', 'Ne döneme ne bir etkinliğe bağlı; görüşme sürüyor olabilir.']
+];
+const spGroup = r => (isSeason(r) ? 'season' : spDeals(r).length ? 'event' : 'none');
 function spShown() {
   const n = norm(spQ).trim();
   return data.sponsors.filter(r => (!spFilter || r.statusId === spFilter)
+    && (!spEvent || spDeals(r).some(d => d.eventId === spEvent))
     && (!n || [r.company, r.contact, r.contactInfo, r.offer, r.note].some(v => norm(v).includes(n))))
-    .sort((a, b) => (isSeason(b) - isSeason(a)) || String(a.company || '').localeCompare(String(b.company || ''), 'tr'));
+    .sort((a, b) => String(a.company || '').localeCompare(String(b.company || ''), 'tr'));
+}
+function spRow(r) {
+  const deals = spDeals(r);
+  const free = Number(r.amount) || 0;                       // etkinliğe bağlı olmayan katkı
+  const evSum = deals.reduce((t, d) => t + (Number(d.amount) || 0), 0);
+  const total = free + evSum;                               // her tutar yalnızca bir kez
+  const pills = (isSeason(r) ? `<span class="pill ct">dönem sponsoru${nameOf('sponsorTypes', r.typeId) ? ' · ' + esc(nameOf('sponsorTypes', r.typeId)) : ''}</span>` : '')
+    + deals.map(d => `<button class="pill ev" type="button" data-open-event="${d.eventId}" data-open-tab="sponsors"
+        title="Etkinliği aç">${esc(eventTitle(d.eventId))}${nameOf('sponsorTypes', d.typeId) ? ' · ' + esc(nameOf('sponsorTypes', d.typeId)) : ''}${
+        Number(d.amount) ? ' · ' + money(d.amount) : ''}</button>`).join('')
+    + (free ? `<span class="pill nodate">etkinlik dışı ${money(free)}</span>` : '')
+    + (total ? `<span class="pill fc">toplam ${money(total)}</span>` : '')
+    + pledgePill(r);
+  return recRow('sponsors', r, [r.contact, r.contactInfo], pills);
 }
 function renderSponsorList() {
   const all = data.sponsors, shown = spShown();
   if ($('spQ').value !== spQ) $('spQ').value = spQ;
-  const chip = (id, label, n) => `<button class="chip" aria-pressed="${spFilter === id}" data-spf="${id}">${label}<span class="n">${n}</span></button>`;
-  $('spChips').innerHTML = chip('', 'Tümü', all.length) + cfgList('sponsorStatuses')
+  const chip = (attr, on, id, label, n) => `<button class="chip" aria-pressed="${on}" data-${attr}="${id}">${label}<span class="n">${n}</span></button>`;
+  $('spChips').innerHTML = chip('spf', !spFilter, '', 'Tümü', all.length) + cfgList('sponsorStatuses')
     .filter(st => all.some(r => r.statusId === st.id) || spFilter === st.id)
-    .map(st => chip(st.id, esc(st.name), all.filter(r => r.statusId === st.id).length)).join('');
+    .map(st => chip('spf', spFilter === st.id, st.id, esc(st.name), all.filter(r => r.statusId === st.id).length)).join('');
+  // Etkinlik çipleri yalnızca bağ varsa çıkar: boş bir sıra kimseye bir şey anlatmaz.
+  const evs = data.events.filter(e => all.some(r => spDeals(r).some(d => d.eventId === e.id)));
+  $('spEvChips').innerHTML = evs.length
+    ? chip('spe', !spEvent, '', 'Tüm etkinlikler', all.length) + evs.map(e =>
+      chip('spe', spEvent === e.id, e.id, esc(e.title), all.filter(r => spDeals(r).some(d => d.eventId === e.id)).length)).join('')
+    : '';
   $('spCount').textContent = `${shown.length}${shown.length === all.length ? '' : ' / ' + all.length}`;
-  $('spBox').innerHTML = shown.length ? `<section class="panel t-mint"><ul class="tasks recs">${shown.map(r => {
-    const deals = (r.deals || []).filter(d => evOf(d.eventId));
-    const free = Number(r.amount) || 0;                       // etkinliğe bağlı olmayan katkı
-    const evSum = deals.reduce((t, d) => t + (Number(d.amount) || 0), 0);
-    const total = free + evSum;                               // her tutar yalnızca bir kez
-    const pills = (isSeason(r) ? `<span class="pill ct">dönem sponsoru${nameOf('sponsorTypes', r.typeId) ? ' · ' + esc(nameOf('sponsorTypes', r.typeId)) : ''}</span>` : '')
-      + deals.map(d => `<button class="pill ev" type="button" data-open-event="${d.eventId}" data-open-tab="sponsors"
-          title="Etkinliği aç">${esc(eventTitle(d.eventId))}${nameOf('sponsorTypes', d.typeId) ? ' · ' + esc(nameOf('sponsorTypes', d.typeId)) : ''}${
-          Number(d.amount) ? ' · ' + money(d.amount) : ''}</button>`).join('')
-      + (free ? `<span class="pill nodate">etkinlik dışı ${money(free)}</span>` : '')
-      + (total ? `<span class="pill fc">toplam ${money(total)}</span>` : '')
-      + pledgePill(r);
-    return recRow('sponsors', r, [r.contact, r.contactInfo], pills);
-  }).join('')}</ul></section>`
+  const groups = SP_GROUPS.map(([key, title, hint]) => [title, hint, shown.filter(r => spGroup(r) === key)]).filter(g => g[2].length);
+  $('spBox').innerHTML = groups.length
+    ? groups.map(([title, hint, rows]) => `<section class="panel t-mint">
+        <header><h2>${title}</h2><span class="count">${rows.length}</span></header>
+        <p class="set-hint">${hint}</p>
+        <ul class="tasks recs">${rows.map(spRow).join('')}</ul></section>`).join('')
     : `<section class="panel"><div class="empty"><b>${all.length ? 'Aramaya uyan sponsor yok.' : 'Henüz sponsor yok.'}</b>
-        <span>${all.length ? 'Aramayı ya da durum filtresini değiştir.' : 'Şirketi buraya ekle, sonra etkinliklere bağla.'}</span>
+        <span>${all.length ? 'Aramayı, durumu ya da etkinlik filtresini değiştir.' : 'Şirketi buraya ekle, sonra etkinliklere bağla.'}</span>
         ${all.length ? '' : '<button type="button" class="btn sm" id="spEmptyAdd">+ Sponsor ekle</button>'}</div></section>`;
   const ea = $('spEmptyAdd');
   if (ea) ea.onclick = () => openRec('sponsors');
@@ -117,6 +139,10 @@ $('spQ').oninput = () => { spQ = $('spQ').value; renderSponsorList(); };
 $('spChips').onclick = e => {
   const b = e.target.closest('[data-spf]');
   if (b) { spFilter = spFilter === b.dataset.spf ? '' : b.dataset.spf; renderSponsorList(); }
+};
+$('spEvChips').onclick = e => {
+  const b = e.target.closest('[data-spe]');
+  if (b) { spEvent = spEvent === b.dataset.spe ? '' : b.dataset.spe; renderSponsorList(); }
 };
 // Sponsorlar ekranındaki satır işlemleri (etkinlik içindeki akıştan ayrı)
 $('spBox').addEventListener('click', e => {
