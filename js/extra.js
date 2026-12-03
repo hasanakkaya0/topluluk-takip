@@ -123,7 +123,7 @@ function renderSponsorList() {
   $('spBox').innerHTML = groups.length
     ? groups.map(([title, hint, rows]) => `<section class="panel t-mint">
         <header><h2>${title}</h2><span class="count">${rows.length}</span></header>
-        <p class="set-hint">${hint}</p>
+        <p class="hint">${hint}</p>
         <ul class="tasks recs">${rows.map(spRow).join('')}</ul></section>`).join('')
     : `<section class="panel"><div class="empty"><b>${all.length ? 'Aramaya uyan sponsor yok.' : 'Henüz sponsor yok.'}</b>
         <span>${all.length ? 'Aramayı, durumu ya da etkinlik filtresini değiştir.' : 'Şirketi buraya ekle, sonra etkinliklere bağla.'}</span>
