@@ -851,3 +851,16 @@ select{text-overflow:ellipsis}
   select.who{height:32px}
   .mini{width:32px;height:32px}
 }
+/* Geniş ekranda sponsor / konuşmacı satırları: ad sola, kutular sağ kenara yapışıp aralarında
+   kocaman bir boşluk kalıyordu. Ad sütununa üst sınır koyunca bütün satırlarda durum ve sorumlu
+   kutuları aynı hizada başlar; yer varken de liste iki sütuna geçip boşluğu kullanır. */
+li.task.rec .tx{max-width:min(100%,760px)}
+@media(min-width:1400px){
+  ul.tasks.recs{grid-template-columns:repeat(2,minmax(0,1fr));column-gap:14px}
+}
+/* Rehber satırı da aynı dertteydi: isim solda, etkinlik düğmeleri en sağda. Geniş ekranda satır
+   üç sütuna oturur, böylece bütün satırlarda düğmeler aynı yerden başlar. */
+@media(min-width:1100px){
+  .drow{display:grid;grid-template-columns:34px minmax(0,1fr) minmax(0,420px);gap:4px 12px;align-items:start}
+  .drecs{justify-content:flex-start}
+}
