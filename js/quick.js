@@ -154,9 +154,10 @@ document.addEventListener('keydown', e => {
     e.preventDefault(); undo(); return;
   }
   if (e.ctrlKey || e.metaKey) return;
-  // Kısayol yalnızca hiçbir şey seçili değilken çalışır: odak bir kutudaysa tuş oraya aittir.
-  const a = document.activeElement;
-  if (a && a !== document.body && a !== document.documentElement) return;
+  // Kısayol yalnızca hiçbir yazı kutusu seçili değilken çalışır: odak bir kutudaysa tuş oraya
+  // aittir. Olayın hedefine değil odağa bakarız; hedef, araya giren bir çizimden sonra gövde olabiliyor.
+  const boxed = el => !!el && el.matches && el.matches('input,select,textarea,[contenteditable]');
+  if (boxed(e.target) || boxed(document.activeElement)) return;
   if (document.querySelector('dialog[open]')) return;
   // Tarih yazarken araya bir çizim girip odağı düşürürse kalan rakamlar da kısayol olmasın.
   if (typingNow()) return;

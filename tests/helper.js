@@ -11,7 +11,7 @@ function boot(seed) {
   const w = dom.window;
   // jsdom <dialog>.showModal / close desteklemez: basit karşılık
   const D = w.HTMLDialogElement && w.HTMLDialogElement.prototype;
-  if (D && !D.showModal) { D.showModal = function () { this.setAttribute('open', ''); }; D.close = function () { this.removeAttribute('open'); }; }
+  if (D && !D.showModal) { D.showModal = function () { this.setAttribute('open', ''); }; D.close = function () { this.removeAttribute('open'); const a = w.document.activeElement; if (a && this.contains(a) && a.blur) a.blur(); }; }
   w.confirm = () => true;
   w.prompt = () => 'deneme notu';
   w.alert = () => {};
