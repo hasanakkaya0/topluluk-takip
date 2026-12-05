@@ -110,6 +110,16 @@ function personColor(id) {
   return AUTO_COLORS[h % AUTO_COLORS.length];
 }
 const whoStyle = id => ` style="--who:${personColor(id)}"`;
+// Satırın sol kenarındaki şerit. İsimleri boyamak listeyi alacalı gösteriyordu; renk artık
+// yazıda değil, kenarda duran ince bir işaret. Birden fazla sorumluda şerit eşit bölünür.
+function stripeStyle(ids) {
+  if (!ids.length) return '';
+  const cs = ids.map(personColor);
+  if (cs.length === 1) return ` style="--stripe:${cs[0]}"`;
+  const step = 100 / cs.length;
+  const stops = cs.map((c, i) => `${c} ${(i * step).toFixed(1)}% ${((i + 1) * step).toFixed(1)}%`).join(',');
+  return ` style="--stripe:linear-gradient(${stops})"`;
+}
 const eventTitle = id => (data.events.find(e => e.id === id) || {}).title;
 const byDue = (a, b) => (a.status === 'done') - (b.status === 'done') || (a.due || '9').localeCompare(b.due || '9');
 const peopleOpts = () => data.people.map(p => {
@@ -211,14 +221,14 @@ function taskItem(t, showEvent, slim, hideDue) {
     evT ? `<span class="pill ev">${esc(evT)}</span>` : ''}`;
   const meta = metaHead + blkPills(false);
   if (slim && openTask !== t.id) {
-    return `<li class="task slim${done ? ' done' : ''}" data-id="${t.id}">
+    return `<li class="task slim${done ? ' done' : ''}" data-id="${t.id}"${stripeStyle(mine)}>
       <button class="chk" data-act="toggle" aria-label="Tamamlandı olarak işaretle" title="Tamamla">${CHECK}</button>
       <button type="button" class="tx" data-topen title="Düzenlemek için aç">
         <span class="tt">${esc(t.title)}</span>${meta ? `<span class="meta">${meta}</span>` : ''}
         ${t.note ? `<span class="note">${esc(t.note)}</span>` : ''}</button>
-      <span class="whot${mine.length ? '' : ' none'}"${mine.length === 1 ? whoStyle(mine[0]) : ''}>${mine.length ? esc(whoNames(t).slice(0, 2).join(', ') + (mine.length > 2 ? ' +' + (mine.length - 2) : '')) : 'Atanmadı'}</span></li>`;
+      <span class="whot${mine.length ? '' : ' none'}">${mine.length ? esc(whoNames(t).slice(0, 2).join(', ') + (mine.length > 2 ? ' +' + (mine.length - 2) : '')) : 'Atanmadı'}</span></li>`;
   }
-  return `<li class="task${done ? ' done' : ''}${slim ? ' opened' : ''}" data-id="${t.id}">
+  return `<li class="task${done ? ' done' : ''}${slim ? ' opened' : ''}" data-id="${t.id}"${stripeStyle(mine)}>
     <button class="chk" data-act="toggle" aria-label="Tamamlandı olarak işaretle" title="Tamamla">${CHECK}</button>
     <div class="tx"><span class="tt">${esc(t.title)}</span>
       <div class="meta">${whoPills(true) + metaHead + blkPills(true)}</div>
