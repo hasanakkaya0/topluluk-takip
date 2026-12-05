@@ -154,12 +154,11 @@ document.addEventListener('keydown', e => {
     e.preventDefault(); undo(); return;
   }
   if (e.ctrlKey || e.metaKey) return;
-  const t = e.target;
-  if (t && t.matches && t.matches('input,select,textarea,[contenteditable]')) return;
+  // Kısayol yalnızca hiçbir şey seçili değilken çalışır: odak bir kutudaysa tuş oraya aittir.
+  const a = document.activeElement;
+  if (a && a !== document.body && a !== document.documentElement) return;
   if (document.querySelector('dialog[open]')) return;
-  // Tarih kutusunda yazarken araya bir çizim girip odağı düşürürse kalan rakamlar buraya
-  // düşer ve sekme değiştirir. Kutuyla işi biten olmadan kısayol çalışmaz.
-  if (waitingBox && document.activeElement === waitingBox) return;
+  // Tarih yazarken araya bir çizim girip odağı düşürürse kalan rakamlar da kısayol olmasın.
   if (typingNow()) return;
   if (e.key === 'n' || e.key === 'N') { e.preventDefault(); openQuick('task'); }
   else if (e.key === '/') { e.preventDefault(); openFind(); }
