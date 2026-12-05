@@ -779,6 +779,28 @@ test('bağımlılık: bekleyen görevde rozet çıkar, blokaj bitince kalkar, d�
   assert.deepEqual(a.errors, []);
 });
 
+test('bağımlılık: bir iş birden fazla işi bekler, rozetten tek tek kaldırılır', () => {
+  const a = boot(seed());
+  a.w.eval("data.tasks.push({id:'t5',title:'Çanta hazırlığı',assignee:'',due:'',status:'todo',eventId:'e1'},"
+    + "{id:'t6',title:'Kalemlerin gelişi',assignee:'',due:'',status:'todo',eventId:'e1'})");
+  openEv(a, 'e1');
+  // Not: satırı başlıkla aramak yanıltır, bağımlılık listesindeki seçenek adları da metne girer.
+  const row = () => a.$('evDetail').querySelector('li.task[data-id="t5"]');
+  const pick = id => { const s = row().querySelector('[data-act=dep]'); s.value = id; a.fire(s, 'change'); };
+  pick('t1'); pick('t6');
+  assert.deepEqual(a.get("data.tasks.find(t=>t.id==='t5').blockedBy"), ['t1', 't6'], 'iki iş de beklenir');
+  const pills = [...row().querySelectorAll('.pill.blk')].map(p => p.textContent.trim());
+  assert.equal(pills.length, 2, 'her bağ için bir rozet');
+  assert.ok(pills.some(p => p.includes('Kalemlerin gelişi')));
+  // seçili olanlar listeden düşer
+  const left = [...row().querySelectorAll('[data-act=dep] option')].map(o => o.value);
+  assert.ok(!left.includes('t6'), 'eklenen iş listede tekrar çıkmaz');
+  // rozete basınca o bağ kalkar, diğeri kalır
+  row().querySelector('.pill.blk[data-dep=t6]').click();
+  assert.deepEqual(a.get("data.tasks.find(t=>t.id==='t5').blockedBy"), ['t1']);
+  assert.deepEqual(a.errors, []);
+});
+
 test('toplantı: Özet ve takvim gününde görünür', () => {
   const a = boot(Object.assign(seed(), { meetings: [{ id: 'm1', title: 'Hafta 3', typeId: 'haftalik', date: iso(1), eventId: '', presentIds: [], agenda: [], notes: '', decisions: [] }] }));
   assert.match(a.$('summaryBox').textContent, /Yaklaşan toplantılar/);

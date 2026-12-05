@@ -887,3 +887,6 @@ a,.evlink:hover,li.lk a{text-underline-offset:.28em;text-decoration-thickness:1p
 .evbody{padding:12px 16px 8px}
 /* Tuş rozetinde satır yüksekliği harf kutusundan kısaydı, kuyruk aşağı taşıyordu. */
 .keys kbd{line-height:1.35;padding:2px 7px}
+/* Bağımlılık rozeti artık düğme: tıklayınca o bağ kalkar. */
+button.pill.blk{cursor:pointer}
+button.pill.blk:hover{background:var(--rose);color:var(--card)}

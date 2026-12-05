@@ -4,7 +4,7 @@
 // Veri şekli:
 //   people[]    {id, name, title, role (chair|board|member), committeeId (hangi komitede),
 //                uid (bağlı Firebase hesabı)}
-//   tasks[]     {id, title, assignee, due, status, eventId, phase, note, blockedBy (başka görevin id'si),
+//   tasks[]     {id, title, assignee, due, status, eventId, phase, note, blockedBy[] (beklenen görevlerin id'leri),
 //                srcId (şablondan açıldıysa kaynağı olan sponsor/konuşmacı kaydı)}
 //   events[]    {id, title, date, endDate (çok günlü etkinlikte bitiş), tentative (tarih kesin değilse),
 //                program[{id, time, endTime (boş bırakılabilir), title, speakerId, note}] gün akışı,
@@ -87,6 +87,10 @@ const Store = (() => {
         if (!sp.deals.some(x => x.eventId === id)) sp.deals.push({ id: rid(), eventId: id, typeId: '', amount: 0, areaId: '', contribIds: [] });
       });
       delete sp.eventIds; delete sp.scope;
+    });
+    // Bağımlılık tek görevken bir listeye dönüştü: bir iş birden fazla işi bekleyebilir.
+    (out.tasks || []).forEach(t => {
+      if (!Array.isArray(t.blockedBy)) t.blockedBy = t.blockedBy ? [t.blockedBy] : [];
     });
     return out;
   };

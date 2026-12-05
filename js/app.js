@@ -92,11 +92,26 @@ function duePill(t) {
   return `<span class="pill ${d <= 3 ? 'soon' : 'nodate'}">${f} · ${d} gün kaldı</span>`;
 }
 
-// Bağımlılık: görev başka bir görev bitmeden başlayamaz (yumuşak kural: uyarır, engellemez)
-const blockerOf = t => { const b = t.blockedBy && data.tasks.find(x => x.id === t.blockedBy); return b && b.status !== 'done' ? b : null; };
+// Bağımlılık: görev beklediği işler bitmeden başlayamaz (yumuşak kural: uyarır, engellemez).
+// Bir iş birden fazla işi bekleyebilir; eski veride tek id yazıyor olabilir, ikisini de okuruz.
+const depIds = t => (Array.isArray(t.blockedBy) ? t.blockedBy : (t.blockedBy ? [t.blockedBy] : []));
+const blockersOf = t => depIds(t).map(id => data.tasks.find(x => x.id === id))
+  .filter(b => b && b.status !== 'done');
 function depChoices(t) {
-  const loops = c => { for (let x = c, n = 0; x && n < 50; x = data.tasks.find(y => y.id === x.blockedBy), n++) if (x.id === t.id) return true; return false; };
-  return data.tasks.filter(c => c.id !== t.id && (c.eventId || '') === (t.eventId || '') && (c.status !== 'done' || c.id === t.blockedBy) && !loops(c));
+  // Döngü koruması: A, B'yi beklerken B de A'yı bekleyemesin (dallanan zincirleri de tarar).
+  const loops = c => {
+    const seen = new Set();
+    const walk = x => {
+      if (!x || seen.has(x.id)) return false;
+      seen.add(x.id);
+      if (x.id === t.id) return true;
+      return depIds(x).some(id => walk(data.tasks.find(y => y.id === id)));
+    };
+    return walk(c);
+  };
+  const mine = depIds(t);
+  return data.tasks.filter(c => c.id !== t.id && (c.eventId || '') === (t.eventId || '')
+    && (c.status !== 'done' || mine.includes(c.id)) && !loops(c));
 }
 
 // Özet'te satırlar sade: başlık, etiketler, kim. Düzenleme kutuları ancak satıra tıklayınca açılır,
@@ -104,13 +119,19 @@ function depChoices(t) {
 let openTask = null;
 function taskItem(t, showEvent, slim, hideDue) {
   const done = t.status === 'done';
-  const blk = done ? null : blockerOf(t), dch = depChoices(t);
+  const blk = done ? [] : blockersOf(t), dch = depChoices(t);
   const evT = showEvent && (eventTitle(t.eventId) || (t.meetingId && mtTitleById(t.meetingId)));
   const aopts = '<option value="">Atanmadı</option>' + data.people
     .map(p => `<option value="${p.id}"${p.id === t.assignee ? ' selected' : ''}>${esc(p.name)}</option>`).join('');
-  const meta = `${t.status === 'doing' ? '<span class="pill doing">yapılıyor</span>' : ''}${hideDue ? '' : duePill(t)}${
-    evT ? `<span class="pill ev">${esc(evT)}</span>` : ''}${
-    blk ? `<span class="pill blk" title="Bu görev şunun bitmesini bekliyor">⛓ ${esc(blk.title)} bekleniyor</span>` : ''}`;
+  // Beklenen işler rozet olur. Açık satırda rozet tıklanınca o bağ kalkar; sade satırda
+  // satırın kendisi bir düğme olduğu için rozet düğme olamaz, yalnızca yazar.
+  const blkPills = canEdit => blk.map(b => canEdit
+    ? `<button type="button" class="pill blk" data-act="undep" data-dep="${b.id}"
+        title="Bu işin bitmesi bekleniyor — bağı kaldırmak için tıkla">⛓ ${esc(b.title)} bekleniyor ✕</button>`
+    : `<span class="pill blk" title="Bu işin bitmesi bekleniyor">⛓ ${esc(b.title)} bekleniyor</span>`).join('');
+  const metaHead = `${t.status === 'doing' ? '<span class="pill doing">yapılıyor</span>' : ''}${hideDue ? '' : duePill(t)}${
+    evT ? `<span class="pill ev">${esc(evT)}</span>` : ''}`;
+  const meta = metaHead + blkPills(false);
   if (slim && openTask !== t.id) {
     return `<li class="task slim${done ? ' done' : ''}" data-id="${t.id}">
       <button class="chk" data-act="toggle" aria-label="Tamamlandı olarak işaretle" title="Tamamla">${CHECK}</button>
@@ -122,13 +143,18 @@ function taskItem(t, showEvent, slim, hideDue) {
   return `<li class="task${done ? ' done' : ''}${slim ? ' opened' : ''}" data-id="${t.id}">
     <button class="chk" data-act="toggle" aria-label="Tamamlandı olarak işaretle" title="Tamamla">${CHECK}</button>
     <div class="tx"><span class="tt">${esc(t.title)}</span>
-      <div class="meta">${meta}</div>
+      <div class="meta">${metaHead + blkPills(true)}</div>
       ${t.note ? `<div class="note">${esc(t.note)}</div>` : ''}</div>
     <select class="who${hasPerson(t.assignee) ? '' : ' none'}" data-act="assignee" title="Atanan kişi">${aopts}</select>
     <div class="tact">
       ${t.eventId ? `<select data-act="phase" class="ph" title="Evre">${optsOf('phases', t.phase, 'Evresiz')}</select>` : ''}
-      ${dch.length || t.blockedBy ? `<select data-act="dep" class="ph" title="Bağımlılık: bu görev hangi görevin bitmesini bekliyor?"><option value="">⛓ Bağımsız</option>${
-        dch.map(c => `<option value="${c.id}"${c.id === t.blockedBy ? ' selected' : ''}>${esc(c.title)}</option>`).join('')}</select>` : ''}
+      ${(() => {   // seçim listesi "ekle" gibi çalışır: seçilen iş rozete döner, listeden düşer
+        const mine = depIds(t), free = dch.filter(c => !mine.includes(c.id));
+        if (!free.length) return mine.length ? '' : '';
+        return `<select data-act="dep" class="ph" title="Bağımlılık: bu görev hangi işlerin bitmesini bekliyor?">
+          <option value="">${mine.length ? '⛓ Bir iş daha ekle' : '⛓ Bağımsız'}</option>${
+          free.map(c => `<option value="${c.id}">${esc(c.title)}</option>`).join('')}</select>`;
+      })()}
       <input type="date" data-act="due" value="${t.due || ''}" title="Son tarih">
       <button data-act="doing" class="${t.status === 'doing' ? 'on' : ''}" title="Yapılıyor">▶</button>
       <button data-act="note" title="Not">✎</button>
@@ -328,11 +354,11 @@ function renderSummary() {
   // Üye için: başkasının beklediği kendi işleri
   const mine = sumPerson && sumPerson !== '_none' ? sumPerson : '';
   const blocking = mine ? open.filter(t => t.assignee === mine
-    && data.tasks.some(o => o.blockedBy === t.id && o.status !== 'done')) : [];
+    && data.tasks.some(o => depIds(o).includes(t.id) && o.status !== 'done')) : [];
   const blockHtml = !isChair() && blocking.length ? `<section class="panel t-peach"><header><h2>Bana bağımlı işler</h2>
       <span class="count">${blocking.length}</span></header>
     <ul class="clms">${blocking.map(t => {
-      const waiting = data.tasks.filter(o => o.blockedBy === t.id && o.status !== 'done').length;
+      const waiting = data.tasks.filter(o => depIds(o).includes(t.id) && o.status !== 'done').length;
       return `<li><button class="clm" data-goto="all">
         <span class="ct">${esc(t.title)}</span><span class="pill blk">${waiting} iş bekliyor</span></button></li>`;
     }).join('')}</ul></section>` : '';
@@ -532,7 +558,13 @@ const main = document.querySelector('main');
 main.addEventListener('change', e => {
   const act = e.target.dataset.act;
   if (act !== 'assignee' && act !== 'due' && act !== 'phase' && act !== 'dep') return;
-  taskOf(e.target)[act === 'dep' ? 'blockedBy' : act] = e.target.value;
+  const t = taskOf(e.target);
+  if (act === 'dep') {
+    const v = e.target.value;
+    if (!v) { e.target.value = ''; return; }          // "Bağımsız" / "bir iş daha ekle" satırı
+    const ids = depIds(t);
+    t.blockedBy = ids.includes(v) ? ids : ids.concat(v);
+  } else t[act] = e.target.value;
   save();
 });
 main.addEventListener('click', e => {
@@ -558,6 +590,7 @@ main.addEventListener('click', e => {
   if (act === 'toggle') { const t = taskOf(btn); t.status = t.status === 'done' ? 'todo' : 'done'; save(); }
   else if (act === 'doing') { const t = taskOf(btn); t.status = t.status === 'doing' ? 'todo' : 'doing'; save(); }
   else if (act === 'note') openNote(taskOf(btn));
+  else if (act === 'undep') { const t = taskOf(btn); t.blockedBy = depIds(t).filter(id => id !== btn.dataset.dep); save(); }
   else if (act === 'del' && confirm('Bu görev silinsin mi?')) {
     data.tasks = data.tasks.filter(t => t.id !== btn.closest('li.task').dataset.id);
     save();
