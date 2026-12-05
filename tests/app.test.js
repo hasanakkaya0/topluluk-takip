@@ -58,7 +58,7 @@ test('şablonlu etkinlik: görevler etkinlik gününden geriye doğru tarihlenir
   assert.equal(tasks.length, 13);
   assert.equal(tasks.find(t => t.title.startsWith('Bütçe')).due, '2026-12-01'); // 60 gün önce
   assert.equal(tasks.find(t => t.title.startsWith('Geri bildirim')).due, '2027-02-06'); // 7 gün sonra
-  assert.ok(tasks.every(t => t.eventId && !t.assignee && t.status === 'todo'));
+  assert.ok(tasks.every(t => t.eventId && !t.assignees.length && t.status === 'todo'));
 });
 
 test('tarihsiz etkinlik şablonu görevleri tarihsiz bırakır', () => {
@@ -74,7 +74,7 @@ test('görev satırından kişi, tarih ve durum değiştirilir', () => {
   const li = a.w.document.querySelector('#list li[data-id="t4"]');
   const set = (act, v) => { const el = li.querySelector(`[data-act=${act}]`); el.value = v; a.fire(el, 'change'); };
   set('assignee', 'p2');
-  assert.equal(a.get('data.tasks.find(t=>t.id==="t4").assignee'), 'p2');
+  assert.equal(a.get('data.tasks.find(t=>t.id==="t4").assignees[0]'), 'p2');
   a.w.document.querySelector('#list li[data-id="t4"] [data-act=due]').value = iso(9);
   a.fire(a.w.document.querySelector('#list li[data-id="t4"] [data-act=due]'), 'change');
   assert.equal(a.get('data.tasks.find(t=>t.id==="t4").due'), iso(9));
@@ -107,7 +107,7 @@ test('etkinlik detayı: görev evreyle birlikte eklenir ve evre başlığı alt�
   f.elements.title.value = 'Afiş'; f.elements.assignee.value = 'p2'; f.elements.due.value = iso(7); f.elements.phase.value = 'tanitim';
   a.fire(f, 'submit');
   const t = a.get('data.tasks.find(t=>t.title==="Afiş")');
-  assert.equal(t.eventId, 'e1'); assert.equal(t.assignee, 'p2'); assert.equal(t.due, iso(7)); assert.equal(t.phase, 'tanitim');
+  assert.equal(t.eventId, 'e1'); assert.equal(t.assignees[0], 'p2'); assert.equal(t.due, iso(7)); assert.equal(t.phase, 'tanitim');
   const heads = [...a.w.document.querySelectorAll('#evDetail .evtab .panel>header h2')].map(n => n.textContent);
   assert.ok(heads.includes('Tanıtım')); assert.ok(heads.includes('Evresiz')); // seed görevlerinin evresi yok
 });
@@ -129,7 +129,7 @@ test('kişi silinince görevleri atanmamış olur', () => {
   const a = boot(seed());
   a.w.document.querySelector('[data-pdel="p1"]').click();
   assert.equal(a.get('data.people.length'), 1);
-  assert.equal(a.get('data.tasks.filter(t=>t.assignee==="p1").length'), 0);
+  assert.equal(a.get('data.tasks.filter(t=>(t.assignees||[]).includes("p1")).length'), 0);
 });
 
 test('ekip: ünvan eklenir, listede isim gibi salt okunur görünür', () => {
@@ -137,8 +137,8 @@ test('ekip: ünvan eklenir, listede isim gibi salt okunur görünür', () => {
   a.$('pName').value = 'Deniz'; a.$('pTitle').value = 'Başkan';
   a.fire(a.$('personForm'), 'submit');
   assert.equal(a.get('data.people[0].title'), 'Başkan');
-  // isim/ünvan satırda düzenlenmez; yalnızca hesap kodu kutusu vardır
-  assert.equal(a.w.document.querySelectorAll('#peopleList input:not([data-puid])').length, 0);
+  // isim/ünvan satırda düzenlenmez; yalnızca hesap kodu ve renk kutusu vardır
+  assert.equal(a.w.document.querySelectorAll('#peopleList input:not([data-puid]):not([data-pcolor])').length, 0);
   assert.ok(a.$('peopleList').textContent.includes('Deniz') && a.$('peopleList').textContent.includes('Başkan'));
   assert.equal(JSON.parse(a.w.localStorage.getItem('topluluk-takip-v1')).people[0].title, 'Başkan');
 });
@@ -186,7 +186,7 @@ test('özet: atanmamış işe satırdan kişi atanınca çipler güncellenir', (
   const sel = a.w.document.querySelector('li[data-id="t4"] [data-act=assignee]');
   sel.value = 'p2'; a.fire(sel, 'change');
   assert.equal(a.w.document.querySelector('.chip[data-sperson="_none"]'), null); // atanmamış kalmadı
-  assert.equal(a.get('data.tasks.find(t=>t.id==="t4").assignee'), 'p2');
+  assert.equal(a.get('data.tasks.find(t=>t.id==="t4").assignees[0]'), 'p2');
 });
 
 test('özet: hiç iş yokken boş durum mesajı gösterir', () => {
@@ -360,7 +360,7 @@ test('takvim: güne tıklayınca o günün işleri yan panelde açılır, gün g
   f.elements.title.value = 'Hızlı iş'; f.elements.assignee.value = 'p1';
   a.fire(f, 'submit');
   const t = a.get('data.tasks.find(t=>t.title==="Hızlı iş")');
-  assert.equal(t.due, day(11)); assert.equal(t.assignee, 'p1');
+  assert.equal(t.due, day(11)); assert.equal(t.assignees[0], 'p1');
 });
 
 test('takvim: gün okları ay sınırını aşar ve ay başlığı güncellenir', () => {
@@ -681,7 +681,7 @@ test('toplantı: aksiyon görev olur, Görevler\'de görünür; silinince görev
   f.elements.title.value = 'Afiş hazırla'; f.elements.assignee.value = 'p2';
   f.dispatchEvent(new a.w.Event('submit', { bubbles: true, cancelable: true }));
   const t = a.get('data').tasks.find(x => x.title === 'Afiş hazırla');
-  assert.equal(t.meetingId, 'm2'); assert.equal(t.assignee, 'p2');
+  assert.equal(t.meetingId, 'm2'); assert.equal(t.assignees[0], 'p2');
   a.show('all');
   assert.match(a.$('list').textContent, /Afiş hazırla/);
   assert.match(a.$('list').textContent, /YK Kasım/);
@@ -741,7 +741,7 @@ test('şablon: sponsor anlaştı → şablon görevleri eklenir, bir kez sorar',
   sel.value = 'anlasti'; sel.dispatchEvent(new a.w.Event('change', { bubbles: true }));
   const ts = a.get('data').tasks.filter(t => t.title.includes('Acme'));
   assert.equal(ts.length, a.get('data').config.sponsorTasks.length);
-  assert.equal(ts[0].assignee, 'p1'); assert.equal(ts[0].eventId, 'e1');
+  assert.equal(ts[0].assignees[0], 'p1'); assert.equal(ts[0].eventId, 'e1');
   const sel2 = a.$('evDetail').querySelector('[data-rec-status]');
   sel2.value = 'gorusme'; sel2.dispatchEvent(new a.w.Event('change', { bubbles: true }));
   sel2.value = 'anlasti'; sel2.dispatchEvent(new a.w.Event('change', { bubbles: true }));
@@ -798,6 +798,48 @@ test('bağımlılık: bir iş birden fazla işi bekler, rozetten tek tek kaldır
   // rozete basınca o bağ kalkar, diğeri kalır
   row().querySelector('.pill.blk[data-dep=t6]').click();
   assert.deepEqual(a.get("data.tasks.find(t=>t.id==='t5').blockedBy"), ['t1']);
+  assert.deepEqual(a.errors, []);
+});
+
+test('sorumlu: bir göreve iki kişi atanır, rozetten tek tek çıkarılır', () => {
+  const a = boot(seed());
+  a.show('all');
+  const row = () => a.$('list').querySelector('li.task[data-id="t4"]');
+  const pick = id => { const s = row().querySelector('[data-act=assignee]'); s.value = id; a.fire(s, 'change'); };
+  pick('p1'); pick('p2');
+  assert.deepEqual(a.get('data.tasks.find(t=>t.id==="t4").assignees'), ['p1', 'p2']);
+  const pills = [...row().querySelectorAll('.pill.who1')].map(p => p.textContent.trim());
+  assert.equal(pills.length, 2, 'her sorumlu için bir rozet');
+  assert.ok(row().querySelector('.pill.who1').getAttribute('style').includes('--who'), 'rozet kişinin renginde');
+  const left = [...row().querySelectorAll('[data-act=assignee] option')].map(o => o.value);
+  assert.ok(!left.includes('p1'), 'eklenen kişi listede tekrar çıkmaz');
+  row().querySelector('.pill.who1[data-who=p1]').click();
+  assert.deepEqual(a.get('data.tasks.find(t=>t.id==="t4").assignees'), ['p2']);
+  assert.deepEqual(a.errors, []);
+});
+
+test('sorumlu: iki kişinin de çipinde ve süzgecinde çıkar', () => {
+  const a = boot(seed());
+  a.w.eval("data.tasks.find(t=>t.id==='t4').assignees = ['p1','p2']; render()");
+  a.show('summary');
+  const chip = n => [...a.w.document.querySelectorAll('#sumChips .chip, .chips .chip')].find(c => c.textContent.includes(n));
+  assert.ok(chip('Ayşe') && chip('Mert'), 'iki kişi de çiplerde');
+  a.show('all');
+  const fp = a.$('filterPerson');
+  fp.value = 'p2'; a.fire(fp, 'change');
+  assert.ok(a.$('list').textContent.includes('Sahipsiz'), 'ikinci sorumlunun süzgecinde de çıkar');
+  assert.deepEqual(a.errors, []);
+});
+
+test('esc: etkinlik ayrıntısından geri çıkar', () => {
+  const a = boot(seed());
+  const esc = () => a.w.document.dispatchEvent(new a.w.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+  openEv(a, 'e1');
+  assert.equal(a.get('view'), 'event');
+  esc();
+  assert.equal(a.get('view'), 'events');
+  esc();
+  assert.equal(a.get('view'), 'events', 'listedeyken Esc bir şey bozmaz');
   assert.deepEqual(a.errors, []);
 });
 

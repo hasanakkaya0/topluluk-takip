@@ -93,7 +93,23 @@ const dateBox = (attr, field, value, title) => `<span class="dwrap">
   <input type="date" ${attr}="${field}" value="${esc(value || '')}" title="${esc(title)}" hidden></span>`;
 const personName = id => (data.people.find(p => p.id === id) || {}).name || 'Atanmadı';
 const hasPerson = id => data.people.some(p => p.id === id);
-const owner = t => (hasPerson(t.assignee) ? t.assignee : '_none');
+// Bir işi birkaç kişi birlikte yapabilir. Eski kayıtta tek id yazıyor olabilir (bulutta kalmış
+// veri), ikisini de okuruz. Kişisi silinmiş id'leri de ayıklarız.
+const whoIds = t => (Array.isArray(t.assignees) ? t.assignees : (t.assignee ? [t.assignee] : [])).filter(hasPerson);
+const owner = t => (whoIds(t)[0] || '_none');
+const isOwner = (t, id) => (id === '_none' ? !whoIds(t).length : whoIds(t).includes(id));
+const whoNames = t => whoIds(t).map(personName);
+// Kişi rengi: isim kutularını boyar, kimin işi olduğu listede bir bakışta görülür. Seçilmemişse
+// addan kararlı bir ton üretilir (aynı kişi hep aynı renk), başkan Ayarlar › Ekip'ten değiştirir.
+const AUTO_COLORS = ['#5a4bd1', '#2c7451', '#b53a43', '#995c0b', '#0b717e', '#b3237b', '#3b6771', '#7a4bd1', '#2f6ea8', '#8a6d1f'];
+function personColor(id) {
+  const p = data.people.find(x => x.id === id);
+  if (!p) return '';
+  if (p.color) return p.color;
+  let h = 0; for (const ch of String(p.name || id)) h = (h * 31 + ch.charCodeAt(0)) % 100000;
+  return AUTO_COLORS[h % AUTO_COLORS.length];
+}
+const whoStyle = id => ` style="--who:${personColor(id)}"`;
 const eventTitle = id => (data.events.find(e => e.id === id) || {}).title;
 const byDue = (a, b) => (a.status === 'done') - (b.status === 'done') || (a.due || '9').localeCompare(b.due || '9');
 const peopleOpts = () => data.people.map(p => {
@@ -177,8 +193,14 @@ function taskItem(t, showEvent, slim, hideDue) {
   const done = t.status === 'done';
   const blk = done ? [] : blockersOf(t), dch = depChoices(t);
   const evT = showEvent && (eventTitle(t.eventId) || (t.meetingId && mtTitleById(t.meetingId)));
-  const aopts = '<option value="">Atanmadı</option>' + data.people
-    .map(p => `<option value="${p.id}"${p.id === t.assignee ? ' selected' : ''}>${esc(p.name)}</option>`).join('');
+  // Sorumlu kutusu "kişi ekle" gibi çalışır: seçilen kişi listeden düşer, rozete dönüşür.
+  const mine = whoIds(t), free = data.people.filter(p => !mine.includes(p.id));
+  const aopts = `<option value="">${mine.length ? '+ Kişi ekle' : 'Atanmadı'}</option>` + free
+    .map(p => `<option value="${p.id}">${esc(p.name)}</option>`).join('');
+  const whoPills = canEdit => mine.map(id => canEdit
+    ? `<button type="button" class="pill who1" data-act="unwho" data-who="${id}"${whoStyle(id)}
+        title="Sorumlu — çıkarmak için tıkla">${esc(personName(id))} ✕</button>`
+    : `<span class="pill who1"${whoStyle(id)}>${esc(personName(id))}</span>`).join('');
   // Beklenen işler rozet olur. Açık satırda rozet tıklanınca o bağ kalkar; sade satırda
   // satırın kendisi bir düğme olduğu için rozet düğme olamaz, yalnızca yazar.
   const blkPills = canEdit => blk.map(b => canEdit
@@ -194,14 +216,14 @@ function taskItem(t, showEvent, slim, hideDue) {
       <button type="button" class="tx" data-topen title="Düzenlemek için aç">
         <span class="tt">${esc(t.title)}</span>${meta ? `<span class="meta">${meta}</span>` : ''}
         ${t.note ? `<span class="note">${esc(t.note)}</span>` : ''}</button>
-      <span class="whot${hasPerson(t.assignee) ? '' : ' none'}">${hasPerson(t.assignee) ? esc(personName(t.assignee)) : 'Atanmadı'}</span></li>`;
+      <span class="whot${mine.length ? '' : ' none'}"${mine.length === 1 ? whoStyle(mine[0]) : ''}>${mine.length ? esc(whoNames(t).slice(0, 2).join(', ') + (mine.length > 2 ? ' +' + (mine.length - 2) : '')) : 'Atanmadı'}</span></li>`;
   }
   return `<li class="task${done ? ' done' : ''}${slim ? ' opened' : ''}" data-id="${t.id}">
     <button class="chk" data-act="toggle" aria-label="Tamamlandı olarak işaretle" title="Tamamla">${CHECK}</button>
     <div class="tx"><span class="tt">${esc(t.title)}</span>
-      <div class="meta">${metaHead + blkPills(true)}</div>
+      <div class="meta">${whoPills(true) + metaHead + blkPills(true)}</div>
       ${t.note ? `<div class="note">${esc(t.note)}</div>` : ''}</div>
-    <select class="who${hasPerson(t.assignee) ? '' : ' none'}" data-act="assignee" title="Atanan kişi">${aopts}</select>
+    <select class="who${mine.length ? '' : ' none'}" data-act="assignee" title="Sorumlu ekle">${aopts}</select>
     <div class="tact">
       ${t.eventId ? `<select data-act="phase" class="ph" title="Evre">${optsOf('phases', t.phase, 'Evresiz')}</select>` : ''}
       ${(() => {   // seçim listesi "ekle" gibi çalışır: seçilen iş rozete döner, listeden düşer
@@ -271,7 +293,7 @@ function renderSummary() {
   const chips = chip('', 'Herkes', open.length) +
     (unassigned.length ? chip('_none', 'Atanmamış', unassigned.length, ' warn') : '') +
     data.people.map(p => {
-      const n = open.filter(t => t.assignee === p.id).length;
+      const n = open.filter(t => isOwner(t, p.id)).length;
       return chip(p.id, esc(p.name), n, n ? '' : ' zero');
     }).join('');
 
@@ -322,7 +344,7 @@ function renderSummary() {
 
   const loads = [
     ...(unassigned.length ? [{ id: '_none', name: 'Atanmamış', title: 'Sahibi olmayan işler', ts: unassigned }] : []),
-    ...data.people.map(p => ({ id: p.id, name: p.name, title: p.title, ts: open.filter(t => t.assignee === p.id) }))
+    ...data.people.map(p => ({ id: p.id, name: p.name, title: p.title, ts: open.filter(t => isOwner(t, p.id)) }))
   ].filter(x => x.ts.length).sort((x, y) => y.ts.length - x.ts.length);
   const max = Math.max(1, ...loads.map(x => x.ts.length));
   const idle = data.people.length - loads.filter(x => x.id !== '_none').length;
@@ -409,7 +431,7 @@ function renderSummary() {
 
   // Üye için: başkasının beklediği kendi işleri
   const mine = sumPerson && sumPerson !== '_none' ? sumPerson : '';
-  const blocking = mine ? open.filter(t => t.assignee === mine
+  const blocking = mine ? open.filter(t => isOwner(t, mine)
     && data.tasks.some(o => depIds(o).includes(t.id) && o.status !== 'done')) : [];
   const blockHtml = !isChair() && blocking.length ? `<section class="panel t-peach"><header><h2>Bana bağımlı işler</h2>
       <span class="count">${blocking.length}</span></header>
@@ -461,7 +483,7 @@ function renderAll() {
   }
 
   const fp = $('filterPerson').value, fs = $('filterStatus').value, fe = $('filterEvent').value;
-  const tasks = data.tasks.filter(t => (!fp || (fp === '_none' ? owner(t) === '_none' : t.assignee === fp)) && (!fs || t.status === fs) &&
+  const tasks = data.tasks.filter(t => (!fp || isOwner(t, fp)) && (!fs || t.status === fs) &&
     (!fe || (fe === 'none' ? !t.eventId : t.eventId === fe))).sort(byDue);
   $('list').innerHTML = tasks.length ? tasks.map(t => taskItem(t, true)).join('')
     : '<li class="empty"><b>Görev yok.</b><span>Yukarıdan ekleyebilirsin.</span></li>';
@@ -488,8 +510,8 @@ function renderCal() {
   const days = new Date(y, m + 1, 0).getDate();
   const chipOf = t => {
     const cls = t.status === 'done' ? 'done' : isLate(t) ? 'overdue' : '';
-    const who = personName(t.assignee).split(' ')[0];
-    return `<div class="mo-it ${cls}" title="${esc(t.title)} — ${esc(personName(t.assignee))}">${esc(who)}: ${esc(t.title)}</div>`;
+    const names = whoNames(t), who = names.length ? names[0].split(' ')[0] + (names.length > 1 ? '+' + (names.length - 1) : '') : 'Atanmadı';
+    return `<div class="mo-it ${cls}" title="${esc(t.title)} — ${esc(names.join(', ') || 'Atanmadı')}">${esc(who)}: ${esc(t.title)}</div>`;
   };
   let html = ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'].map(d => `<div class="mo-dn">${d}</div>`).join('');
   for (let i = 0; i < first; i++) html += '<div class="mo-cell out"></div>';
@@ -499,7 +521,7 @@ function renderCal() {
     const chips = [
       ...data.events.filter(e => onDay(e, k)).map(e => `<div class="mo-it ev" title="${esc(e.title)}">★ ${esc(e.title)}</div>`),
       ...data.meetings.filter(x => x.date === k).map(x => `<div class="mo-it mt" title="${esc(mtTitle(x))}">◆ ${x.time ? x.time + ' ' : ''}${esc(mtTitle(x))}</div>`),
-      ...data.tasks.filter(t => t.due === k && (!fp || t.assignee === fp)).map(chipOf)
+      ...data.tasks.filter(t => t.due === k && (!fp || isOwner(t, fp))).map(chipOf)
     ];
     const cls = (k === today ? ' today' : '') + (k === calSel ? ' sel' : '');
     html += `<div class="mo-cell${cls}" data-day="${k}"><span class="mo-num">${d}</span>${chips.slice(0, MAXCHIP).join('')}${
@@ -517,7 +539,7 @@ function renderCal() {
 function renderDay(fp) {
   const k = calSel, dt = new Date(k + 'T00:00:00');
   const evs = data.events.filter(e => onDay(e, k));
-  const ts = data.tasks.filter(t => t.due === k && (!fp || t.assignee === fp)).sort(byDue);
+  const ts = data.tasks.filter(t => t.due === k && (!fp || isOwner(t, fp))).sort(byDue);
   const mts = data.meetings.filter(m => m.date === k);
   $('calDayPanel').innerHTML = `<header>
       <h2>${dt.toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', weekday: 'long' })}</h2>
@@ -557,18 +579,34 @@ function pageEnter(sec) {
   clearTimeout(sec._enterT);
   sec._enterT = setTimeout(() => sec.classList.remove('enter'), 2400);
 }
-// Yeniden çizim satırları baştan kurar: içinde yazdığın tarih kutusu da yok olur, odak gövdeye
-// düşer ve yazmaya devam ettiğin rakamlar sekme kısayoluna dönüşür. Çizimden sonra aynı kutuyu
+// Yeniden çizim satırları ve formları baştan kurar: içinde yazdığın kutu da yok olur ve odak
+// gövdeye düşer. Tarihte yılı yazarken rakamlar sekme kısayoluna dönüşüyordu; gündeme madde
+// eklerken de her Enter'dan sonra kutuya yeniden tıklamak gerekiyordu. Çizimden sonra aynı kutuyu
 // bulup odağı geri veririz (buluttan veri gelince de çizim olabiliyor, orada da işe yarar).
 function focusKey() {
   const a = document.activeElement;
-  if (!typingBox(a)) return null;
-  const box = a.closest('[data-id],[data-pgid]');
+  if (!a || (a.tagName !== 'INPUT' && a.tagName !== 'TEXTAREA')) return null;
+  if (a.id) return '#' + a.id;
   const field = a.dataset.act || a.dataset.pg || a.dataset.mf || a.dataset.evf;
-  if (!field) return null;
-  const attr = a.dataset.act ? 'act' : a.dataset.pg ? 'pg' : a.dataset.mf ? 'mf' : 'evf';
-  const where = !box ? '' : box.dataset.pgid ? `[data-pgid="${box.dataset.pgid}"] ` : `[data-id="${box.dataset.id}"] `;
-  return `${where}[data-${attr}="${field}"]`;
+  if (field) {                                   // satır içindeki alanlar (tarih, saat, başlık…)
+    const attr = a.dataset.act ? 'act' : a.dataset.pg ? 'pg' : a.dataset.mf ? 'mf' : 'evf';
+    const box = a.closest('[data-id],[data-pgid]');
+    const where = !box ? '' : box.dataset.pgid ? `[data-pgid="${box.dataset.pgid}"] ` : `[data-id="${box.dataset.id}"] `;
+    return `${where}[data-${attr}="${field}"]`;
+  }
+  const det = a.closest('[data-list]');          // Ayarlar › Listeler
+  if (det) {
+    const row = a.closest('[data-lid]');
+    return row ? `[data-list="${det.dataset.list}"] [data-lid="${row.dataset.lid}"] [data-lname]`
+      : `[data-list="${det.dataset.list}"] .lstadd input`;
+  }
+  const f = a.closest('form');                   // ekleme formları: Enter'dan sonra imleç kutuda kalsın
+  if (f && a.name) {
+    if (f.id) return `#${f.id} [name="${a.name}"]`;
+    if (f.dataset.mkind) return `form[data-mkind="${f.dataset.mkind}"] [name="${a.name}"]`;
+    if (f.dataset.pside) return `form[data-pside="${f.dataset.pside}"] [name="${a.name}"]`;
+  }
+  return null;
 }
 function restoreFocus(key) {
   if (!key) return;
@@ -599,6 +637,7 @@ function render() {
           .map(c => `<option value="${c.id}"${p.committeeId === c.id ? ' selected' : ''}>${esc(c.name)}</option>`).join('')}</select>
         <select data-prole aria-label="Rol"${me ? ' disabled title="Kendi rolünü değiştiremezsin"' : ''}>${ROLES
         .map(([k, l]) => `<option value="${k}"${(p.role || 'member') === k ? ' selected' : ''}>${l}</option>`).join('')}</select>
+        <input type="color" data-pcolor value="${personColor(p.id)}" aria-label="Renk" title="Bu kişinin rengi: adının yazdığı kutular bu renkte görünür">
         <input type="text" data-puid value="${esc(p.uid || '')}" placeholder="hesap kodu" aria-label="Hesap kodu"
           title="Kişinin Firebase hesap kodu (uid). Boşken bu kişi giriş yapamaz.">
         <button type="button" class="btn-ghost sm danger" data-pdel="${p.id}">Sil</button>`
@@ -622,7 +661,7 @@ function addDays(date, n) {
 }
 $('taskForm').onsubmit = e => {
   e.preventDefault();
-  data.tasks.push({ id: uid(), title: $('fTitle').value.trim(), assignee: $('fAssignee').value,
+  data.tasks.push({ id: uid(), title: $('fTitle').value.trim(), assignees: $('fAssignee').value ? [$('fAssignee').value] : [],
     due: $('fDue').value, status: 'todo', eventId: $('fEvent').value });
   $('fTitle').value = ''; $('fDue').value = '';
   save();
@@ -641,6 +680,11 @@ main.addEventListener('change', e => {
     if (!v) { e.target.value = ''; return; }          // "Bağımsız" / "bir iş daha ekle" satırı
     const ids = depIds(t);
     t.blockedBy = ids.includes(v) ? ids : ids.concat(v);
+  } else if (act === 'assignee') {
+    const v = e.target.value;
+    if (!v) { e.target.value = ''; return; }        // "Atanmadı" / "+ Kişi ekle" satırı
+    const ids = whoIds(t);
+    t.assignees = ids.includes(v) ? ids : ids.concat(v);
   } else t[act] = e.target.value;
   saveFrom(e.target);
 });
@@ -667,6 +711,7 @@ main.addEventListener('click', e => {
   if (act === 'toggle') { const t = taskOf(btn); t.status = t.status === 'done' ? 'todo' : 'done'; save(); }
   else if (act === 'doing') { const t = taskOf(btn); t.status = t.status === 'doing' ? 'todo' : 'doing'; save(); }
   else if (act === 'note') openNote(taskOf(btn));
+  else if (act === 'unwho') { const t = taskOf(btn); t.assignees = whoIds(t).filter(id => id !== btn.dataset.who); save(); }
   else if (act === 'undep') { const t = taskOf(btn); t.blockedBy = depIds(t).filter(id => id !== btn.dataset.dep); save(); }
   else if (act === 'del' && confirm('Bu görev silinsin mi?')) {
     data.tasks = data.tasks.filter(t => t.id !== btn.closest('li.task').dataset.id);
@@ -691,6 +736,7 @@ $('peopleList').addEventListener('change', e => {
   if (!p) return;
   if (e.target.hasAttribute('data-prole')) p.role = e.target.value;
   else if (e.target.hasAttribute('data-pcom')) p.committeeId = e.target.value;
+  else if (e.target.hasAttribute('data-pcolor')) p.color = e.target.value;
   else if (e.target.hasAttribute('data-puid')) p.uid = e.target.value.trim();
   else return;
   save();
@@ -700,7 +746,7 @@ $('peopleList').onclick = e => {
   if (!id || !isChair()) return;
   if (confirm('Kişi silinsin mi? Görevleri "Atanmadı" olur.')) {
     data.people = data.people.filter(p => p.id !== id);
-    data.tasks.forEach(t => { if (t.assignee === id) t.assignee = ''; });
+    data.tasks.forEach(t => { t.assignees = whoIds(t).filter(x => x !== id); });
     save();
   }
 };
@@ -740,7 +786,7 @@ $('fileImport').onchange = async e => {
 $('calDayPanel').addEventListener('submit', e => {
   e.preventDefault();
   const el = e.target.elements;
-  data.tasks.push({ id: uid(), title: el.title.value.trim(), assignee: el.assignee.value, due: calSel, status: 'todo', eventId: '' });
+  data.tasks.push({ id: uid(), title: el.title.value.trim(), assignees: el.assignee.value ? [el.assignee.value] : [], due: calSel, status: 'todo', eventId: '' });
   save();
 });
 

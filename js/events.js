@@ -108,7 +108,7 @@ function evHealth(ev) {
   const spIds = new Set(sp.map(s => s.id));
   return {
     total: ts.length, done, pct: ts.length ? Math.round(done / ts.length * 100) : 0,
-    late: open.filter(isLate).length, unassigned: open.filter(t => !hasPerson(t.assignee)).length,
+    late: open.filter(isLate).length, unassigned: open.filter(t => !whoIds(t).length).length,
     spCount: sp.length, spWon: won(sp, 'sponsorStatuses').length,
     skCount: sk.length, skWon: skWon.length, companies: companies.size,
     skSponsored: sk.filter(r => spIds.has(r.sponsorId)).length,
@@ -130,7 +130,7 @@ function offerFollowTasks(kind, r, wasWon) {
   const evId = kind === 'sponsors' ? (view === 'event' ? evSel : '') : r.eventId;
   const due = (evOf(evId) || {}).date || '';
   items.forEach(it => data.tasks.push({ id: uid(), srcId: r.id, title: `${it.name} — ${R.title(r)}`,
-    assignee: hasPerson(r.ownerId) ? r.ownerId : '', due, status: 'todo', eventId: evId, phase: ph }));
+    assignees: hasPerson(r.ownerId) ? [r.ownerId] : [], due, status: 'todo', eventId: evId, phase: ph }));
 }
 // Geri sayım rozeti: etkinliğe 30 gün ve altı kala görünür, 7 günde vurgulanır
 function countdown(ev) {
@@ -575,7 +575,7 @@ function addTemplateTasks(ev, key) {
   const tpl = TEMPLATES[key] || TEMPLATES.bos;
   const phaseFor = b => { const id = b >= 15 ? 'hazirlik' : b >= 3 ? 'tanitim' : b >= 0 ? 'gun' : 'sonrasi'; return cfgList('phases').some(p => p.id === id) ? id : ''; };
   tpl.items.forEach(([title, before]) => data.tasks.push({
-    id: uid(), title, assignee: '', due: ev.date ? addDays(ev.date, -before) : '', status: 'todo', eventId: ev.id, phase: phaseFor(before) }));
+    id: uid(), title, assignees: [], due: ev.date ? addDays(ev.date, -before) : '', status: 'todo', eventId: ev.id, phase: phaseFor(before) }));
 }
 $('eventForm').onsubmit = e => {
   e.preventDefault();
@@ -695,7 +695,7 @@ mainEl.addEventListener('submit', e => {
     save();
   } else if (f.id === 'evTaskForm') {
     e.preventDefault();
-    data.tasks.push({ id: uid(), title: el.title.value.trim(), assignee: el.assignee.value, due: el.due.value,
+    data.tasks.push({ id: uid(), title: el.title.value.trim(), assignees: el.assignee.value ? [el.assignee.value] : [], due: el.due.value,
       status: 'todo', eventId: ev.id, phase: el.phase.value });
     save();
   } else if (f.id === 'linkForm') {

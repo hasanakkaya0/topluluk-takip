@@ -2,9 +2,10 @@
 // Arayüz yalnızca Store.load() / Store.save(data) / Store.normalize(d) / Store.defaultConfig() çağırır.
 //
 // Veri şekli:
-//   people[]    {id, name, title, role (chair|board|member), committeeId (hangi komitede),
+//   people[]    {id, name, title, role (chair|board|member), committeeId (hangi komitede), color (adının
+//                yazdığı kutuların rengi; boşsa addan üretilir),
 //                uid (bağlı Firebase hesabı)}
-//   tasks[]     {id, title, assignee, due, status, eventId, phase, note, blockedBy[] (beklenen görevlerin id'leri),
+//   tasks[]     {id, title, assignees[] (sorumlular), due, status, eventId, phase, note, blockedBy[] (beklenen görevlerin id'leri),
 //                srcId (şablondan açıldıysa kaynağı olan sponsor/konuşmacı kaydı)}
 //   events[]    {id, title, date, endDate (çok günlü etkinlikte bitiş), tentative (tarih kesin değilse),
 //                program[{id, time, endTime (boş bırakılabilir), title, speakerId, note}] gün akışı,
@@ -89,8 +90,11 @@ const Store = (() => {
       delete sp.eventIds; delete sp.scope;
     });
     // Bağımlılık tek görevken bir listeye dönüştü: bir iş birden fazla işi bekleyebilir.
+    // Sorumlu da öyle: bir işi birkaç kişi birlikte yapabiliyor.
     (out.tasks || []).forEach(t => {
       if (!Array.isArray(t.blockedBy)) t.blockedBy = t.blockedBy ? [t.blockedBy] : [];
+      if (!Array.isArray(t.assignees)) t.assignees = t.assignee ? [t.assignee] : [];
+      delete t.assignee;
     });
     return out;
   };

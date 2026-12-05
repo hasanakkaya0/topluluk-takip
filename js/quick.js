@@ -56,7 +56,7 @@ $('quickForm').onsubmit = e => {
     addTemplateTasks(ev, el.tpl.value);
     evSel = ev.id; evTab = 'tasks'; view = 'event';
   } else {
-    data.tasks.push({ id: uid(), title, assignee: el.assignee.value, due: el.due.value, status: 'todo', eventId: el.eventId.value });
+    data.tasks.push({ id: uid(), title, assignees: el.assignee.value ? [el.assignee.value] : [], due: el.due.value, status: 'todo', eventId: el.eventId.value });
     view = 'all';
   }
   $('dlgQuick').close();
@@ -72,7 +72,7 @@ function findHits(q) {
   const out = [], sub = parts => parts.filter(Boolean).join(' · ');
   data.tasks.forEach(t => {
     if (has(t.title, t.note)) out.push({ k: 'task', id: t.id, lab: 'Görev', t: t.title,
-      s: sub([t.assignee ? personName(t.assignee) : '', t.due ? fmt(t.due) : '', eventTitle(t.eventId)]) });
+      s: sub([whoNames(t).join(', '), t.due ? fmt(t.due) : '', eventTitle(t.eventId)]) });
   });
   data.events.forEach(ev => {
     if (has(ev.title, ev.note)) out.push({ k: 'event', id: ev.id, lab: 'Etkinlik', t: ev.title,
@@ -147,6 +147,18 @@ $('keysX').onclick = $('keysClose').onclick = () => $('dlgKeys').close();
 const TABKEY = { 1: 'summary', 2: 'all', 3: 'events', 4: 'meetings', 5: 'cal', 6: 'sponsors', 7: 'dir' };
 document.addEventListener('keydown', e => {
   if (e.altKey) return;
+  // Esc: nerede olursak olalım bir adım geri. Kutunun içindeyken de çalışmalı, o yüzden
+  // "odak bir kutudaysa kısayol yok" kuralının üstünde duruyor. Açık pencereyi tarayıcı
+  // kendisi kapatır, ona karışmıyoruz.
+  if (e.key === 'Escape') {
+    if (document.querySelector('dialog[open]')) return;
+    const box = document.querySelector('.dwrap input:not([hidden])');
+    if (box) { e.preventDefault(); box.blur(); return; }      // açık tarih kutusu kapansın
+    if (view === 'event') { e.preventDefault(); view = 'events'; render(); return; }
+    if (view === 'meeting') { e.preventDefault(); view = 'meetings'; render(); return; }
+    if (typeof openTask !== 'undefined' && openTask) { e.preventDefault(); openTask = null; render(); return; }
+    return;
+  }
   if ((e.ctrlKey || e.metaKey) && (e.key === 'k' || e.key === 'K')) { e.preventDefault(); openFind(); return; }
   if ((e.ctrlKey || e.metaKey) && (e.key === 'z' || e.key === 'Z') && !e.shiftKey) {
     const el = e.target;

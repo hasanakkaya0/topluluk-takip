@@ -30,7 +30,7 @@ test('hızlı ekle: görev eklenir ve Görevler sekmesi açılır', () => {
   qFill(a, { title: 'Yeni iş', assignee: 'p1', due: iso(3), eventId: 'e1' });
   qSubmit(a);
   const t = a.get('data').tasks.find(x => x.title === 'Yeni iş');
-  assert.equal(t.assignee, 'p1');
+  assert.equal(t.assignees[0], 'p1');
   assert.equal(t.eventId, 'e1');
   assert.equal(t.status, 'todo');
   assert.equal(a.get('view'), 'all');
