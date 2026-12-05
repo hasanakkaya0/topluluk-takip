@@ -772,6 +772,10 @@ li.task.pg input[type=time]{flex:0 0 auto;width:102px}
 li.task.pg .pill{flex:0 0 auto}
 li.task.pg input[type=text]{flex:1 1 160px;min-width:0}
 li.task.pg select{flex:0 1 190px;min-width:0}
+/* Başlık kutusu bütün boşluğu yutuyordu, konuşmacı adları "…" ile kesiliyordu. Başlığa üst sınır,
+   konuşmacıya daha geniş bir yer: ad kesilmeden okunur, başlık yine fazlasıyla yeter. */
+li.task.pg input[type=text]{flex:1 1 180px;max-width:620px}
+li.task.pg select.who,#pgForm select{flex:0 1 250px;min-width:0;max-width:250px}
 
 /* ---- taahhüt maddeleri: sade satır ---- */
 li.pl{display:flex;align-items:center;gap:10px;padding:8px 16px;border-top:1px solid var(--rule)}
@@ -876,6 +880,9 @@ a,.evlink:hover,li.lk a{text-underline-offset:.28em;text-decoration-thickness:1p
 /* Açıklama satırının üstünde 10, altında 0 piksel boşluk vardı: yazı alttakine yapışıyordu. */
 .hint{padding:10px 16px}
 .panel>.hint{padding-bottom:4px}
+/* Açıklama panelin son satırıysa altındaki 4 piksel yetmiyor, yazı kenara yapışıyor:
+   o zaman panelin kendi alt boşluğunu alır. */
+.panel>.hint:last-child,.panel>.chips:last-child{padding-bottom:14px}
 .chips.pad{padding:10px 16px 4px}
 .evbody{padding:12px 16px 8px}
 /* Tuş rozetinde satır yüksekliği harf kutusundan kısaydı, kuyruk aşağı taşıyordu. */
