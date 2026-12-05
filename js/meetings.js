@@ -119,9 +119,9 @@ mainEl.addEventListener('click', e => {
 mainEl.addEventListener('change', e => {
   if (view !== 'meeting') return;
   const m = mtOf(mtSel), f = e.target.dataset.mf;
-  if (!m || !f) return;
+  if (!m || !f || halfTyped(e.target)) return;   // yarım yazılmış yıl
   m[f] = f === 'notes' || f === 'title' ? e.target.value.trim() : e.target.value;
-  save();
+  saveFrom(e.target);
 });
 mainEl.addEventListener('submit', e => {
   if (view !== 'meeting') return;

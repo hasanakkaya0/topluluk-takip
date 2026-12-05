@@ -663,13 +663,14 @@ mainEl.addEventListener('change', e => {
   const pgRow = t.closest('[data-pgid]');
   if (pgRow && t.dataset.pg && ev) {
     const x = (ev.program || []).find(y => y.id === pgRow.dataset.pgid);
-    if (x) { x[t.dataset.pg] = t.value; save(); }
+    if (x && !halfTyped(t)) { x[t.dataset.pg] = t.value; saveFrom(t); }
     return;
   }
   if (t.dataset.evf && ev) {
     const f = t.dataset.evf; let v = t.type === 'checkbox' ? t.checked : t.value;
     if (f === 'title') { v = String(v).trim(); if (!v) { render(); return; } }
-    ev[f] = v; save(); return;
+    if (halfTyped(t)) return;
+    ev[f] = v; saveFrom(t); return;
   }
   const row = t.closest('li.rec');
   if (row && host) {

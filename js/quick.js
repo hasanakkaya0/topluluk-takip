@@ -157,6 +157,10 @@ document.addEventListener('keydown', e => {
   const t = e.target;
   if (t && t.matches && t.matches('input,select,textarea,[contenteditable]')) return;
   if (document.querySelector('dialog[open]')) return;
+  // Tarih kutusunda yazarken araya bir çizim girip odağı düşürürse kalan rakamlar buraya
+  // düşer ve sekme değiştirir. Kutuyla işi biten olmadan kısayol çalışmaz.
+  if (waitingBox && document.activeElement === waitingBox) return;
+  if (typingNow()) return;
   if (e.key === 'n' || e.key === 'N') { e.preventDefault(); openQuick('task'); }
   else if (e.key === '/') { e.preventDefault(); openFind(); }
   else if (e.key === '?') { e.preventDefault(); $('dlgKeys').showModal(); }

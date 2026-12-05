@@ -10,13 +10,53 @@ const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 
 // başkasının değişikliğinin üstünden geri gidilmez.
 const UNDO_MAX = 25;
 let undoStack = [], lastSnap = JSON.stringify(data);
-const save = () => {
+const saveQuiet = () => {          // kaydeder ama ekranı yeniden çizmez
   undoStack.push(lastSnap);
   if (undoStack.length > UNDO_MAX) undoStack.shift();
   lastSnap = JSON.stringify(data);
   Store.save(data);
-  render();
 };
+const save = () => { saveQuiet(); render(); };
+
+// Tarih ve saat kutuları değeri parça parça alır: yılın ilk rakamını yazdığın anda kutu
+// "geçerli bir tarih" olup change olayını yollar. Orada listeyi yeniden çizersek kutu yok olur,
+// odak kaçar ve yılı tamamlamaya fırsat kalmaz — tarih 09.12.0002 diye kalıyordu. Böyle
+// kutularda kaydı sessizce yapar, ekranı kullanıcı kutudan çıkınca tazeleriz.
+const typingBox = el => !!el && el.tagName === 'INPUT' && (el.type === 'date' || el.type === 'time');
+// Yıl rakam rakam yazılır: "2027" yazarken kutu önce 0002, sonra 0020, sonra 0202 değerlerinden
+// geçer ve her birinde change gelir. Bunları kaydedersek hem veri saçmalar ("739247 gün gecikti")
+// hem de satır yeniden çizilip odak kaçar. Yıl makul olana kadar değişikliği yok sayarız.
+const halfTyped = el => el.type === 'date' && el.value && +el.value.slice(0, 4) < 1900;
+let waitingBox = null;             // tazelemeyi bekleyen kutu
+let pointerDown = false, heldRender = false;
+// Yalnızca kutunun içindeyken ertelenir; dışarıdan gelen değişiklik (takvimden seçme, başka
+// bir kod) ekranı eskisi gibi hemen tazeler.
+let lastDateKey = 0;               // en son ne zaman bir tarih/saat kutusuna yazıldı
+const saveFrom = el => {
+  if (!typingBox(el)) { save(); return; }
+  lastDateKey = Date.now();
+  if (document.activeElement === el) { saveQuiet(); waitingBox = el; } else save();
+};
+// Tarih kutusuna yazarken odak her nasılsa düşerse kalan rakamlar klavye kısayoluna dönüşüp
+// sekme değiştiriyordu. Yazmanın hemen ardından kısayollar susar.
+const typingNow = () => Date.now() - lastDateKey < 1500;
+document.addEventListener('pointerdown', () => { pointerDown = true; }, true);
+// Fare tuşu kalkmadan yeniden çizersek düğme DOM'dan gider ve tıklama hiç gerçekleşmez
+// (satırdaki ✕ ve ▶ tam tarihin yanında). Tıklama bitince tazeleriz.
+document.addEventListener('click', () => {
+  pointerDown = false;
+  if (heldRender) { heldRender = false; render(); }
+});
+document.addEventListener('focusout', e => {
+  if (e.target !== waitingBox) return;
+  waitingBox = null;
+  setTimeout(() => {
+    const a = document.activeElement;
+    if (typingBox(a)) waitingBox = a;     // yan kutuya geçtiyse onu da bekle
+    else if (pointerDown) heldRender = true;
+    else render();
+  }, 0);
+});
 function undo() {
   if (!undoStack.length) return;
   data = Store.normalize(JSON.parse(undoStack.pop()));
@@ -501,7 +541,26 @@ function pageEnter(sec) {
   clearTimeout(sec._enterT);
   sec._enterT = setTimeout(() => sec.classList.remove('enter'), 2400);
 }
+// Yeniden çizim satırları baştan kurar: içinde yazdığın tarih kutusu da yok olur, odak gövdeye
+// düşer ve yazmaya devam ettiğin rakamlar sekme kısayoluna dönüşür. Çizimden sonra aynı kutuyu
+// bulup odağı geri veririz (buluttan veri gelince de çizim olabiliyor, orada da işe yarar).
+function focusKey() {
+  const a = document.activeElement;
+  if (!typingBox(a)) return null;
+  const box = a.closest('[data-id],[data-pgid]');
+  const field = a.dataset.act || a.dataset.pg || a.dataset.mf || a.dataset.evf;
+  if (!field) return null;
+  const attr = a.dataset.act ? 'act' : a.dataset.pg ? 'pg' : a.dataset.mf ? 'mf' : 'evf';
+  const where = !box ? '' : box.dataset.pgid ? `[data-pgid="${box.dataset.pgid}"] ` : `[data-id="${box.dataset.id}"] `;
+  return `${where}[data-${attr}="${field}"]`;
+}
+function restoreFocus(key) {
+  if (!key) return;
+  const again = document.querySelector(key);
+  if (again && again !== document.activeElement) again.focus();
+}
 function render() {
+  const keepFocus = focusKey();
   const tabView = view === 'event' ? 'events' : view === 'meeting' ? 'meetings' : view; // etkinlik detayında "Etkinlikler" sekmesi seçili kalır
   for (const v in VIEWS) {
     $('view' + VIEW_ID[v]).hidden = view !== v;
@@ -530,6 +589,7 @@ function render() {
         : `${committeeName(p) ? `<span class="pill nodate">${esc(committeeName(p))}</span>` : ''}
           <span class="pill ev">${roleName(p.role)}</span>`}</li>`;
   }).join('') || '<li class="set-hint">Henüz kimse eklenmedi.</li>';
+  restoreFocus(keepFocus);
 }
 
 // ---------- olaylar ----------
@@ -558,6 +618,7 @@ const main = document.querySelector('main');
 main.addEventListener('change', e => {
   const act = e.target.dataset.act;
   if (act !== 'assignee' && act !== 'due' && act !== 'phase' && act !== 'dep') return;
+  if (halfTyped(e.target)) return;      // yarım yazılmış yıl
   const t = taskOf(e.target);
   if (act === 'dep') {
     const v = e.target.value;
@@ -565,7 +626,7 @@ main.addEventListener('change', e => {
     const ids = depIds(t);
     t.blockedBy = ids.includes(v) ? ids : ids.concat(v);
   } else t[act] = e.target.value;
-  save();
+  saveFrom(e.target);
 });
 main.addEventListener('click', e => {
   const dn = e.target.closest('[data-dnav]');
