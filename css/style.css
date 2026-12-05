@@ -902,3 +902,9 @@ button.pill.blk:hover{background:var(--rose);color:var(--card)}
 .fld .dbtn{height:34px;width:100%;justify-content:flex-start;text-align:left;font-size:var(--t-base);color:var(--ink);border-radius:8px}
 .fld .dwrap input[type=date]{width:100%}
 @media(max-width:700px){.dbtn{height:32px;font-size:var(--t-md)}}
+/* Yeni sürüm şeridi: açık duran sekmeye yayın geldiğini haber verir. */
+.updbar{position:sticky;top:0;z-index:30;display:flex;align-items:center;gap:12px;flex-wrap:wrap;
+  padding:9px max(16px,env(safe-area-inset-left,0px));background:var(--moss-soft);
+  border-bottom:1px solid var(--moss);font-size:var(--t-md);font-weight:600;color:var(--moss)}
+.updbar .btn{margin-left:auto;background:var(--moss);border-color:var(--moss)}
+@media(min-width:1100px){.updbar{padding-left:36px;padding-right:36px}}
