@@ -209,8 +209,8 @@ function renderEventDetail() {
         ${fld('Ad', `<input type="text" data-evf="title" value="${esc(ev.title)}">`)}
         ${fld('Tür', `<select data-evf="type">${optsOf('eventTypes', ev.type, '—')}</select>`)}
         ${fld('Durum', `<select data-evf="status">${optsOf('eventStatuses', ev.status)}</select>`)}
-        ${fld('Tarih', `<input type="date" data-evf="date" value="${ev.date || ''}">`)}
-        ${fld('Bitiş tarihi (çok günlüyse)', `<input type="date" data-evf="endDate" value="${ev.endDate || ''}">`)}
+        ${fld('Tarih', dateBox('data-evf', 'date', ev.date, 'Tarih'))}
+        ${fld('Bitiş tarihi (çok günlüyse)', dateBox('data-evf', 'endDate', ev.endDate, 'Bitiş tarihi'))}
         <label class="fld chk2"><input type="checkbox" data-evf="tentative"${ev.tentative ? ' checked' : ''}> Tarih kesin değil</label>
       </div></section>
     <div class="hstats">
@@ -502,7 +502,7 @@ function openRec(kind, id, scope) {
         `<option value="p:${pp.id}"${v === 'p:' + pp.id ? ' selected' : ''}>${esc(pp.name)}</option>`).join('')}</optgroup></select>`;
     else if (type === 'num') input = `<input type="text" inputmode="decimal" ${attr}="${k}" value="${esc(v)}">`;
     else if (type === 'area') input = `<textarea ${attr}="${k}">${esc(v)}</textarea>`;
-    else if (type === 'date') input = `<input type="date" ${attr}="${k}" value="${esc(v)}">`;
+    else if (type === 'date') input = dateBox(attr, k, v, label || 'Tarih');
     else if (type === 'person') input = `<select ${attr}="${k}"><option value="">—</option>${peopleOpts().replace(`value="${v}"`, `value="${v}" selected`)}</select>`;
     else if (type === 'sponsor') input = `<select ${attr}="${k}"><option value="">Şirket yok</option>${data.sponsors
       .slice().sort((x, y) => String(x.company || '').localeCompare(String(y.company || ''), 'tr'))

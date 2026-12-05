@@ -47,8 +47,17 @@ document.addEventListener('click', () => {
   pointerDown = false;
   if (heldRender) { heldRender = false; render(); }
 });
+// Türkçe yazının üstüne tıklanınca asıl kutu açılır ve takvim de hemen çıkar.
+document.addEventListener('click', e => {
+  const b = e.target.closest && e.target.closest('[data-dpick]');
+  if (!b) return;
+  const inp = b.parentElement.querySelector('input');
+  b.hidden = true; inp.hidden = false; inp.focus();
+  if (inp.showPicker) { try { inp.showPicker(); } catch (x) { /* tarayıcı izin vermediyse kutu yine açık */ } }
+});
 document.addEventListener('focusout', e => {
-  if (e.target !== waitingBox) return;
+  // Kutudan çıkınca (değişmemiş olsa bile) yerini yine Türkçe yazı alsın
+  if (e.target !== waitingBox && !(typingBox(e.target) && e.target.closest('.dwrap'))) return;
   waitingBox = null;
   setTimeout(() => {
     const a = document.activeElement;
@@ -75,6 +84,13 @@ function dayDiff(due) {
   return Math.round((new Date(due + 'T00:00:00') - t) / 864e5);
 }
 const fmt = due => new Date(due + 'T00:00:00').toLocaleDateString('tr-TR', { day: 'numeric', month: 'short' });
+const fmtY = d => new Date(d + 'T00:00:00').toLocaleDateString('tr-TR', { day: 'numeric', month: 'short', year: 'numeric' });
+// Tarih kutusunun içindeki yazıyı tarayıcının dili belirler: İngilizce bir tarayıcıda 12/04/2026
+// (ay/gün/yıl) görünüyor, Türkçede 04.12.2026. Ekipte herkes aynı şeyi görsün diye tarihi kendimiz
+// yazarız; kutu ancak üstüne tıklanınca açılır, takvim de klavye de eskisi gibi çalışır.
+const dateBox = (attr, field, value, title) => `<span class="dwrap">
+  <button type="button" class="dbtn${value ? '' : ' none'}" data-dpick title="${esc(title)}">${value ? esc(fmtY(value)) : 'tarih yok'}</button>
+  <input type="date" ${attr}="${field}" value="${esc(value || '')}" title="${esc(title)}" hidden></span>`;
 const personName = id => (data.people.find(p => p.id === id) || {}).name || 'Atanmadı';
 const hasPerson = id => data.people.some(p => p.id === id);
 const owner = t => (hasPerson(t.assignee) ? t.assignee : '_none');
@@ -195,7 +211,7 @@ function taskItem(t, showEvent, slim, hideDue) {
           <option value="">${mine.length ? '⛓ Bir iş daha ekle' : '⛓ Bağımsız'}</option>${
           free.map(c => `<option value="${c.id}">${esc(c.title)}</option>`).join('')}</select>`;
       })()}
-      <input type="date" data-act="due" value="${t.due || ''}" title="Son tarih">
+      ${dateBox('data-act', 'due', t.due, 'Son tarih')}
       <button data-act="doing" class="${t.status === 'doing' ? 'on' : ''}" title="Yapılıyor">▶</button>
       <button data-act="note" title="Not">✎</button>
       <button class="del" data-act="del" title="Sil">✕</button>

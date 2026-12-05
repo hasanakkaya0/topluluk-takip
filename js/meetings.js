@@ -54,7 +54,7 @@ function renderMeeting() {
     <section class="panel t-lilac evhead"><header><h2>Toplantı bilgisi</h2><span class="count">${data.people.length ? `${present.size}/${data.people.length} katıldı` : ''}</span></header>
       <div class="fgrid">
         <label class="fld"><span>Başlık</span><input type="text" data-mf="title" value="${esc(m.title || '')}" placeholder="${esc(nameOf('meetingTypes', m.typeId))}"></label>
-        <label class="fld"><span>Tarih</span><input type="date" data-mf="date" value="${m.date || ''}"></label>
+        <label class="fld"><span>Tarih</span>${dateBox('data-mf', 'date', m.date, 'Tarih')}</label>
         <label class="fld"><span>Saat</span><input type="time" data-mf="time" value="${m.time || ''}"></label>
         <label class="fld"><span>Tip</span><select data-mf="typeId">${optsOf('meetingTypes', m.typeId)}</select></label>
         <label class="fld"><span>İlgili etkinlik</span><select data-mf="eventId"><option value="">Yok</option>${data.events.map(e =>

@@ -890,3 +890,15 @@ a,.evlink:hover,li.lk a{text-underline-offset:.28em;text-decoration-thickness:1p
 /* Bağımlılık rozeti artık düğme: tıklayınca o bağ kalkar. */
 button.pill.blk{cursor:pointer}
 button.pill.blk:hover{background:var(--rose);color:var(--card)}
+/* Tarih: satırda bizim yazdığımız Türkçe tarih durur, tıklanınca asıl kutu açılır.
+   Kutunun içindeki biçimi tarayıcının dili belirlediği için (İngilizce tarayıcıda ay/gün/yıl)
+   ekipte herkes aynı şeyi görsün diye yazıyı kendimiz basıyoruz. */
+.dwrap{display:inline-flex;align-items:center;min-width:0}
+.dbtn{height:24px;padding:0 8px;border:1px solid var(--rule);border-radius:6px;background:var(--card-2);
+  color:var(--ink-soft);font-size:var(--t-sm);font-variant-numeric:tabular-nums;white-space:nowrap}
+.dbtn:hover{border-color:var(--accent);color:var(--accent)}
+.dbtn.none{color:var(--ink-faint);font-style:italic}
+.fld .dwrap{width:100%}
+.fld .dbtn{height:34px;width:100%;justify-content:flex-start;text-align:left;font-size:var(--t-base);color:var(--ink);border-radius:8px}
+.fld .dwrap input[type=date]{width:100%}
+@media(max-width:700px){.dbtn{height:32px;font-size:var(--t-md)}}
