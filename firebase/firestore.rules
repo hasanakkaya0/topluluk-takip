@@ -1,1 +1,67 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
 
+    // WHO CAN DO WHAT
+    //
+    // Roles are managed inside the app (Settings > Team) and stored in topluluk/roles as a
+    // real map, uid -> 'chair' | 'board' | 'member'. These rules read that map, so changing
+    // someone's role in the app changes what the server itself allows — the app is not just
+    // hiding buttons. Adding a member no longer means editing and redeploying these rules.
+    //
+    //   chair  (başkan)          everything: settings, the team list, backups, permanent deletes
+    //   board  (yönetim kurulu)  add and edit records; same as member for now. The difference
+    //                            arrives with the committee model, where each board member
+    //                            answers for their own committee.
+    //   member (komite)          add and edit records
+    //
+    // The root account below is always chair, whatever the map says, so a broken or deleted
+    // roles document can never lock everyone out. Its uid is not a secret: knowing it grants
+    // nothing without that account's password.
+
+    function root() { return 'gWjvNr6FLIW0jeuH3YxCLx1q8cv2'; }   // hasan_baskan
+    function isRoot() { return request.auth != null && request.auth.uid == root(); }
+
+    function roleMap() {
+      return exists(/databases/$(database)/documents/topluluk/roles)
+        ? get(/databases/$(database)/documents/topluluk/roles).data.byUid
+        : {};
+    }
+    function roleOf() {
+      return request.auth == null ? '' : roleMap().get(request.auth.uid, '');
+    }
+    function isMember() { return isRoot() || roleOf() != ''; }
+    function isBoard() { return isRoot() || roleOf() == 'chair' || roleOf() == 'board'; }
+    function isChair() { return isRoot() || roleOf() == 'chair'; }
+
+    // The role map itself. Everyone who is already a member may read it (the app needs to know
+    // its own role); only the chair may change it.
+    match /topluluk/roles {
+      allow read: if isMember();
+      allow write: if isChair()
+        && request.resource.data.keys().hasOnly(['byUid'])
+        && request.resource.data.byUid.size() < 200;
+    }
+
+    // The data itself, one document per section, so two people editing different sections do
+    // not overwrite each other. 'people' and 'config' configure the app for everyone, so they
+    // are chair- and board-only respectively.
+    match /topluluk/{section} {
+      allow read: if isMember();
+      allow create, update: if isMember()
+        && section in ['people', 'tasks', 'events', 'sponsors', 'speakers', 'meetings', 'expenses', 'config']
+        && (section in ['people', 'config'] ? isChair() : true)
+        && request.resource.data.keys().hasOnly(['data', 'writerId', 'updatedAt'])
+        && request.resource.data.data is string
+        && request.resource.data.data.size() < 900000
+        && request.resource.data.writerId is string
+        && request.resource.data.writerId.size() < 100;
+      allow delete: if isChair();
+    }
+
+    // Nothing else is reachable, by anyone.
+    match /{other=**} {
+      allow read, write: if false;
+    }
+  }
+}
