@@ -935,6 +935,25 @@ test('konuşmacı: ünvan ve oturum sırası; akış satırları eklenir ve düz
   assert.deepEqual(a.errors, []);
 });
 
+test('akış: saat aralığı girilir, süresi yazar, ters aralık uyarır', () => {
+  const a = boot(seed());
+  openEv(a, 'e1', 'program');
+  const f = a.w.document.querySelector('#pgForm');
+  f.elements.time.value = '13:00'; f.elements.endTime.value = '14:30';
+  f.elements.title.value = 'Atölye'; f.elements.speakerId.value = '';
+  a.fire(f, 'submit');
+  assert.equal(a.get('data.events[0].program[0].endTime'), '14:30');
+  assert.match(text(a), /1 sa 30 dk/, 'süre satırda yazar');
+  const end = a.w.document.querySelectorAll('li.pg input[type=time]')[1];
+  end.value = '12:00'; a.fire(end, 'change');
+  assert.equal(a.get('data.events[0].program[0].endTime'), '12:00');
+  assert.match(text(a), /saatler ters/, 'bitiş başlangıçtan önceyse uyarır');
+  const end2 = a.w.document.querySelectorAll('li.pg input[type=time]')[1];
+  end2.value = ''; a.fire(end2, 'change');
+  assert.equal(a.w.document.querySelectorAll('li.pg .pill').length, 0, 'bitiş boşken süre rozeti çıkmaz');
+  assert.deepEqual(a.errors, []);
+});
+
 test('sponsor: etkinlik içinden var olan şirket seçilip bağlanır', () => {
   const a = boot(seed());
   a.get(`data.sponsors.push({id:'is',company:'Türkiye İş Bankası',statusId:'anlasti',typeId:'anasponsor',amount:100000,deals:[]})`);

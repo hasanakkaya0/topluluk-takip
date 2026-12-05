@@ -391,19 +391,39 @@ const cleanUrl = u => {
 // Büyük etkinliklerde saat saat program: kayıt, açılış, oturumlar, ara. Satırlar yerinde düzenlenir.
 const pgList = ev => (ev.program || []).slice()
   .sort((a, b) => String(a.time || '99').localeCompare(String(b.time || '99')));
+// Saat aralığı: bitiş boş bırakılabilir (tek anlık maddeler için). Doluysa süre dakikaya çevrilir;
+// bitiş başlangıçtan önceyse yanlış yazılmıştır, hesaplamak yerine uyarırız.
+const pgMin = t => { const m = /^(\d{1,2}):(\d{2})$/.exec(String(t || '')); return m ? +m[1] * 60 + +m[2] : null; };
+function pgSpan(x) {
+  const a = pgMin(x && x.time), b = pgMin(x && x.endTime);
+  if (a === null || b === null) return null;
+  return b - a;
+}
+function pgSpanLabel(x) {
+  const d = pgSpan(x);
+  if (d === null) return '';
+  if (d <= 0) return '<span class="pill late">saatler ters</span>';
+  const h = Math.floor(d / 60), m = d % 60;
+  return `<span class="pill nodate">${h ? h + ' sa' : ''}${h && m ? ' ' : ''}${m ? m + ' dk' : ''}</span>`;
+}
 function renderProgram(ev) {
   const spk = data.speakers.filter(k => k.eventId === ev.id);
   const opts = (cur) => '<option value="">Konuşmacısız</option>' + spk
     .map(k => `<option value="${k.id}"${k.id === cur ? ' selected' : ''}>${esc(k.name)}${k.title ? ' — ' + esc(k.title) : ''}</option>`).join('');
   const rows = pgList(ev).map(x => `<li class="task pg" data-pgid="${x.id}">
-    <input type="time" data-pg="time" value="${esc(x.time || '')}" aria-label="Saat">
+    <input type="time" data-pg="time" value="${esc(x.time || '')}" aria-label="Başlangıç saati">
+    <span class="pgsep" aria-hidden="true">–</span>
+    <input type="time" data-pg="endTime" value="${esc(x.endTime || '')}" aria-label="Bitiş saati">
     <input type="text" data-pg="title" class="grow" value="${esc(x.title || '')}" aria-label="Başlık">
+    ${pgSpanLabel(x)}
     <select data-pg="speakerId" class="who" aria-label="Konuşmacı">${opts(x.speakerId)}</select>
     <div class="tact"><button type="button" class="del" data-pgdel title="Sil">✕</button></div></li>`).join('');
   return `<section class="panel t-blue"><header><h2>Gün akışı</h2><span class="count">${(ev.program || []).length}</span></header>
     ${rows ? `<ul class="tasks">${rows}</ul>` : '<div class="empty"><b>Akış yok.</b><span>Kayıt, açılış, oturumlar ve aralar saatleriyle buraya girilir.</span></div>'}
     <form class="addrow" id="pgForm">
-      <input type="time" name="time" aria-label="Saat">
+      <input type="time" name="time" aria-label="Başlangıç saati">
+      <span class="pgsep" aria-hidden="true">–</span>
+      <input type="time" name="endTime" aria-label="Bitiş saati">
       <input type="text" name="title" class="grow" placeholder="Oturum, açılış, ara…" required aria-label="Başlık">
       <select name="speakerId" aria-label="Konuşmacı">${opts('')}</select>
       <button class="btn sm">Ekle</button></form></section>`;
@@ -669,8 +689,8 @@ mainEl.addEventListener('submit', e => {
   const f = e.target, el = f.elements, ev = evOf(evSel);
   if (f.id === 'pgForm') {
     e.preventDefault();
-    (ev.program || (ev.program = [])).push({ id: uid(), time: el.time.value, title: el.title.value.trim(),
-      speakerId: el.speakerId.value, note: '' });
+    (ev.program || (ev.program = [])).push({ id: uid(), time: el.time.value, endTime: el.endTime.value,
+      title: el.title.value.trim(), speakerId: el.speakerId.value, note: '' });
     save();
   } else if (f.id === 'evTaskForm') {
     e.preventDefault();

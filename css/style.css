@@ -232,7 +232,9 @@ main.wrap{padding-block:18px 32px;display:grid;gap:18px}
 .panel.t-peach>header h2{color:var(--rose)}.panel.t-butter>header h2{color:var(--ochre)}
 .panel>header h2{font-size:var(--t-md);font-weight:800;letter-spacing:.13em;text-transform:uppercase;min-width:0}
 .panel>header .count{font-size:var(--t-sm);color:var(--ink-faint);margin-left:auto;font-variant-numeric:tabular-nums}
-.hint{margin:0;font-size:var(--t-sm);color:var(--ink-soft);padding:10px 16px 4px}
+/* Açıklama satırları: panelde de pencerede de aynı boy ve aynı kalınlık. 12px ve ince (400)
+   iken koyu zeminde zor okunuyordu; 13px ve biraz kalını hem daha okunur hem daha derli toplu. */
+.hint{margin:0;font-size:var(--t-md);font-weight:450;line-height:1.5;color:var(--ink-soft);padding:10px 16px 4px}
 .empty{display:grid;gap:6px;justify-items:center;text-align:center;padding:22px 16px;color:var(--ink-soft);font-size:var(--t-md)}
 .empty b{color:var(--ink);font-size:var(--t-base)}
 
@@ -374,7 +376,7 @@ textarea::placeholder{color:var(--ink-faint)}
 .set-sec{display:grid;gap:10px;padding:16px 0;border-top:1px solid var(--rule)}
 .set-sec:first-child{border-top:0}
 .set-sec h3{font-size:var(--t-sm);letter-spacing:.1em;text-transform:uppercase;color:var(--accent);font-weight:800}
-.set-hint{margin:0;font-size:var(--t-md);color:var(--ink-soft);line-height:1.5}
+.set-hint{margin:0;font-size:var(--t-md);font-weight:450;color:var(--ink-soft);line-height:1.5}
 .set-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .set-l{font-size:var(--t-md);color:var(--ink-soft);font-weight:600;min-width:120px}
 .set-list{display:grid}
@@ -766,6 +768,8 @@ li.task.exp .meta .sub{font-size:var(--t-sm)}
 /* ---- gün akışı ---- */
 li.task.pg{gap:8px;align-items:center}
 li.task.pg input[type=time]{flex:0 0 auto;width:102px}
+.pgsep{flex:0 0 auto;color:var(--ink-faint);font-size:var(--t-md)}
+li.task.pg .pill{flex:0 0 auto}
 li.task.pg input[type=text]{flex:1 1 160px;min-width:0}
 li.task.pg select{flex:0 1 190px;min-width:0}
 
@@ -864,3 +868,15 @@ li.task.rec .tx{max-width:min(100%,760px)}
   .drow{display:grid;grid-template-columns:34px minmax(0,1fr) minmax(0,420px);gap:4px 12px;align-items:start}
   .drecs{justify-content:flex-start}
 }
+
+/* ---- dikey denge ----
+   Alt çizgi harfin kuyruğuna sürtüyordu (g, ğ, ş, y): çizgi taban çizgisinin 3 piksel altındaydı,
+   kuyruklar da oraya iniyor. Yazıyla birlikte ölçeklensin diye em cinsinden ve biraz daha aşağıda. */
+a,.evlink:hover,li.lk a{text-underline-offset:.28em;text-decoration-thickness:1px}
+/* Açıklama satırının üstünde 10, altında 0 piksel boşluk vardı: yazı alttakine yapışıyordu. */
+.hint{padding:10px 16px}
+.panel>.hint{padding-bottom:4px}
+.chips.pad{padding:10px 16px 4px}
+.evbody{padding:12px 16px 8px}
+/* Tuş rozetinde satır yüksekliği harf kutusundan kısaydı, kuyruk aşağı taşıyordu. */
+.keys kbd{line-height:1.35;padding:2px 7px}
