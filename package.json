@@ -4,7 +4,8 @@
   "private": true,
   "description": "Istatistik ve Veri Bilimi Toplulugu icin gorev, etkinlik ve takvim takibi.",
   "scripts": {
-    "test": "node --test tests/"
+    "test": "node --test tests/",
+    "release": "npm test && node scripts/release.js"
   },
   "engines": {
     "node": ">=18"
