@@ -927,3 +927,12 @@ li.task[style*="--stripe"]::before{content:"";position:absolute;left:3px;top:6px
   background:color-mix(in srgb,var(--who,var(--accent)) 12%,transparent);font-weight:600}
 #peopleList input[type=color]{flex:0 0 auto;width:34px;height:34px;padding:2px;border:1px solid var(--rule);
   border-radius:8px;background:var(--card-2);cursor:pointer}
+/* Tarih talebi (görev satırı) ve başkanın onay listesi */
+.dreq{height:28px;padding:0 8px;border:1px dashed var(--rule);border-radius:6px;font-size:var(--t-sm);font-weight:600;color:var(--accent)}
+.dreq:hover{border-color:var(--accent)}
+.dreqrow{display:flex;align-items:center;gap:8px;padding:9px 16px;border-top:1px solid var(--rule)}
+.clms li.dreqrow:first-child{border-top:0}
+.dreqrow .ct{flex:1 1 auto;min-width:0;display:grid;gap:2px}
+.dreqrow .sub{font-size:var(--t-sm);color:var(--ink-soft)}
+.dreqrow .note{font-size:var(--t-sm);color:var(--ink-soft);font-style:italic}
+#dlgDate .body{display:grid;gap:12px}

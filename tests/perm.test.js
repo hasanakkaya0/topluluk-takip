@@ -177,3 +177,86 @@ test('screen: a member deleting a sponsor is not offered to delete its tasks', (
   assert.equal(asked, false);
   assert.equal(a.get('data.tasks.length'), 5);
 });
+
+// ---------- tarih talebi ve başkanın onayı ----------
+const task = (a, id) => a.get(`data.tasks.find(t => t.id === '${id}')`);
+function askDate(a, id, date, reason) {
+  a.fire(row(a, id).querySelector('[data-act="datereq"]'), 'click');
+  assert.ok(a.$('dlgDate').hasAttribute('open'), 'talep penceresi açılır');
+  a.$('dateReqDate').value = date; a.$('dateReqWhy').value = reason;
+  a.fire(a.$('dateReqForm'), 'submit');
+}
+const sumText = a => { a.show('summary'); return a.$('summaryBox').textContent.replace(/\s+/g, ' '); };
+
+test('date request: a locked task asks instead of changing', () => {
+  const a = inTasks('U1', 'member');
+  const was = task(a, 'mine').due;
+  askDate(a, 'mine', iso(10), 'Matbaa geç teslim ediyor');
+  const t = task(a, 'mine');
+  assert.equal(t.due, was, 'karara kadar eski tarih geçerli');
+  assert.equal(t.dateRequest.date, iso(10));
+  assert.equal(t.dateRequest.reason, 'Matbaa geç teslim ediyor');
+  assert.equal(t.dateRequest.by, 'p1');
+  assert.match(row(a, 'mine').textContent, /tarih talebi bekliyor/);
+  assert.equal(row(a, 'mine').querySelector('[data-act="datereq"]'), null, 'bekleyen talep varken yenisi açılmaz');
+  assert.deepEqual(a.errors, []);
+});
+
+test('date request: date and reason are both required', () => {
+  const a = inTasks('U1', 'member');
+  askDate(a, 'mine', iso(10), '  ');
+  assert.equal(task(a, 'mine').dateRequest, undefined);
+  askDate(a, 'mine', '', 'gerekçe');
+  assert.equal(task(a, 'mine').dateRequest, undefined);
+});
+
+test('date request: the chair approves or rejects from the summary', () => {
+  const a = as('U0', 'chair');
+  a.w.eval(`data.tasks.find(t => t.id === 'mine').dateRequest = {date:'${iso(10)}', reason:'Matbaa', by:'p1', at:'${iso(0)}'};
+    data.tasks.find(t => t.id === 'old').dateRequest = {date:'${iso(9)}', reason:'Hasta', by:'p1', at:'${iso(0)}'}; render()`);
+  const s = sumText(a);
+  assert.match(s, /Onayını bekleyenler/);
+  assert.match(s, /Bana atanan/); assert.match(s, /Matbaa/); assert.match(s, /Ayşe/);
+  a.fire(a.$('summaryBox').querySelector('[data-dreq-ok="mine"]'), 'click');
+  assert.equal(task(a, 'mine').due, iso(10));
+  assert.equal(task(a, 'mine').dateRequest, undefined);
+  assert.equal(task(a, 'mine').dueWas, undefined, 'başkanın onayı "tarihi değişen" sayılmaz');
+  const oldDue = task(a, 'old').due;
+  a.fire(a.$('summaryBox').querySelector('[data-dreq-no="old"]'), 'click');
+  assert.equal(task(a, 'old').due, oldDue);
+  assert.equal(task(a, 'old').dateRequest, undefined);
+  assert.doesNotMatch(sumText(a), /Onayını bekleyenler/);
+  assert.deepEqual(a.errors, []);
+});
+
+test('date request: only the chair sees the approvals section', () => {
+  const a = as('U1', 'member');
+  a.w.eval(`data.tasks.find(t => t.id === 'mine').dateRequest = {date:'${iso(10)}', reason:'x', by:'p1', at:'${iso(0)}'}; render()`);
+  assert.doesNotMatch(sumText(a), /Onayını bekleyenler/);
+});
+
+test('changed dates: the chair hears when someone moves their own task', () => {
+  const a = inTasks('U1', 'member');
+  const was = task(a, 'opened').due;
+  const box = row(a, 'opened').querySelector('[data-act="due"]');
+  box.value = iso(12); a.fire(box, 'change');
+  assert.equal(task(a, 'opened').due, iso(12));
+  assert.deepEqual([task(a, 'opened').dueWas.date, task(a, 'opened').dueWas.by], [was, 'p1']);
+  const box2 = row(a, 'opened').querySelector('[data-act="due"]');
+  box2.value = iso(14); a.fire(box2, 'change');
+  assert.equal(task(a, 'opened').dueWas.date, was, 'ilk eski tarih korunur');
+  a.w.eval("TT_UID = 'U0'; TT_ROLE = 'chair'; applyRole(); render()");
+  const s = sumText(a);
+  assert.match(s, /Tarihi değişen işler/); assert.match(s, /Benim açtığım/);
+  a.fire(a.$('summaryBox').querySelector('[data-duewas-ok="opened"]'), 'click');
+  assert.equal(task(a, 'opened').dueWas, undefined);
+  assert.doesNotMatch(sumText(a), /Tarihi değişen işler/);
+  assert.deepEqual(a.errors, []);
+});
+
+test('changed dates: the chair moving a date leaves no notice', () => {
+  const a = inTasks('U0', 'chair');
+  const box = row(a, 'other').querySelector('[data-act="due"]');
+  box.value = iso(12); a.fire(box, 'change');
+  assert.equal(task(a, 'other').dueWas, undefined);
+});

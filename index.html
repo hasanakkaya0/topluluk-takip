@@ -270,6 +270,22 @@ setTimeout(function () { var s = document.getElementById('splash'); if (s && !wi
   </form>
 </dialog>
 
+<dialog id="dlgDate">
+  <form id="dateReqForm">
+    <header><h2>Tarih değişikliği iste</h2><button type="button" class="x" id="dateReqX" aria-label="Kapat">×</button></header>
+    <div class="body">
+      <p class="set-hint"><b id="dateReqTask"></b> — son tarihi başkan değiştirir. Karar verilene kadar eski tarih geçerli.</p>
+      <label class="fld">Yeni tarih <input type="date" id="dateReqDate"></label>
+      <label class="fld">Gerekçe <textarea id="dateReqWhy" rows="3" placeholder="Neden değişmesi gerekiyor?"></textarea></label>
+      <p class="auth-err" id="dateReqErr" role="alert"></p>
+    </div>
+    <footer>
+      <button type="submit" class="btn">Gönder</button>
+      <button type="button" class="btn-ghost" id="dateReqCancel">Vazgeç</button>
+    </footer>
+  </form>
+</dialog>
+
 <dialog id="dlgQuick" class="wide">
   <form id="quickForm">
     <header><h2>Hızlı ekle</h2><button type="button" class="x" id="qX" aria-label="Kapat">×</button></header>

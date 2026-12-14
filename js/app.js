@@ -239,7 +239,9 @@ function taskItem(t, showEvent, slim, hideDue) {
     ? `<button type="button" class="pill blk" data-act="undep" data-dep="${b.id}"
         title="Bu işin bitmesi bekleniyor — bağı kaldırmak için tıkla">⛓ ${esc(b.title)} bekleniyor ✕</button>`
     : `<span class="pill blk" title="Bu işin bitmesi bekleniyor">⛓ ${esc(b.title)} bekleniyor</span>`).join('');
-  const metaHead = `${t.status === 'doing' ? '<span class="pill doing">yapılıyor</span>' : ''}${hideDue ? '' : duePill(t)}${
+  const req = t.dateRequest && t.dateRequest.date
+    ? `<span class="pill soon" title="${esc(personName(t.dateRequest.by))}: ${esc(t.dateRequest.reason || '')}">tarih talebi bekliyor: ${fmt(t.dateRequest.date)}</span>` : '';
+  const metaHead = `${t.status === 'doing' ? '<span class="pill doing">yapılıyor</span>' : ''}${hideDue ? '' : duePill(t)}${req}${
     evT ? `<span class="pill ev">${esc(evT)}</span>` : ''}`;
   const meta = metaHead + blkPills(false);
   if (slim && openTask !== t.id) {
@@ -267,7 +269,8 @@ function taskItem(t, showEvent, slim, hideDue) {
           <option value="">${mine.length ? '⛓ Bir iş daha ekle' : '⛓ Bağımsız'}</option>${
           free.map(c => `<option value="${c.id}">${esc(c.title)}</option>`).join('')}</select>`;
       })()}
-      ${dueLocked(t) ? '' : dateBox('data-act', 'due', t.due, 'Son tarih')}
+      ${!dueLocked(t) ? dateBox('data-act', 'due', t.due, 'Son tarih')
+        : req ? '' : '<button type="button" class="dreq" data-act="datereq" title="Son tarihi başkan değiştirir: yeni tarihi ve gerekçeni gönder">Tarih iste</button>'}
       <button data-act="doing" class="${t.status === 'doing' ? 'on' : ''}" title="Yapılıyor">▶</button>
       <button data-act="note" title="Not">✎</button>
       ${canDeleteTask() ? '<button class="del" data-act="del" title="Sil">✕</button>' : ''}
@@ -463,6 +466,24 @@ function renderSummary() {
           <b class="amt">${all.filter(x => x.done).length}/${all.length}</b></button></li>`;
       }).join('')}</ul></section>` : '';
 
+  // Başkan için: tarih talepleri ve kendi açtığı işin tarihini değiştirenler
+  const reqs = isChair() ? data.tasks.filter(t => t.dateRequest && t.dateRequest.date) : [];
+  const approveHtml = reqs.length ? `<section class="panel t-peach"><header><h2>Onayını bekleyenler</h2>
+      <span class="count">${reqs.length}</span></header>
+    <ul class="clms">${reqs.map(t => `<li class="dreqrow">
+      <div class="ct"><b>${esc(t.title)}</b>
+        <span class="sub">${esc(personName(t.dateRequest.by))} · ${t.due ? fmt(t.due) : 'tarihsiz'} → <b>${fmt(t.dateRequest.date)}</b></span>
+        ${t.dateRequest.reason ? `<span class="note">${esc(t.dateRequest.reason)}</span>` : ''}</div>
+      <button class="btn sm" data-dreq-ok="${t.id}">Onayla</button>
+      <button class="btn-ghost sm" data-dreq-no="${t.id}">Reddet</button></li>`).join('')}</ul></section>` : '';
+  const moved = isChair() ? data.tasks.filter(t => t.dueWas) : [];
+  const movedHtml = moved.length ? `<section class="panel t-butter"><header><h2>Tarihi değişen işler</h2>
+      <span class="count">${moved.length}</span></header>
+    <ul class="clms">${moved.map(t => `<li class="dreqrow">
+      <div class="ct"><b>${esc(t.title)}</b>
+        <span class="sub">${esc(personName(t.dueWas.by))} · ${t.dueWas.date ? fmt(t.dueWas.date) : 'tarihsiz'} → <b>${t.due ? fmt(t.due) : 'tarihsiz'}</b></span></div>
+      <button class="btn-ghost sm" data-duewas-ok="${t.id}">Gördüm</button></li>`).join('')}</ul></section>` : '';
+
   // Üye için: başkasının beklediği kendi işleri
   const mine = sumPerson && sumPerson !== '_none' ? sumPerson : '';
   const blocking = mine ? open.filter(t => isOwner(t, mine)
@@ -490,6 +511,8 @@ function renderSummary() {
     <div class="grid2">
       <div class="col">${sections}</div>
       <div class="col">
+        ${approveHtml}
+        ${movedHtml}
         ${evHtml ? `<section class="panel t-butter"><header><h2>Yaklaşan etkinlikler</h2><span class="count">${evs.length}</span></header><ul class="upc">${evHtml}</ul></section>` : ''}
         ${mtHtml ? `<section class="panel t-blue"><header><h2>Yaklaşan toplantılar</h2><span class="count">${mts.length}</span></header><ul class="upc">${mtHtml}</ul></section>` : ''}
         ${blockHtml}
@@ -720,7 +743,12 @@ main.addEventListener('change', e => {
     if (!v) { e.target.value = ''; return; }        // "Atanmadı" / "+ Kişi ekle" satırı
     const ids = whoIds(t);
     t.assignees = ids.includes(v) ? ids : ids.concat(v);
-  } else t[act] = e.target.value;
+  } else {
+    // Başkan dışında biri (kendi açtığı işte) tarihi değiştirince başkanın Özet'inde görünür.
+    if (act === 'due' && !isChair() && e.target.value !== (t.due || ''))
+      t.dueWas = { date: t.dueWas ? t.dueWas.date : (t.due || ''), by: myPid(), at: todayKey() };
+    t[act] = e.target.value;
+  }
   saveFrom(e.target);
 });
 main.addEventListener('click', e => {
@@ -728,6 +756,8 @@ main.addEventListener('click', e => {
   if (dn) { shiftDay(Number(dn.dataset.dnav)); return; }
   const dc = e.target.closest('[data-day]');
   if (dc) { calSel = dc.dataset.day; render(); return; }
+  const dr = e.target.closest('[data-dreq-ok],[data-dreq-no],[data-duewas-ok]');
+  if (dr) { decideDate(dr); return; }
   const sp = e.target.closest('[data-sperson]');
   if (sp) { sumPerson = sumPerson === sp.dataset.sperson ? '' : sp.dataset.sperson; render(); return; }
   const to = e.target.closest('[data-topen]');
@@ -748,6 +778,7 @@ main.addEventListener('click', e => {
   if (act === 'toggle') { const t = taskOf(btn); t.status = t.status === 'done' ? 'todo' : 'done'; save(); }
   else if (act === 'doing') { const t = taskOf(btn); t.status = t.status === 'doing' ? 'todo' : 'doing'; save(); }
   else if (act === 'note') openNote(taskOf(btn));
+  else if (act === 'datereq') openDateReq(taskOf(btn));
   else if (act === 'unwho') { const t = taskOf(btn); t.assignees = whoIds(t).filter(id => id !== btn.dataset.who); save(); }
   else if (act === 'undep') { const t = taskOf(btn); t.blockedBy = depIds(t).filter(id => id !== btn.dataset.dep); save(); }
   else if (act === 'del' && confirm('Bu görev silinsin mi?')) {
@@ -830,6 +861,38 @@ $('calDayPanel').addEventListener('submit', e => {
 
 // ---------- not penceresi (tarayıcının prompt kutusu yerine) ----------
 let noteId = null;
+// Tarih talebi: kilitli görevde sorumlu yeni tarih + gerekçe gönderir; karara kadar eski tarih geçerli.
+const todayKey = () => { const n = new Date(); return dkey(n.getFullYear(), n.getMonth(), n.getDate()); };
+let dateReqId = null;
+function openDateReq(t) {
+  dateReqId = t.id;
+  $('dateReqTask').textContent = t.title;
+  $('dateReqDate').value = t.due || '';
+  $('dateReqWhy').value = '';
+  $('dateReqErr').textContent = '';
+  $('dlgDate').showModal();
+  $('dateReqDate').focus();
+}
+$('dateReqForm').onsubmit = e => {
+  e.preventDefault();
+  const t = data.tasks.find(x => x.id === dateReqId), date = $('dateReqDate').value, reason = $('dateReqWhy').value.trim();
+  if (!date || !reason) { $('dateReqErr').textContent = 'Yeni tarihi ve gerekçeyi yaz.'; return; }
+  $('dlgDate').close();
+  if (!t || !canEditTask(t)) return;
+  t.dateRequest = { date, reason, by: myPid(), at: todayKey() };
+  save();
+};
+$('dateReqCancel').onclick = $('dateReqX').onclick = () => $('dlgDate').close();
+// Başkanın kararı: onay tarihi değiştirir, ret talebi kaldırır; "Gördüm" bildirimi kapatır.
+function decideDate(btn) {
+  if (!isChair()) return;
+  const id = btn.dataset.dreqOk || btn.dataset.dreqNo || btn.dataset.duewasOk;
+  const t = data.tasks.find(x => x.id === id);
+  if (!t) return;
+  if (btn.dataset.dreqOk && t.dateRequest) t.due = t.dateRequest.date;
+  if (btn.dataset.duewasOk) delete t.dueWas; else delete t.dateRequest;
+  save();
+}
 function openNote(t) {
   noteId = t.id;
   $('noteTitle').textContent = t.title;
