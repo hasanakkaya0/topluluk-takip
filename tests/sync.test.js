@@ -34,7 +34,10 @@ function fakeFirebase(w) {
     },
     batch() {
       const w2 = [];
-      return { set: (ref, val) => w2.push([ref._id, val]), commit() { w2.forEach(([id, v]) => docs.set(id, v)); return Promise.resolve(); } };
+      return { set: (ref, val) => w2.push([ref._id, val]), commit() {
+        if (fake.failNext) { const e = fake.failNext; fake.failNext = null; return Promise.reject(e); }
+        w2.forEach(([id, v]) => docs.set(id, v)); return Promise.resolve();
+      } };
     }
   };
   const firestore = () => db;
@@ -514,4 +517,17 @@ test('merge: first snapshot still lets the cloud win', async () => {
   fake.emit();
   await tick();
   assert.deepEqual(a.get('data').tasks.map(t => t.id), ['bulut'], 'yereldeki eski t1 geri gelmemeli');
+});
+
+test('brake: denied push explains itself and keeps local data', async () => {
+  const { a, fake, local } = await synced();
+  fake.failNext = { code: 'permission-denied' };
+  local('data.tasks = []');
+  a.w.eval('Sync.push()');
+  await tick();
+  assert.equal(a.get('Sync.state().status'), 'error');
+  assert.match(a.get('Sync.state().lastError'), /Geri al/);
+  assert.deepEqual(a.get('data').tasks, [], 'yerel değişiklik olduğu gibi durmalı');
+  assert.equal(a.$('btnUndo').hidden, false);
+  assert.match(fake.docs.get('tasks').data, /Afiş bas/, 'bulut değişmemeli');
 });

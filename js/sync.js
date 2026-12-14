@@ -276,7 +276,15 @@
     batch.commit().then(() => {
       Object.assign(lastSeen, sent);
       lastAt = Date.now(); status = 'ok'; lastError = ''; paint();
-    }, e => { status = 'error'; lastError = friendlyErr(e); paint(); });
+    }, e => {
+      status = 'error';
+      // Giriş yapmış bir üyenin yazması reddedildiyse sebep büyük ihtimalle toplu silme freni
+      // (firestore.rules › notMassDelete): veri yerelde duruyor, Geri al ile dönülebilir.
+      lastError = String((e && e.code) || '').indexOf('permission-denied') > -1
+        ? 'Bu değişiklik buluta gönderilemedi: çok sayıda kaydı birden silmek başkanın yetkisinde. Geri al ile önceki hâline dönebilirsin.'
+        : friendlyErr(e);
+      paint();
+    });
   }
 
   /* ---------------- Store.save kancası ---------------- */

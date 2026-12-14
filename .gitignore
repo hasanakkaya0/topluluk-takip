@@ -3,6 +3,7 @@
 CLAUDE.md
 node_modules/
 *.bak
+*-debug.log
 
 # kişisel / topluluk verisi asla depoya girmesin
 topluluk-takip-*.json

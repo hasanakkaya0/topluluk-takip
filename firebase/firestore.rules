@@ -55,8 +55,19 @@ service cloud.firestore {
         && request.resource.data.data is string
         && request.resource.data.data.size() < 900000
         && request.resource.data.writerId is string
-        && request.resource.data.writerId.size() < 100;
+        && request.resource.data.writerId.size() < 100
+        && notMassDelete();
       allow delete: if isChair();
+    }
+
+    // Deleting is chair-only, but writing an emptied section would do the same. So a write that
+    // shrinks a section to less than half is the chair's too. Small sections are exempt: removing
+    // one of two tasks is an ordinary edit, not a mass delete.
+    function notMassDelete() {
+      return resource == null
+        || resource.data.data.size() < 5000
+        || request.resource.data.data.size() * 2 >= resource.data.data.size()
+        || isChair();
     }
 
     // Nothing else is reachable, by anyone.
