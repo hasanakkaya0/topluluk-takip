@@ -20,7 +20,7 @@ function boot(seed) {
   const errors = [];
   w.addEventListener('error', e => errors.push(e.message));
   // let/const üst düzey tanımlarını eval'lar arasında paylaşmak için var'a çevir
-  for (const f of ['js/appearance.js', 'js/store.js', 'js/templates.js', 'js/app.js', 'js/events.js', 'js/meetings.js', 'js/lists.js', 'js/quick.js', 'js/extra.js', 'js/boot.js'])
+  for (const f of ['js/appearance.js', 'js/store.js', 'js/diff.js', 'js/templates.js', 'js/app.js', 'js/events.js', 'js/meetings.js', 'js/lists.js', 'js/quick.js', 'js/extra.js', 'js/boot.js'])
     w.eval(read(f).replace(/^(let|const) /gm, 'var '));
   if (seed) { w.__seed = JSON.stringify(seed); w.eval('data = Store.normalize(JSON.parse(__seed)); lastSnap = JSON.stringify(data); render();'); }
   const $ = id => w.document.getElementById(id);
