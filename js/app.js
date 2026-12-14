@@ -18,30 +18,12 @@ const saveQuiet = () => {          // kaydeder ama ekranı yeniden çizmez
 };
 const save = () => { saveQuiet(); render(); };
 
-// Tarih ve saat kutuları değeri parça parça alır: yılın ilk rakamını yazdığın anda kutu
-// "geçerli bir tarih" olup change olayını yollar. Çizim yerinde olduğu için (paint.js) kutu
-// kaybolmaz, odak kaçmaz; ama yarım yıl kaydedilmemeli (aşağıda halfTyped).
-const typingBox = el => !!el && el.tagName === 'INPUT' && (el.type === 'date' || el.type === 'time');
-// Yıl rakam rakam yazılır: "2027" yazarken kutu önce 0002, sonra 0020, sonra 0202 değerlerinden
-// geçer ve her birinde change gelir. Bunları kaydedersek veri saçmalar ("739247 gün gecikti").
-// Yıl makul olana kadar değişikliği yok sayarız.
-const halfTyped = el => el.type === 'date' && el.value && +el.value.slice(0, 4) < 1900;
-let lastDateKey = 0;               // en son ne zaman bir tarih/saat kutusuna yazıldı
+// Saat kutusu değeri parça parça alır; yazarken rakamlar klavye kısayoluna dönüşmesin diye
+// yazmanın hemen ardından kısayollar susar. (Tarihler datefield.js'teki metin kutusunda.)
+const typingBox = el => !!el && el.tagName === 'INPUT' && el.type === 'time';
+let lastDateKey = 0;               // en son ne zaman bir saat kutusuna yazıldı
 const saveFrom = el => { if (typingBox(el)) lastDateKey = Date.now(); save(); };
-// Tarih kutusuna yazarken rakamlar klavye kısayoluna dönüşmesin: yazmanın hemen ardından kısayollar susar.
 const typingNow = () => Date.now() - lastDateKey < 1500;
-// Türkçe yazının üstüne tıklanınca asıl kutu açılır ve takvim de hemen çıkar.
-document.addEventListener('click', e => {
-  const b = e.target.closest && e.target.closest('[data-dpick]');
-  if (!b) return;
-  const inp = b.parentElement.querySelector('input');
-  b.hidden = true; inp.hidden = false; inp.focus();
-  if (inp.showPicker) { try { inp.showPicker(); } catch (x) { /* tarayıcı izin vermediyse kutu yine açık */ } }
-});
-// Kutudan çıkınca (değişmemiş olsa bile) yerini yine Türkçe yazı alsın.
-document.addEventListener('focusout', e => {
-  if (typingBox(e.target) && e.target.closest('.dwrap')) setTimeout(render, 0);
-});
 function undo() {
   if (!undoStack.length) return;
   data = Store.normalize(JSON.parse(undoStack.pop()));
@@ -61,12 +43,6 @@ function dayDiff(due) {
 }
 const fmt = due => new Date(due + 'T00:00:00').toLocaleDateString('tr-TR', { day: 'numeric', month: 'short' });
 const fmtY = d => new Date(d + 'T00:00:00').toLocaleDateString('tr-TR', { day: 'numeric', month: 'short', year: 'numeric' });
-// Tarih kutusunun içindeki yazıyı tarayıcının dili belirler: İngilizce bir tarayıcıda 12/04/2026
-// (ay/gün/yıl) görünüyor, Türkçede 04.12.2026. Ekipte herkes aynı şeyi görsün diye tarihi kendimiz
-// yazarız; kutu ancak üstüne tıklanınca açılır, takvim de klavye de eskisi gibi çalışır.
-const dateBox = (attr, field, value, title) => `<span class="dwrap">
-  <button type="button" class="dbtn${value ? '' : ' none'}" data-dpick title="${esc(title)}">${value ? esc(fmtY(value)) : 'tarih yok'}</button>
-  <input type="date" ${attr}="${field}" value="${esc(value || '')}" title="${esc(title)}" hidden></span>`;
 const personName = id => (data.people.find(p => p.id === id) || {}).name || 'Atanmadı';
 const hasPerson = id => data.people.some(p => p.id === id);
 // Bir işi birkaç kişi birlikte yapabilir. Eski kayıtta tek id yazıyor olabilir (bulutta kalmış
@@ -661,7 +637,7 @@ $('taskForm').onsubmit = e => {
   e.preventDefault();
   data.tasks.push(newTask({ title: $('fTitle').value.trim(), assignees: $('fAssignee').value ? [$('fAssignee').value] : [],
     due: $('fDue').value, eventId: $('fEvent').value }));
-  $('fTitle').value = ''; $('fDue').value = '';
+  $('fTitle').value = ''; setDate($('fDue'), '');
   save();
 };
 $('filterPerson').onchange = $('filterStatus').onchange = $('filterEvent').onchange = render;
@@ -671,7 +647,6 @@ const main = document.querySelector('main');
 main.addEventListener('change', e => {
   const act = e.target.dataset.act;
   if (act !== 'assignee' && act !== 'due' && act !== 'phase' && act !== 'dep') return;
-  if (halfTyped(e.target)) return;      // yarım yazılmış yıl
   const t = taskOf(e.target);
   if (!t || !canEditTask(t) || (act === 'assignee' && !canAddPeople(t)) || (act === 'due' && dueLocked(t))) { render(); return; }
   if (act === 'dep') {
@@ -808,7 +783,7 @@ let dateReqId = null;
 function openDateReq(t) {
   dateReqId = t.id;
   $('dateReqTask').textContent = t.title;
-  $('dateReqDate').value = t.due || '';
+  setDate($('dateReqDate'), t.due || '');
   $('dateReqWhy').value = '';
   $('dateReqErr').textContent = '';
   $('dlgDate').showModal();

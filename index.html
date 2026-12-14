@@ -74,7 +74,7 @@ setTimeout(function () { var s = document.getElementById('splash'); if (s && !wi
         <input id="fTitle" type="text" class="grow" placeholder="Yeni görev…" required>
         <select id="fEvent"></select>
         <select id="fAssignee"></select>
-        <input id="fDue" type="date">
+        <span class="dfield"><input type="text" class="dtext" data-dfor="id=&quot;fDue&quot;" value="" placeholder="gg.aa.yyyy" autocomplete="off" aria-label="Son tarih" title="Son tarih — yazabilirsin: 20.12 · yarın · +3 · cuma"><button type="button" class="dcal" data-dcal aria-label="Takvimden seç" title="Takvimden seç"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg></button><input type="hidden" id="fDue" value=""></span>
         <button type="submit" class="btn">Ekle</button>
       </form>
       <div class="tfind">
@@ -96,8 +96,8 @@ setTimeout(function () { var s = document.getElementById('splash'); if (s && !wi
       <header><h2>Yeni etkinlik</h2></header>
       <form id="eventForm" class="addrow top" style="border-bottom:0">
         <input id="eTitle" type="text" class="grow" placeholder="Etkinlik adı (ör. Veri Bilimi Zirvesi)" required>
-        <input id="eDate" type="date" title="Başlangıç tarihi">
-        <input id="eDateEnd" type="date" title="Bitiş tarihi (çok günlü etkinlikse)">
+        <span class="dfield"><input type="text" class="dtext" data-dfor="id=&quot;eDate&quot;" value="" placeholder="gg.aa.yyyy" autocomplete="off" aria-label="Başlangıç tarihi" title="Başlangıç tarihi — yazabilirsin: 20.12 · yarın · +3 · cuma"><button type="button" class="dcal" data-dcal aria-label="Takvimden seç" title="Takvimden seç"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg></button><input type="hidden" id="eDate" value=""></span>
+        <span class="dfield"><input type="text" class="dtext" data-dfor="id=&quot;eDateEnd&quot;" value="" placeholder="gg.aa.yyyy" autocomplete="off" aria-label="Bitiş tarihi (çok günlü etkinlikse)" title="Bitiş tarihi (çok günlü etkinlikse) — yazabilirsin: 20.12 · yarın · +3 · cuma"><button type="button" class="dcal" data-dcal aria-label="Takvimden seç" title="Takvimden seç"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg></button><input type="hidden" id="eDateEnd" value=""></span>
         <select id="eType" title="Etkinlik tipi"></select>
         <select id="eTemplate" title="Şablon"></select>
         <button type="submit" class="btn">Etkinlik ekle</button>
@@ -114,7 +114,7 @@ setTimeout(function () { var s = document.getElementById('splash'); if (s && !wi
       <header><h2>Yeni toplantı</h2></header>
       <form id="meetingForm" class="addrow top" style="border-bottom:0">
         <input id="mTitle" type="text" class="grow" placeholder="Başlık (boş bırakırsan tipi yazılır)">
-        <input id="mDate" type="date" title="Toplantı tarihi">
+        <span class="dfield"><input type="text" class="dtext" data-dfor="id=&quot;mDate&quot;" value="" placeholder="gg.aa.yyyy" autocomplete="off" aria-label="Toplantı tarihi" title="Toplantı tarihi — yazabilirsin: 20.12 · yarın · +3 · cuma"><button type="button" class="dcal" data-dcal aria-label="Takvimden seç" title="Takvimden seç"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg></button><input type="hidden" id="mDate" value=""></span>
         <input id="mTime" type="time" title="Toplantı saati (isteğe bağlı)">
         <select id="mType" title="Toplantı tipi"></select>
         <button type="submit" class="btn">Toplantı ekle</button>
@@ -277,7 +277,7 @@ setTimeout(function () { var s = document.getElementById('splash'); if (s && !wi
     <header><h2>Tarih değişikliği iste</h2><button type="button" class="x" id="dateReqX" aria-label="Kapat">×</button></header>
     <div class="body">
       <p class="set-hint"><b id="dateReqTask"></b> — son tarihi başkan değiştirir. Karar verilene kadar eski tarih geçerli.</p>
-      <label class="fld">Yeni tarih <input type="date" id="dateReqDate"></label>
+      <label class="fld">Yeni tarih <span class="dfield"><input type="text" class="dtext" data-dfor="id=&quot;dateReqDate&quot;" value="" placeholder="gg.aa.yyyy" autocomplete="off" aria-label="Yeni tarih" title="Yeni tarih — yazabilirsin: 20.12 · yarın · +3 · cuma"><button type="button" class="dcal" data-dcal aria-label="Takvimden seç" title="Takvimden seç"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg></button><input type="hidden" id="dateReqDate" value=""></span></label>
       <label class="fld">Gerekçe <textarea id="dateReqWhy" rows="3" placeholder="Neden değişmesi gerekiyor?"></textarea></label>
       <p class="auth-err" id="dateReqErr" role="alert"></p>
     </div>
@@ -327,6 +327,7 @@ setTimeout(function () { var s = document.getElementById('splash'); if (s && !wi
 
 <script src="vendor/morphdom.min.js?v=202612150038"></script>
 <script src="js/paint.js?v=202612150038"></script>
+<script src="js/datefield.js?v=202612150038"></script>
 <script src="js/store.js?v=202612150038"></script>
 <script src="js/diff.js?v=202612150038"></script>
 <script src="js/templates.js?v=202612150038"></script>

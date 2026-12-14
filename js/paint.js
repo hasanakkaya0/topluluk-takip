@@ -16,7 +16,7 @@
     const row = el.closest('[data-id],[data-pgid],[data-pid],[data-lid]');
     const rowKey = row ? ['id', 'pgid', 'pid', 'lid'].map(k => row.dataset[k] || '').join('/') : '';
     const d = el.dataset;
-    return [el.tagName, el.type || '', el.id, el.name || '', d.act || d.pg || d.mf || d.evf || '', rowKey].join('|');
+    return [el.tagName, el.type || '', el.id, el.name || '', d.act || d.pg || d.mf || d.evf || d.dfor || '', rowKey].join('|');
   };
   const opts = {
     childrenOnly: true,
@@ -26,15 +26,12 @@
     }
   };
   // Satır yer değiştirdiyse (ör. tarihi değişen görev listede aşağı indi) odak eski yerdeki başka
-  // kaydın kutusunda kalmasın: aynı kaydın aynı kutusu bulunup odak ona verilir. Türkçe yazının
-  // arkasındaki tarih kutusuysa açık hâline getirilir.
+  // kaydın kutusunda kalmasın: aynı kaydın aynı kutusu bulunup odak ona verilir.
   function refocus(root, key) {
     const a = document.activeElement;
     if (a && a !== document.body && root.contains(a) && sig(a) === key) return;
     const el = [...root.querySelectorAll('input,textarea,select')].find(x => sig(x) === key);
     if (!el) return;
-    const pick = el.hidden && el.parentElement && el.parentElement.querySelector('[data-dpick]');
-    if (pick) { pick.hidden = true; el.hidden = false; }
     el.focus();
   }
   Object.defineProperty(Element.prototype, 'html', {

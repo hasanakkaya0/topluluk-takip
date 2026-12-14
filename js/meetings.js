@@ -21,7 +21,7 @@ function carryOver(m) {
 
 function renderMeetings() {
   $('mType').html = optsOf('meetingTypes', $('mType').value);
-  if (!$('mDate').value) $('mDate').value = localToday();
+  if (!$('mDate').value) setDate($('mDate'), localToday());
   const today = localToday();
   const row = m => {
     const open = mtTasks(m).filter(t => t.status !== 'done').length;
@@ -73,7 +73,7 @@ function renderMeeting() {
       <textarea class="mnotes" data-mf="notes" rows="6" placeholder="Toplantı notları…">${esc(m.notes || '')}</textarea></section>
     <section class="panel t-butter"><header><h2>Aksiyonlar</h2><span class="count">${acts.filter(t => t.status !== 'done').length} açık</span></header>
       <form class="addrow top" id="mActForm"><input name="title" type="text" class="grow" placeholder="Aksiyon (görev olarak eklenir)…" required>
-        <select name="assignee"><option value="">Atanan kişi</option>${peopleOpts()}</select><input name="due" type="date"><button class="btn">Ekle</button></form>
+        <select name="assignee"><option value="">Atanan kişi</option>${peopleOpts()}</select>${dateField('name="due"', '', 'Son tarih')}<button class="btn">Ekle</button></form>
       <ul class="tasks">${acts.map(t => taskItem(t, false)).join('') || '<li class="hint">Aksiyon yok. Eklediğin her aksiyon Görevler\'e de düşer.</li>'}</ul></section>
     <div class="dangerzone"><span class="hint">Toplantıyı silersen aksiyonlar görev olarak kalır.</span>
       <span><button class="btn-ghost" data-mnext>Sonraki toplantıyı oluştur</button>
@@ -118,7 +118,7 @@ mainEl.addEventListener('click', e => {
 mainEl.addEventListener('change', e => {
   if (view !== 'meeting') return;
   const m = mtOf(mtSel), f = e.target.dataset.mf;
-  if (!m || !f || halfTyped(e.target)) return;   // yarım yazılmış yıl
+  if (!m || !f) return;
   m[f] = f === 'notes' || f === 'title' ? e.target.value.trim() : e.target.value;
   saveFrom(e.target);
 });

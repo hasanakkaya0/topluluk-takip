@@ -249,7 +249,7 @@ function renderEvTasks(ev) {
     <form class="addrow top" id="evTaskForm" style="border-bottom:0">
       <input name="title" type="text" class="grow" placeholder="Görev ekle…" required>
       <select name="assignee"><option value="">Atanan kişi</option>${peopleOpts()}</select>
-      <input name="due" type="date">
+      ${dateField('name="due"', '', 'Son tarih')}
       <select name="phase">${optsOf('phases', '', 'Evresiz')}</select>
       <button class="btn">Ekle</button></form></section>
     ${panels || '<section class="panel"><div class="empty"><b>Henüz görev yok.</b><span>Yukarıdan ekle.</span></div></section>'}`;
@@ -584,7 +584,7 @@ $('eventForm').onsubmit = e => {
     type: $('eType').value, status: first ? first.id : '', note: '', links: [] };
   data.events.push(ev);
   addTemplateTasks(ev, $('eTemplate').value);
-  $('eTitle').value = ''; $('eDate').value = ''; $('eDateEnd').value = '';
+  $('eTitle').value = ''; setDate($('eDate'), ''); setDate($('eDateEnd'), '');
   save();
 };
 
@@ -664,13 +664,12 @@ mainEl.addEventListener('change', e => {
   const pgRow = t.closest('[data-pgid]');
   if (pgRow && t.dataset.pg && ev) {
     const x = (ev.program || []).find(y => y.id === pgRow.dataset.pgid);
-    if (x && !halfTyped(t)) { x[t.dataset.pg] = t.value; saveFrom(t); }
+    if (x) { x[t.dataset.pg] = t.value; saveFrom(t); }
     return;
   }
   if (t.dataset.evf && ev) {
     const f = t.dataset.evf; let v = t.type === 'checkbox' ? t.checked : t.value;
     if (f === 'title') { v = String(v).trim(); if (!v) { render(); return; } }
-    if (halfTyped(t)) return;
     ev[f] = v; saveFrom(t); return;
   }
   const row = t.closest('li.rec');

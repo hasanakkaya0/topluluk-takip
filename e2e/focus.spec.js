@@ -1,7 +1,7 @@
 const { test, expect } = require('@playwright/test');
 const { open, remote } = require('./app');
 
-const iso = n => { const d = new Date(); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); };
+const iso = n => { const d = new Date(); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 const recs = () => ({
   people: [{ id: 'p0', name: 'Hasan', uid: 'BASKAN', role: 'chair' }],
   tasks: [{ id: 't1', title: 'Afiş bas', assignees: ['p0'], due: iso(3), status: 'todo' },
@@ -9,28 +9,31 @@ const recs = () => ({
   meetings: [{ id: 'm1', title: 'YK toplantısı', date: iso(1), notes: '' }]
 });
 
-test('typing a year digit by digit keeps the box and saves the full year', async ({ page }) => {
+test('a task date is typed as text and read on leaving the box', async ({ page }) => {
   await open(page, recs());
   await page.click('#tabAll');
-  const row = page.locator('li.task[data-id="t1"]');
-  await row.locator('[data-dpick]').click();
-  await page.keyboard.press('Escape');               // takvim penceresi kapansın, kutu odakta kalsın
-  await page.keyboard.press('ArrowRight');
-  await page.keyboard.press('ArrowRight');           // yıl her dilde son alan
-  await page.keyboard.type('2027');                  // her rakamda change gelir ve ekran yeniden çizilir
-  await expect(row.locator('[data-act="due"]')).toBeFocused();
-  await page.keyboard.press('Tab');
-  const want = '2027' + iso(3).slice(4);
-  await expect.poll(() => page.evaluate(() => data.tasks.find(t => t.id === 't1').due)).toBe(want);
-  expect(await page.evaluate(() => view)).toBe('all');   // rakamlar kısayola dönüşüp sekme değiştirmedi
+  const txt = page.locator('li.task[data-id="t1"] .dtext');
+  await txt.fill('20.12.2027');
+  await txt.press('Tab');
+  await expect.poll(() => page.evaluate(() => data.tasks.find(t => t.id === 't1').due)).toBe('2027-12-20');
+  await expect(page.locator('li.task[data-id="t1"] .dtext')).toHaveValue('20.12.2027');
+  expect(await page.evaluate(() => view)).toBe('all');   // rakamlar kısayola dönüşmedi
 });
 
-test('the delete button next to a focused date box works on the first click', async ({ page }) => {
+test('the calendar button picks a day with the mouse', async ({ page }) => {
+  await open(page, recs());
+  await page.click('#tabAll');
+  await page.locator('li.task[data-id="t1"] [data-dcal]').click();
+  await page.locator('#dpop [data-dset="+1"]').click();
+  await expect.poll(() => page.evaluate(() => data.tasks.find(t => t.id === 't1').due)).toBe(iso(1));
+  await expect(page.locator('#dpop')).toBeHidden();
+});
+
+test('the delete button next to a date box being edited works on the first click', async ({ page }) => {
   await open(page, recs());
   await page.click('#tabAll');
   const row = page.locator('li.task[data-id="t1"]');
-  await row.locator('[data-dpick]').click();
-  await page.keyboard.press('Escape');
+  await row.locator('.dtext').fill('2');
   await row.locator('[data-act="del"]').click();
   await expect.poll(() => page.evaluate(() => data.tasks.map(t => t.id))).toEqual(['t2']);
 });

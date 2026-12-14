@@ -11,13 +11,13 @@ function qFields() {
   const evOpts = data.events.map(e => `<option value="${e.id}">${esc(e.title)}</option>`).join('');
   if (qKind === 'meeting') return `
     <label class="fld wide"><span>Başlık</span><input type="text" name="title" placeholder="Boş bırakırsan tipi yazılır"></label>
-    <label class="fld"><span>Tarih</span><input type="date" name="date" value="${localToday()}"></label>
+    <label class="fld"><span>Tarih</span>${dateField('name="date"', localToday(), 'Tarih')}</label>
     <label class="fld"><span>Saat</span><input type="time" name="time"></label>
     <label class="fld"><span>Tip</span><select name="typeId">${optsOf('meetingTypes')}</select></label>`;
   if (qKind === 'event') return `
     <label class="fld wide"><span>Etkinlik adı</span><input type="text" name="title" required placeholder="ör. Veri Bilimi Zirvesi"></label>
-    <label class="fld"><span>Tarih</span><input type="date" name="date"></label>
-    <label class="fld"><span>Bitiş (çok günlüyse)</span><input type="date" name="endDate"></label>
+    <label class="fld"><span>Tarih</span>${dateField('name="date"', '', 'Tarih')}</label>
+    <label class="fld"><span>Bitiş (çok günlüyse)</span>${dateField('name="endDate"', '', 'Bitiş')}</label>
     <label class="fld chk2"><input type="checkbox" name="tentative"> Tarih kesin değil</label>
     <label class="fld"><span>Tip</span><select name="type">${optsOf('eventTypes')}</select></label>
     <label class="fld"><span>Şablon</span><select name="tpl">${Object.entries(TEMPLATES)
@@ -25,7 +25,7 @@ function qFields() {
   return `
     <label class="fld wide"><span>Ne yapılacak?</span><input type="text" name="title" required placeholder="Görev başlığı"></label>
     <label class="fld"><span>Kim</span><select name="assignee"><option value="">Atanmadı</option>${peopleOpts()}</select></label>
-    <label class="fld"><span>Son tarih</span><input type="date" name="due"></label>
+    <label class="fld"><span>Son tarih</span>${dateField('name="due"', '', 'Son tarih')}</label>
     <label class="fld"><span>Etkinlik</span><select name="eventId"><option value="">Etkinliksiz</option>${evOpts}</select></label>`;
 }
 function openQuick(kind) {
