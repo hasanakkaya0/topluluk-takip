@@ -367,6 +367,12 @@
       firebase.initializeApp(CFG);
       auth = firebase.auth();
       db = firebase.firestore();
+      // Geliştirme: yalnız bu bilgisayarda (localhost) ve adreste ?emu=1 varken gerçek bulut yerine
+      // yerel Firebase emülatörlerine bağlanır. Yayındaki sayfada hiçbir etkisi yoktur.
+      if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname) && /[?&]emu=1\b/.test(location.search)) {
+        auth.useEmulator('http://127.0.0.1:9099');
+        db.useEmulator('127.0.0.1', 8080);
+      }
       // Çevrimdışı önbellek: internet yokken yapılan değişiklik kaybolmaz, bağlantı gelince gider.
       // Desteklenmezse (ör. gizli pencere) önbelleksiz devam edilir.
       try { const p = db.enablePersistence({ synchronizeTabs: true }); if (p && p.catch) p.catch(() => {}); } catch (e) { /* yoksay */ }

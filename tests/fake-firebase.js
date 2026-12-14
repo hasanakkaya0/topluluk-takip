@@ -20,7 +20,8 @@ function fakeFirebase(w) {
     onAuthStateChanged(cb) { fake.cb = cb; },
     signOut() { fake.cb(null); return Promise.resolve(); },
     signInWithEmailAndPassword(mail, pass) { fake.signIn = [mail, pass]; return Promise.resolve(); },
-    sendPasswordResetEmail(mail) { fake.reset = mail; return Promise.resolve(); }
+    sendPasswordResetEmail(mail) { fake.reset = mail; return Promise.resolve(); },
+    useEmulator(url) { fake.emu = Object.assign(fake.emu || {}, { auth: url }); }
   };
   // Sunucu saati fake.clock'tan gelir; her geçmiş yazmasında bir saniye ilerler.
   const hist = [];
@@ -112,6 +113,7 @@ function fakeFirebase(w) {
         }
       };
     },
+    useEmulator(host, port) { fake.emu = Object.assign(fake.emu || {}, { firestore: [host, port] }); },
     enablePersistence() { fake.persistence = true; return Promise.resolve(); }
   };
   const firestore = () => db;

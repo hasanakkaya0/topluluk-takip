@@ -532,3 +532,16 @@ test('history: prune deletes entries older than 30 days', async () => {
   assert.equal(n, 8);
   assert.deepEqual(fake.hist.map(h => h.val.bolum), ['tasks']);
 });
+
+test('dev switch: ?emu=1 on localhost talks to the local emulators', () => {
+  const a = boot(seed());
+  a.w.history.replaceState(null, '', '/?emu=1');
+  const fake = withSync(a);
+  assert.deepEqual(fake.emu, { auth: 'http://127.0.0.1:9099', firestore: ['127.0.0.1', 8080] });
+});
+
+test('dev switch: without ?emu=1 the real cloud is used', () => {
+  const a = boot(seed());
+  const fake = withSync(a);
+  assert.equal(fake.emu, undefined);
+});
