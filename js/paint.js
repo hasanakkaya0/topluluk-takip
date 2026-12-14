@@ -25,14 +25,29 @@
       return !from.isEqualNode(to);
     }
   };
+  // Satır yer değiştirdiyse (ör. tarihi değişen görev listede aşağı indi) odak eski yerdeki başka
+  // kaydın kutusunda kalmasın: aynı kaydın aynı kutusu bulunup odak ona verilir. Türkçe yazının
+  // arkasındaki tarih kutusuysa açık hâline getirilir.
+  function refocus(root, key) {
+    const a = document.activeElement;
+    if (a && a !== document.body && root.contains(a) && sig(a) === key) return;
+    const el = [...root.querySelectorAll('input,textarea,select')].find(x => sig(x) === key);
+    if (!el) return;
+    const pick = el.hidden && el.parentElement && el.parentElement.querySelector('[data-dpick]');
+    if (pick) { pick.hidden = true; el.hidden = false; }
+    el.focus();
+  }
   Object.defineProperty(Element.prototype, 'html', {
     configurable: true,
     get() { return this.innerHTML; },
     set(s) {
       if (typeof morphdom !== 'function' || !this.firstChild) { this.innerHTML = s; return; }
+      const act = document.activeElement;
+      const had = act && act !== this && this.contains(act) && FIELD.test(act.tagName) ? sig(act) : null;
       const to = this.cloneNode(false);
       to.innerHTML = s;
       morphdom(this, to, opts);
+      if (had) refocus(this, had);
     }
   });
 })();

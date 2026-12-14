@@ -6,13 +6,15 @@
   "scripts": {
     "test": "node --test tests/",
     "release": "npm test && node scripts/release.js",
-    "test:rules": "firebase emulators:exec --only firestore --project demo-topluluk \"node --test rules-tests/\""
+    "test:rules": "firebase emulators:exec --only firestore --project demo-topluluk \"node --test rules-tests/\"",
+    "test:e2e": "playwright test"
   },
   "engines": {
     "node": ">=18"
   },
   "devDependencies": {
     "@firebase/rules-unit-testing": "^6.0.0",
+    "@playwright/test": "^1.66.0",
     "firebase": "^13.5.0",
     "firebase-tools": "^15.39.0",
     "jsdom": "^25.0.1",

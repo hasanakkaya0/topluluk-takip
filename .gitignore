@@ -10,3 +10,5 @@ topluluk-takip-*.json
 *yedek*.json
 *.xlsx
 *.csv
+test-results/
+playwright-report/
