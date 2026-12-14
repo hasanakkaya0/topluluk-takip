@@ -152,8 +152,9 @@ document.addEventListener('keydown', e => {
   // kendisi kapatır, ona karışmıyoruz.
   if (e.key === 'Escape') {
     if (document.querySelector('dialog[open]')) return;
-    const box = document.querySelector('.dwrap input:not([hidden])');
-    if (box) { e.preventDefault(); box.blur(); return; }      // açık tarih kutusu kapansın
+    const box = document.activeElement, pop = document.getElementById('dpop');
+    if (pop && !pop.hidden) return;                                     // önce takvim kapanır (datefield.js)
+    if (box && box.classList && box.classList.contains('dtext')) { e.preventDefault(); box.blur(); return; }
     if (view === 'event') { e.preventDefault(); view = 'events'; render(); return; }
     if (view === 'meeting') { e.preventDefault(); view = 'meetings'; render(); return; }
     if (typeof openTask !== 'undefined' && openTask) { e.preventDefault(); openTask = null; render(); return; }
