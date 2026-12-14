@@ -263,3 +263,12 @@ test('changed dates: the chair moving a date leaves no notice', () => {
   box.value = iso(12); a.fire(box, 'change');
   assert.equal(task(a, 'other').dueWas, undefined);
 });
+
+test('summary: a member whose person record arrives late still opens on their own tasks', () => {
+  const s = seed(), people = s.people;
+  const a = boot(Object.assign(s, { people: [] }));
+  a.w.TT_UID = 'U1'; a.w.TT_ROLE = 'member';
+  a.w.eval("applyRole(); view = 'summary'; render()");
+  a.w.eval(`data.people = ${JSON.stringify(people)}; render()`);
+  assert.equal(a.get('sumPerson'), 'p1');
+});

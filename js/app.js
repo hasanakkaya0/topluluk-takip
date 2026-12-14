@@ -313,13 +313,14 @@ function renderHead() {
 // ---------- özet ----------
 // Hangi kişi kaydı benim: hesap kodu Ayarlar › Ekip'te bağlandıysa bulunur.
 const myPerson = () => data.people.find(p => p.uid && p.uid === window.TT_UID);
-let sumPersonSet = false;
+let sumPersonSet = false, sumPersonFor = '';
 function renderSummary() {
-  if (!sumPersonSet) {
-    // Başkan ekibin tamamıyla, diğerleri kendi işleriyle açılır.
-    const me = myPerson();
+  // Başkan ekibin tamamıyla, diğerleri kendi işleriyle açılır. Rol ya da kişi kaydı sonradan
+  // gelirse (giriş, ilk yükleme) açılış filtresi bir kez daha belirlenir.
+  const me = myPerson(), forWho = myRole() + '|' + (me ? me.id : '');
+  if (!sumPersonSet || forWho !== sumPersonFor) {
     sumPerson = isChair() || !me ? '' : me.id;
-    sumPersonSet = true;
+    sumPersonSet = true; sumPersonFor = forWho;
   }
   if (sumPerson && sumPerson !== '_none' && !hasPerson(sumPerson)) sumPerson = '';
   const open = data.tasks.filter(t => t.status !== 'done');

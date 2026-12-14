@@ -188,7 +188,7 @@ test('v2: an edit the rules refuse is rolled back with a clear message', async (
   fake.failNext = { code: 'permission-denied' };
   a.w.eval("data.tasks[0].title = 'Yetkisiz'; save();");
   await tick();
-  assert.equal(a.get('Sync.state().status'), 'error');
+  assert.equal(a.get('Sync.state().status'), 'ok', 'durum Hata\'da takılı kalmaz');
   assert.match(a.$('syncBox').textContent, /yetkin yok.*geri alındı/);
   fake.emit(); await tick();   // Firestore reddedilen yazmayı geri alıp sunucudaki hâli yollar
   assert.equal(a.get('data.tasks[0].title'), 'Afiş bas');

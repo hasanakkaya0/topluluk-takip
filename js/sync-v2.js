@@ -101,9 +101,11 @@ window.SyncV2 = (function () {
       }, e => {
         pendingOps -= chunk.length;
         // Reddedilen yazmayı Firestore yerelde de geri alır; ekran buluttaki hâle döner.
-        core.set('error', String((e && e.code) || '').indexOf('permission-denied') > -1
-          ? 'Bu değişiklik buluta gönderilemedi: bu işlem için yetkin yok. Değişiklik geri alındı.'
-          : core.friendlyErr(e));
+        // Yetki reddinde Firestore yazmayı geri alır, bağlantı sağlamdır: durum "güncel"e döner,
+        // açıklama bir sonraki başarılı yazmaya kadar Senkron bölümünde kalır.
+        if (String((e && e.code) || '').indexOf('permission-denied') > -1) {
+          core.set('ok', 'Bu değişiklik buluta gönderilemedi: bu işlem için yetkin yok. Değişiklik geri alındı.');
+        } else core.set('error', core.friendlyErr(e));
       });
     }
   }
