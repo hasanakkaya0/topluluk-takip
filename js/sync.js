@@ -164,6 +164,7 @@
     metaUnsubs.push(db.collection('meta').doc('schema').onSnapshot(d => {
       const v = d.exists && d.data() && d.data().version >= 2 ? 2 : 1;
       if (!engine) startEngine(v);
+      else if (v !== schemaVer) schemaChanged();
     }, () => { if (!engine) startEngine(1); }));   // eski kurallar meta'yı okutmuyorsa: eski düzen
   }
   function startEngine(v) {
@@ -176,6 +177,17 @@
     metaUnsubs.splice(0).forEach(u => u());
     if (engine) engine.stop();
     engine = null; schemaVer = 0;
+  }
+  // Başka bir sekmede göç bitti: bu sayfa eski düzende yazmayı bırakır ve yenilenir.
+  function schemaChanged() {
+    stopListening();
+    hideSplashNow();
+    const el = document.createElement('div');
+    el.className = 'auth-bg';
+    el.innerHTML = `<div class="auth"><div class="auth-brand"><img src="assets/logo.svg" alt="" width="34" height="34"><b>Topluluk Takip</b></div>
+      <p class="auth-sub">Veri yeni yapıya taşındı, sayfa yenileniyor…</p></div>`;
+    document.body.appendChild(el);
+    setTimeout(() => location.reload(), 1500);
   }
   // Rol haritası Ekip listesinden türer: tek doğru kaynak data.people, kurallar da bunu okur.
   function writeRoles(batch) {
@@ -309,8 +321,35 @@
     }
   });
 
+  // Göç kartı: yalnız eski düzende ve başkana görünür.
+  function paintMigrate() {
+    const sec = document.getElementById('migrateSec'), box = document.getElementById('migrateBox');
+    if (!sec || !box) return;
+    sec.hidden = !(engine && engine.name === 'v1' && chairNow());
+    if (sec.hidden || box.querySelector('#btnMigrate')) return;
+    box.innerHTML = `<p class="set-hint">Veriyi, her kayıt ayrı belgede duracak şekilde yeni yapıya taşır. Böylece yalnız
+        değişen kayıt gönderilir, silinen kayıt geri getirilebilir. Önce bütün verinin yedeği iner. Taşıma birkaç
+        saniye sürer; o sırada kimse bir şey değiştirmesin. Bitince herkesin sayfası kendiliğinden yenilenir.</p>
+      <div class="set-row"><button type="button" class="btn-ghost" id="btnMigrate">Veriyi yeni yapıya taşı</button></div>
+      <p class="set-hint" id="migrateMsg" role="status"></p>`;
+    box.querySelector('#btnMigrate').onclick = () => {
+      if (confirm('Veri yeni yapıya taşınsın mı? Önce yedek dosyası iner.')) migrate();
+    };
+  }
+  function showMigrateMsg(t, isErr) {
+    const m = document.getElementById('migrateMsg');
+    if (!m) return;
+    m.textContent = t;
+    m.classList.toggle('err', !!isErr);
+  }
+  function migrate() {
+    if (!engine || !engine.migrate) return Promise.resolve({ ok: false, counts: {} });
+    return engine.migrate(verify, showMigrateMsg);
+  }
+
   function paint() {
     paintHist();
+    paintMigrate();
     const box = document.getElementById('syncBox');
     if (!box) return;
     box.innerHTML = html();
@@ -402,6 +441,6 @@
     setTimeout(() => q('pwOld').focus(), 50);
   }
 
-  window.Sync = { init, html, paint, verify, changePass, push: () => engine && engine.push(), changedParts: () => (window.SyncV1 ? SyncV1.changedParts() : []), mergePart: (...x) => SyncV1.mergePart(...x), mode: () => (engine ? engine.name : ''), core, history, restore, pruneHistory, PARTS, state: () => ({ status, lastError, lastAt, user: user && user.email }) };
+  window.Sync = { init, html, paint, verify, changePass, push: () => engine && engine.push(), changedParts: () => (window.SyncV1 ? SyncV1.changedParts() : []), mergePart: (...x) => SyncV1.mergePart(...x), mode: () => (engine ? engine.name : ''), migrate, core, history, restore, pruneHistory, PARTS, state: () => ({ status, lastError, lastAt, user: user && user.email }) };
   init();
 })();

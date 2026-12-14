@@ -774,13 +774,14 @@ $('btnResetAll').onclick = () => {
   confirmWithPassword('Bütün veriler silinecek. Bu işlem geri alınamaz.', () => { data = Store.normalize(null); save(); });
 };
 
-// Yedek: şimdilik ekip arasında veri taşımanın yolu bu (sunucu gelince kalkacak)
-$('btnExport').onclick = () => {
+// Yedek: bütün verinin dosya kopyası. Göçten önce de kendiliğinden iner.
+function exportData() {
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
   a.download = `topluluk-takip-${new Date().toISOString().slice(0, 10)}.json`;
   a.click();
-};
+}
+$('btnExport').onclick = () => exportData();
 $('btnImport').onclick = () => $('fileImport').click();
 $('fileImport').onchange = async e => {
   try {
