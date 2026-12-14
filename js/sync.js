@@ -161,7 +161,7 @@
   function startListening() {
     if (engine || metaUnsubs.length) return;
     metaUnsubs.push(db.collection(COL).doc(ROLE_DOC).onSnapshot(d => applyRoleDoc(((d.exists && d.data()) || {}).byUid), () => {}));
-    metaUnsubs.push(db.collection('meta').doc('schema').onSnapshot(d => {
+    metaUnsubs.push(db.collection('meta').doc('schema').onSnapshot({ includeMetadataChanges: true }, d => {
       // Yeni cihazda belge önce boş önbellekten gelir: sürüm sunucudan öğrenilir.
       if (!d.exists && d.metadata && d.metadata.fromCache) return;
       const v = d.exists && d.data() && d.data().version >= 2 ? 2 : 1;

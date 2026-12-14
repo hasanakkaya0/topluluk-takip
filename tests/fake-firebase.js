@@ -49,12 +49,23 @@ function fakeFirebase(w) {
     return { size: list.length, docs: list, forEach: f => list.forEach(f), metadata: { hasPendingWrites: fake.waiting.length > 0, fromCache } };
   };
   // emit({fromCache: true}): yeni cihazda önbellekten gelen ilk (çoğu zaman boş) görüntü
+  // Gerçek Firestore gibi (fake.realMeta): includeMetadataChanges istemeyen dinleyici, veri aynı kalıp
+  // yalnız fromCache değiştiğinde (önbellekteki görüntüyü sunucu onayladığında) çağrılmaz.
+  const keyOf = s => JSON.stringify(s.docs ? s.docs.map(d => [d.id, d.data()]) : [s.exists, s.data()]);
+  const deliver = (l, s) => {
+    const k = keyOf(s);
+    if (fake.realMeta && !l.meta && l.key === k) return;
+    l.key = k;
+    l.cb(s);
+  };
   fake.emit = (o = {}) => {
     fromCache = !!o.fromCache;
-    [...colL].forEach(l => { if (!l.off) l.cb(colSnap(l.name)); });
-    [...docL].forEach(l => { if (!l.off) l.cb(docSnap(l.name, l.id)); });
+    [...colL].forEach(l => { if (!l.off) deliver(l, colSnap(l.name)); });
+    [...docL].forEach(l => { if (!l.off) deliver(l, docSnap(l.name, l.id)); });
     fromCache = false;
   };
+  // onSnapshot(cb, err) ya da onSnapshot({includeMetadataChanges}, cb, err)
+  const args = a => (typeof a[0] === 'function' ? { meta: false, cb: a[0], err: a[1] } : { meta: !!(a[0] && a[0].includeMetadataChanges), cb: a[1], err: a[2] });
   const off = (list, l) => () => { l.off = true; const i = list.indexOf(l); if (i > -1) list.splice(i, 1); };
   const ref = (name, id) => {
     const r = { _col: name, _id: id || 'g' + (++autoId) };
@@ -62,12 +73,14 @@ function fakeFirebase(w) {
       if (name === 'gecmis') { const h = hist.find(x => x.id === r._id); return Promise.resolve({ exists: !!h, data: () => h && h.val }); }
       return Promise.resolve(docSnap(name, r._id));
     };
-    r.onSnapshot = (cb, err) => {
-      const l = { name, id: r._id, cb, err };
+    r.onSnapshot = (...a) => {
+      const l = Object.assign({ name, id: r._id }, args(a));
       docL.push(l);
-      // cacheFirst: yeni cihazdaki gibi ilk görüntü boş önbellekten gelir
-      if (fake.cacheFirst) cb({ id: r._id, exists: false, data: () => undefined, metadata: { fromCache: true } });
-      else cb(docSnap(name, r._id));
+      // cacheFirst: ilk görüntü önbellekten gelir (fake.cached varsa onun içeriğiyle, yoksa boş)
+      if (fake.cacheFirst) {
+        const c = fake.cached && fake.cached[name + '/' + r._id];
+        deliver(l, { id: r._id, exists: !!c, data: () => c, metadata: { fromCache: true } });
+      } else deliver(l, docSnap(name, r._id));
       return off(docL, l);
     };
     return r;
@@ -89,10 +102,10 @@ function fakeFirebase(w) {
   const db = {
     collection(name) {
       const c = {
-        onSnapshot(cb, err) {
-          const l = { name, cb, err };
+        onSnapshot(...a) {
+          const l = Object.assign({ name }, args(a));
           colL.push(l);
-          if (name === 'topluluk') { fake.snapCb = cb; fake.errCb = err; }
+          if (name === 'topluluk') { fake.snapCb = l.cb; fake.errCb = l.err; }
           return off(colL, l);
         },
         doc: id => ref(name, id),

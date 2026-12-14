@@ -592,3 +592,39 @@ test('v1: the sync card says up to date right after loading', async () => {
   fake.emit(); await tick();
   assert.equal(a.get('Sync.state().status'), 'ok');
 });
+
+// Canlıda yakalandı: önbellek doluyken sayfa yenilenince ekran boş kaldı. Önbellekteki görüntü
+// atlanıyordu, sunucu aynı veriyi onaylayınca da Firestore yeni bir bildirim göndermiyordu.
+test('a reload with a warm cache still loads the data', async () => {
+  const a = boot();
+  const fake = withSync(a, true, f => {
+    seedCloud(a, f, seed());
+    f.realMeta = true;
+    f.cacheFirst = true;          // meta/schema önbellekte "yok" olarak duruyor
+  });
+  signIn(a, fake);
+  fake.emit();                    // sunucu: meta/schema gerçekten yok → eski düzen başlar
+  assert.equal(a.get('Sync.mode()'), 'v1');
+  fake.emit({ fromCache: true }); // önbellekteki bölümler (atlanır)
+  fake.emit();                    // sunucu: aynı veri, yalnız onay
+  await tick();
+  assert.equal(a.get('data.tasks.length'), 1);
+  assert.equal(a.get('data.tasks[0].title'), 'Afiş bas');
+});
+
+test('v2: a reload with a warm cache still loads the data', async () => {
+  const a = boot();
+  const fake = withSync(a, true, f => {
+    f.schema(2);
+    f.putRec('tasks', { id: 't1', title: 'Afiş bas', status: 'todo', assignees: [], blockedBy: [] });
+    f.realMeta = true;
+    f.cacheFirst = true;
+    f.cached = { 'meta/schema': { version: 2 } };
+  });
+  signIn(a, fake);
+  fake.emit({ fromCache: true });
+  fake.emit();
+  await tick();
+  assert.equal(a.get('Sync.mode()'), 'v2');
+  assert.equal(a.get('data.tasks.length'), 1);
+});

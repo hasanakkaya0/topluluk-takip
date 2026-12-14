@@ -84,7 +84,9 @@ window.SyncV1 = (function () {
   function startListening() {
     if (unsub) return;
     const db = core.db;
-    unsub = db.collection(COL).onSnapshot(snap => {
+    // includeMetadataChanges: önbellekteki ilk görüntü atlanıyor; sunucu aynı veriyi onaylayınca
+    // da haber gelsin, yoksa ekran boş kalır.
+    unsub = db.collection(COL).onSnapshot({ includeMetadataChanges: true }, snap => {
       const incoming = {};
       snap.forEach(doc => {
         if (doc.id === ROLE_DOC) return;               // rolü çekirdek ayrıca dinliyor
