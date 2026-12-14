@@ -5,6 +5,8 @@ const path = require('path');
 const root = path.join(__dirname, '..');
 const read = f => fs.readFileSync(path.join(root, f), 'utf8');
 
+// seed: başlangıç verisi. Uygulama tarayıcı deposundan okumaz (veri buluttan gelir); testte
+// betikler yüklendikten sonra doğrudan belleğe konur.
 function boot(seed) {
   const html = read('index.html').replace(/<script src="[^"]+"><\/script>/g, '');
   const dom = new JSDOM(html, { runScripts: 'outside-only', url: 'http://localhost/' });
@@ -15,12 +17,12 @@ function boot(seed) {
   w.confirm = () => true;
   w.prompt = () => 'deneme notu';
   w.alert = () => {};
-  if (seed) w.localStorage.setItem('topluluk-takip-v1', JSON.stringify(seed));
   const errors = [];
   w.addEventListener('error', e => errors.push(e.message));
   // let/const üst düzey tanımlarını eval'lar arasında paylaşmak için var'a çevir
   for (const f of ['js/appearance.js', 'js/store.js', 'js/templates.js', 'js/app.js', 'js/events.js', 'js/meetings.js', 'js/lists.js', 'js/quick.js', 'js/extra.js', 'js/boot.js'])
     w.eval(read(f).replace(/^(let|const) /gm, 'var '));
+  if (seed) { w.__seed = JSON.stringify(seed); w.eval('data = Store.normalize(JSON.parse(__seed)); lastSnap = JSON.stringify(data); render();'); }
   const $ = id => w.document.getElementById(id);
   const fire = (el, type) => el.dispatchEvent(new w.Event(type, { bubbles: true, cancelable: true }));
   const show = v => w.eval(`view='${v}'; render()`);
