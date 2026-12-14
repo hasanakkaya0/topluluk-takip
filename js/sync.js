@@ -10,9 +10,9 @@
    Firestore kuralları sağlar: firebase/firestore.rules içindeki uid listesindeki
    hesaplar dışında kimse okuyup yazamaz. Depo herkese açık olsa da veri açık değildir.
 
-   Çakışma: veri tek bir belgede değil, bölüm bölüm (görevler, etkinlikler, sponsorlar…)
-   ayrı belgelerde durur. Böylece biri görevlerle, bir başkası sponsorlarla uğraşırken
-   birbirlerinin işini ezmezler. Aynı bölümü aynı anda iki kişi değiştirirse son yazan kazanır.
+   Bu dosya ortak kısımdır: giriş, rol, Ayarlar kartı, şifre. Verinin kendisini meta/schema
+   sürümüne göre iki motordan biri taşır: js/sync-v1.js (eski düzen, bölüm başına tek belge) ya da
+   js/sync-v2.js (kayıt başına belge, yalnız fark yazılır).
    ===================================================================== */
 (function () {
   'use strict';
@@ -319,6 +319,9 @@
       firebase.initializeApp(CFG);
       auth = firebase.auth();
       db = firebase.firestore();
+      // Çevrimdışı önbellek: internet yokken yapılan değişiklik kaybolmaz, bağlantı gelince gider.
+      // Desteklenmezse (ör. gizli pencere) önbelleksiz devam edilir.
+      try { const p = db.enablePersistence({ synchronizeTabs: true }); if (p && p.catch) p.catch(() => {}); } catch (e) { /* yoksay */ }
       splashTimer = setTimeout(() => { if (firstCheck) showConnectError(); }, SPLASH_MAX_MS);
       auth.onAuthStateChanged(u => {
         if (firstCheck) { clearTimeout(splashTimer); firstCheck = false; }
