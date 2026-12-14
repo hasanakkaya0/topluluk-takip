@@ -5,7 +5,7 @@ service cloud.firestore {
     // WHO CAN DO WHAT
     //
     // Roles are managed inside the app (Settings > Team) and stored in topluluk/roles as a
-    // real map, uid -> 'chair' | 'board' | 'member'. These rules read that map, so changing
+    // real map, uid -> {role: 'chair' | 'board' | 'member', pid, com}. These rules read that map, so changing
     // someone's role in the app changes what the server itself allows — the app is not just
     // hiding buttons. Adding a member no longer means editing and redeploying these rules.
     //
@@ -27,8 +27,22 @@ service cloud.firestore {
         ? get(/databases/$(database)/documents/topluluk/roles).data.byUid
         : {};
     }
-    function roleOf() {
+    // An entry is {role, pid (the person on the team list), com (committee)}; older entries are
+    // just the role text. pid and com let the rules tell who is on a task and who is in finance.
+    function roleEntry() {
       return request.auth == null ? '' : roleMap().get(request.auth.uid, '');
+    }
+    function roleOf() {
+      let e = roleEntry();
+      return e is string ? e : e.get('role', '');
+    }
+    function myPid() {
+      let e = roleEntry();
+      return e is string ? '' : e.get('pid', '');
+    }
+    function myCom() {
+      let e = roleEntry();
+      return e is string ? '' : e.get('com', '');
     }
     function isMember() { return isRoot() || roleOf() != ''; }
     function isBoard() { return isRoot() || roleOf() == 'chair' || roleOf() == 'board'; }

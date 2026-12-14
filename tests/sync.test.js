@@ -12,6 +12,7 @@ const seedCloud = (a, f, s) => {
   const n = JSON.parse(JSON.stringify(a.w.Store.normalize(JSON.parse(JSON.stringify(s)))));
   Object.keys(n).forEach(k => f.put(k, n[k]));
 };
+const data0pid = a => a.get('data.people[0].id');
 const tick = () => new Promise(r => setImmediate(r));
 
 const seed = () => ({
@@ -270,7 +271,7 @@ test('yetki: başkan rol verince bulut rol belgesi güncellenir', async () => {
   a.w.eval("data.people[0].uid = 'UYE'; data.people[0].role = 'board'; Sync.push();");
   await tick();
   // jsdom nesnesi başka bir realm'de: karşılaştırmayı metin üzerinden yap
-  assert.equal(JSON.stringify(fake.docs.get('roles').byUid), JSON.stringify({ UYE: 'board', BASKAN: 'chair' }));
+  assert.equal(JSON.stringify(fake.docs.get('roles').byUid), JSON.stringify({ UYE: { role: 'board', pid: data0pid(a), com: '' }, BASKAN: { role: 'chair', pid: '', com: '' } }));
   assert.deepEqual(a.errors, []);
 });
 

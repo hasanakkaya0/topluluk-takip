@@ -16,7 +16,7 @@ window.SyncV2 = (function () {
   const COLS = DIFF_COLS;
   const META = ['updatedAt', 'updatedBy', 'writerId', 'deletedAt'];
   const OPS_PER_BATCH = 200;   // her işlem iki yazma (belge + günlük); Firestore sınırı 500
-  let core = null, base = null, unsubs = [], pendingOps = 0;
+  let core = null, base = null, unsubs = [], pendingOps = 0, teamFresh = false;
 
   const clone = v => JSON.parse(JSON.stringify(v === undefined ? null : v));
   // Alan sırasından bağımsız karşılaştırma: buluttan gelen belgede alanların sırası farklı olabilir.
@@ -42,9 +42,12 @@ window.SyncV2 = (function () {
     const list = [];
     snap.forEach(d => { const v = d.data(); if (v && !v.deletedAt) list.push(Object.assign(clean(v), { id: d.id })); });
     list.sort(byId);
-    if (sameList(list, base[col])) return;   // kendi yazdığımız geri geldi
-    data[col] = list;
-    applyRemote();
+    const teamNow = col === 'people' && !teamFresh && !(snap.metadata && snap.metadata.fromCache);
+    if (!sameList(list, base[col])) {   // aynıysa: kendi yazdığımız geri geldi
+      data[col] = list;
+      applyRemote();
+    }
+    if (teamNow) { teamFresh = true; core.checkRoles(); }   // Ekip sunucudan geldi: rol haritası denetlenir
   }
   function onConfig(d) {
     const cfg = Store.normalize({ config: d.exists ? clean(d.data()) : {} }).config;
@@ -119,13 +122,17 @@ window.SyncV2 = (function () {
       core = c;
       base = snapshotOf(data);
       const db = core.db;
-      unsubs = COLS.map(col => db.collection(col).onSnapshot(s => onCol(col, s), onErr));
+      teamFresh = false;
+      unsubs = COLS.map(col => (col === 'people'
+        ? db.collection(col).onSnapshot({ includeMetadataChanges: true }, s => onCol(col, s), onErr)
+        : db.collection(col).onSnapshot(s => onCol(col, s), onErr)));
       unsubs.push(db.collection('meta').doc('config').onSnapshot(onConfig, onErr));
     },
     stop() { unsubs.splice(0).forEach(u => u()); },
     save,
     push: save,
     pending: () => pendingOps,
+    teamLoaded: () => teamFresh,
     pendingText: n => `${n} değişiklik bekliyor`
   };
 })();

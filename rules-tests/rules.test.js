@@ -54,6 +54,16 @@ test('rol belgesi: üye değiştiremez, başkan değiştirir', async () => {
   await assertSucceeds(doc('CHAIR', 'topluluk/roles').set({ byUid: { MEMBER: 'board' } }));
 });
 
+test('role entries: both the old text and the new {role, pid, com} form work', async () => {
+  await seed('topluluk/roles', { byUid: { CHAIR: { role: 'chair', pid: 'pc', com: '' }, MEMBER: 'member',
+    BOARD: { role: 'board', pid: 'pb', com: 'finans' } } });
+  await assertSucceeds(doc('CHAIR', 'topluluk/people').set(part('[]')));
+  await assertSucceeds(doc('MEMBER', 'topluluk/tasks').get());
+  await assertSucceeds(doc('BOARD', 'topluluk/tasks').get());
+  await assertFails(doc('BOARD', 'topluluk/people').set(part('[]')));
+  await assertSucceeds(doc('CHAIR', 'topluluk/roles').set({ byUid: { MEMBER: { role: 'member', pid: 'pm', com: '' } } }));
+});
+
 test('biçim: fazladan alan, bilinmeyen bölüm ve başka koleksiyon reddedilir', async () => {
   await assertFails(doc('MEMBER', 'topluluk/tasks').set({ ...part('[]'), x: 1 }));
   await assertFails(doc('MEMBER', 'topluluk/foo').set(part('[]')));

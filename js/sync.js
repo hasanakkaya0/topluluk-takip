@@ -147,9 +147,15 @@
     paint();
   }
   // Kurucu hesap rol belgesi ne derse desin başkandır: kendini kilitleme ihtimali kalmasın.
-  function applyRoleDoc(byUid) {
+  // Haritada her hesap {role, pid (Ekip'teki kişi), com (komite)} taşır; eski biçimde yalnız rol metni.
+  let roleDoc = null;   // buluttaki harita (sunucudan geldiyse)
+  function applyRoleDoc(byUid, fromServer) {
     const map = byUid || {};
-    setRole(user && user.uid === window.TT_ROOT ? 'chair' : (map[user && user.uid] || 'member'));
+    if (fromServer) roleDoc = map;
+    const e = map[user && user.uid];
+    const r = typeof e === 'string' ? e : (e && e.role) || '';
+    setRole(user && user.uid === window.TT_ROOT ? 'chair' : (r || 'member'));
+    checkRoles();
   }
 
   /* ---------------- dinleme ----------------
@@ -160,7 +166,8 @@
   const metaUnsubs = [];
   function startListening() {
     if (engine || metaUnsubs.length) return;
-    metaUnsubs.push(db.collection(COL).doc(ROLE_DOC).onSnapshot(d => applyRoleDoc(((d.exists && d.data()) || {}).byUid), () => {}));
+    metaUnsubs.push(db.collection(COL).doc(ROLE_DOC).onSnapshot({ includeMetadataChanges: true },
+      d => applyRoleDoc(((d.exists && d.data()) || {}).byUid, !(d.metadata && d.metadata.fromCache)), () => {}));
     metaUnsubs.push(db.collection('meta').doc('schema').onSnapshot({ includeMetadataChanges: true }, d => {
       // Yeni cihazda belge önce boş önbellekten gelir: sürüm sunucudan öğrenilir.
       if (!d.exists && d.metadata && d.metadata.fromCache) return;
@@ -192,12 +199,29 @@
     setTimeout(() => location.reload(), 1500);
   }
   // Rol haritası Ekip listesinden türer: tek doğru kaynak data.people, kurallar da bunu okur.
+  // Kurallar görev ve harcama yetkisinde kişiyi ve komiteyi de bilmeli: {role, pid, com}.
+  function rolesFromTeam() {
+    const byUid = {};
+    const entry = (p, role) => ({ role, pid: p.id || '', com: p.committeeId || '' });
+    (data.people || []).forEach(p => { if (p.uid) byUid[p.uid] = entry(p, p.role || 'member'); });
+    if (window.TT_ROOT) byUid[window.TT_ROOT] = entry((data.people || []).find(p => p.uid === window.TT_ROOT) || {}, 'chair');
+    return byUid;
+  }
   function writeRoles(batch) {
     if (window.TT_ROLE !== 'chair') return;
-    const byUid = {};
-    (data.people || []).forEach(p => { if (p.uid) byUid[p.uid] = p.role || 'member'; });
-    if (window.TT_ROOT) byUid[window.TT_ROOT] = 'chair';
-    batch.set(db.collection(COL).doc(ROLE_DOC), { byUid });
+    roleDoc = rolesFromTeam();
+    batch.set(db.collection(COL).doc(ROLE_DOC), { byUid: roleDoc });
+  }
+  // Başkan açınca harita Ekip'le uyuşmuyorsa (ör. eski biçim) yeniden yazılır. Ekip sunucudan
+  // gelmeden yazılmaz: önbellekteki boş liste haritayı silip herkesi kilitlemesin.
+  const sortedJSON = v => (v && typeof v === 'object' && !Array.isArray(v)
+    ? '{' + Object.keys(v).sort().map(k => JSON.stringify(k) + ':' + sortedJSON(v[k])).join(',') + '}' : JSON.stringify(v));
+  function checkRoles() {
+    if (window.TT_ROLE !== 'chair' || !roleDoc || !engine || !engine.teamLoaded || !engine.teamLoaded()) return;
+    if (sortedJSON(roleDoc) === sortedJSON(rolesFromTeam())) return;
+    const batch = db.batch();
+    writeRoles(batch);
+    batch.commit().catch(() => {});
   }
   // Motorların kullandığı ortak yüzey
   const core = {
@@ -205,7 +229,7 @@
     get status() { return status; },
     set(s, err) { status = s; if (err !== undefined) lastError = err; paint(); },
     touch() { lastAt = Date.now(); },
-    paint: () => paint(), friendlyErr, writeRoles,
+    paint: () => paint(), friendlyErr, writeRoles, checkRoles,
     noAccess() { stopListening(); showNoAccess(); }
   };
 

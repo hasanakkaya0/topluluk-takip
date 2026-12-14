@@ -17,12 +17,13 @@ async function bootV2(opts = {}) {
   const a = boot();
   const fake = withSync(a, true, f => {
     f.schema(2);
-    const r = recs();
+    if (opts.roles) f.roles(opts.roles);
+    const r = opts.recs || recs();
     Object.keys(r).forEach(col => r[col].forEach(x => f.putRec(col, x)));
     if (opts.config) f.col('meta').set('config', opts.config);
   });
   (opts.member ? signInMember : signIn)(a, fake);
-  fake.emit();
+  fake.emit(opts.cacheOnly ? { fromCache: true } : undefined);
   fake.autoEmit = true;
   fake.writes.length = 0;
   await tick();
@@ -128,8 +129,46 @@ test('v2: config edits write meta/config', async () => {
 
 test('v2: a new person updates the role map', async () => {
   const { a, fake } = await bootV2();
-  a.w.eval("data.people.push({id:'p2', name:'Mert', uid:'UYE2', role:'board'}); save();");
-  assert.equal(fake.docs.get('roles').byUid.UYE2, 'board');
+  a.w.eval("data.people.push({id:'p2', name:'Mert', uid:'UYE2', role:'board', committeeId:'finans'}); save();");
+  assert.equal(JSON.stringify(fake.docs.get('roles').byUid.UYE2), JSON.stringify({ role: 'board', pid: 'p2', com: 'finans' }));
+});
+
+// Kurallar "bu hesap hangi kişi, hangi komitede" bilgisini rol haritasından okur (yetkiler: Faz 1B).
+const team = () => Object.assign(recs(), { people: [{ id: 'p1', name: 'Ayşe Yılmaz', uid: 'UYE', role: 'member', committeeId: 'finans' },
+  { id: 'p0', name: 'Hasan', uid: 'BASKAN', role: 'chair' }] });
+const roleMap = fake => JSON.parse(JSON.stringify(fake.docs.get('roles').byUid));
+
+test('v2: the chair rewrites an old-format role map on open', async () => {
+  const { fake } = await bootV2({ recs: team(), roles: { UYE: 'member', BASKAN: 'chair' } });
+  assert.deepEqual(roleMap(fake), {
+    UYE: { role: 'member', pid: 'p1', com: 'finans' },
+    BASKAN: { role: 'chair', pid: 'p0', com: '' }
+  });
+});
+
+test('v2: the role map is not rewritten before the team arrives from the server', async () => {
+  const { fake } = await bootV2({ recs: team(), roles: { UYE: 'member', BASKAN: 'chair' }, cacheOnly: true });
+  assert.deepEqual(roleMap(fake), { UYE: 'member', BASKAN: 'chair' });
+  fake.emit(); await tick();
+  assert.equal(roleMap(fake).UYE.pid, 'p1');
+});
+
+test('v2: an up-to-date role map is left alone', async () => {
+  const cur = { UYE: { role: 'member', pid: 'p1', com: 'finans' }, BASKAN: { role: 'chair', pid: 'p0', com: '' } };
+  const { fake } = await bootV2({ recs: team(), roles: cur });
+  assert.equal(fake.writes.filter(w => w[2] === 'roles').length, 0);
+});
+
+test('v2: a member never rewrites the role map', async () => {
+  const { a, fake } = await bootV2({ recs: team(), roles: { UYE: 'member', BASKAN: 'chair' }, member: true });
+  assert.deepEqual(roleMap(fake), { UYE: 'member', BASKAN: 'chair' });
+  assert.equal(a.get('TT_ROLE'), 'member');
+});
+
+test('v2: a member reads its role from a new-format map', async () => {
+  const { a } = await bootV2({ recs: team(), roles: { UYE: { role: 'board', pid: 'p1', com: 'finans' } }, member: true });
+  assert.equal(a.get('TT_ROLE'), 'board');
+  assert.deepEqual(a.errors, []);
 });
 
 test('v2: a member signing in sees the same records', async () => {
