@@ -153,22 +153,69 @@
       if (cur && cur !== '{}') localStorage.setItem(BACKUP_KEY, cur);
     } catch (e) { /* yoksay */ }
   }
+  // Üç yönlü birleştirme: taban = bulutla en son anlaştığımız hâl, yerel = henüz gönderilmemiş
+  // değişikliklerimiz, uzak = başka cihazdan gelen. Kayıtlar id'ye göre eşleşir; bir kaydı yalnız
+  // bir taraf değiştirdiyse o kazanır, ikisi de değiştirdiyse yerel. Silme, karşı taraf o kaydı
+  // değiştirmediyse geçerlidir: düzenlenmiş bir kayıt hiçbir zaman sessizce kaybolmaz.
+  const same = (x, y) => JSON.stringify(x) === JSON.stringify(y);
+  const byId = list => (Array.isArray(list) && list.every(r => r && typeof r === 'object' && r.id)
+    ? new Map(list.map(r => [r.id, r])) : null);
+  function mergePart(key, base, local, remote) {
+    if (key === 'config') {
+      const b = base || {}, l = local || {}, r = remote || {}, out = {};
+      new Set([...Object.keys(r), ...Object.keys(l)]).forEach(k => {
+        out[k] = !same(l[k], b[k]) ? l[k] : r[k];
+        if (out[k] === undefined) delete out[k];
+      });
+      return out;
+    }
+    const B = byId(base || []), L = byId(local), R = byId(remote);
+    if (!B || !L || !R) return !same(local, base) ? local : remote;
+    const pick = id => {
+      const inL = L.has(id), inR = R.has(id), inB = B.has(id);
+      const lChanged = inL && (!inB || !same(L.get(id), B.get(id)));
+      const rChanged = inR && (!inB || !same(R.get(id), B.get(id)));
+      if (inL && inR) return lChanged ? L.get(id) : R.get(id);
+      if (inL) return !inB || lChanged ? L.get(id) : undefined;
+      if (inR) return !inB || rChanged ? R.get(id) : undefined;
+      return undefined;
+    };
+    const out = [], seen = new Set();
+    remote.forEach(r => { seen.add(r.id); const v = pick(r.id); if (v) out.push(v); });
+    local.forEach((l, i) => {
+      if (seen.has(l.id)) return;
+      const v = pick(l.id);
+      if (!v) return;
+      // yalnız yerelde olanı, yereldeki komşusunun hemen arkasına koy
+      const prev = local.slice(0, i).reverse().find(p => out.some(o => o.id === p.id));
+      out.splice(prev ? out.findIndex(o => o.id === prev.id) + 1 : 0, 0, v);
+    });
+    return out;
+  }
   // Gelen bölümleri yerele uygular. Dönen değer: gerçekten değişen bölüm sayısı.
   function applyParts(incoming) {
     const keys = Object.keys(incoming);
     if (!keys.length) return 0;
+    const merged = [];
     applying = true;
     try {
       keys.forEach(k => {
         const v = safeParse(incoming[k]);
-        if (v !== undefined) data[k] = v;
+        if (v === undefined) return;
+        const base = lastSeen[k] === undefined ? undefined : safeParse(lastSeen[k]);
+        if (base !== undefined && partText(k) !== lastSeen[k]) {   // gönderilmemiş yerel değişiklik var
+          data[k] = mergePart(k, base, data[k], v);
+          merged.push(k);
+        } else data[k] = v;
       });
       data = Store.normalize(data);
       if (typeof syncMark === 'function') syncMark();
-      keys.forEach(k => { lastSeen[k] = partText(k); });
+      // Birleşen bölümde taban, buluttaki hâldir: fark gönderilmeyi bekleyen değişiklik olarak kalır.
+      keys.forEach(k => { lastSeen[k] = merged.includes(k) ? incoming[k] : partText(k); });
       Store.save(data);
       if (typeof render === 'function') render();
     } finally { applying = false; }
+    if (merged.length) pushNow();
     return keys.length;
   }
   function startListening() {
@@ -354,6 +401,6 @@
     setTimeout(() => q('pwOld').focus(), 50);
   }
 
-  window.Sync = { init, html, paint, verify, changePass, push: pushNow, changedParts, PARTS, state: () => ({ status, lastError, lastAt, user: user && user.email }) };
+  window.Sync = { init, html, paint, verify, changePass, push: pushNow, changedParts, mergePart, PARTS, state: () => ({ status, lastError, lastAt, user: user && user.email }) };
   init();
 })();

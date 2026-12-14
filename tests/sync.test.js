@@ -428,3 +428,90 @@ test('şifre: komite üyesi de kendi şifresini değiştirebilir', async () => {
   assert.equal(fake.newPass, 'uyeSifresi99');
   assert.deepEqual(a.errors, []);
 });
+
+// ---- gönderilmemiş yerel değişiklik + uzaktan gelen aynı bölüm: kayıt kayıt birleşir ----
+// Başlangıç: bulut boş, yerel veri yüklenir; taban = buluttaki hâl.
+async function synced() {
+  const a = boot(seed());
+  const fake = withSync(a);
+  signIn(a, fake);
+  fake.emit();
+  await tick();
+  const cloud = k => JSON.parse(fake.docs.get(k).data);
+  // başka cihaz: buluttaki bölümü alır, değiştirir, yazar; sonra anlık görüntü bize ulaşır
+  const remote = (k, fn) => { const v = cloud(k); fake.put(k, fn(v) || v); fake.emit(); return tick(); };
+  const local = js => a.w.eval(js + '; save();');
+  const ids = k => a.get('data')[k].map(x => x.id);
+  return { a, fake, cloud, remote, local, ids };
+}
+
+test('merge: my unsent task survives an incoming change', async () => {
+  const { a, cloud, remote, local, ids } = await synced();
+  local("data.tasks.push({id:'benim',title:'Benim işim',status:'todo',assignees:[]})");
+  await remote('tasks', v => { v.push({ id: 'onun', title: 'Onun işi', status: 'todo', assignees: [] }); });
+  assert.deepEqual(ids('tasks').sort(), ['benim', 'onun', 't1']);
+  assert.deepEqual(cloud('tasks').map(t => t.id).sort(), ['benim', 'onun', 't1'], 'birleşen hâl buluta gitmeli');
+  assert.deepEqual(a.errors, []);
+});
+
+test('merge: both edit different tasks, both edits stay', async () => {
+  const { a, cloud, remote, local } = await synced();
+  local("data.tasks.push({id:'t2',title:'İkinci',status:'todo',assignees:[]})");
+  a.w.eval('Sync.push()'); await new Promise(r => setImmediate(r));
+  local("data.tasks.find(t=>t.id==='t1').title='Afiş (benim)'");
+  await remote('tasks', v => { v.find(t => t.id === 't2').status = 'done'; });
+  const ts = a.get('data').tasks;
+  assert.equal(ts.find(t => t.id === 't1').title, 'Afiş (benim)');
+  assert.equal(ts.find(t => t.id === 't2').status, 'done');
+  assert.equal(cloud('tasks').find(t => t.id === 't1').title, 'Afiş (benim)');
+});
+
+test('merge: both edit the same task, mine wins', async () => {
+  const { a, remote, local } = await synced();
+  local("data.tasks[0].title='Benim başlığım'");
+  await remote('tasks', v => { v[0].title = 'Onun başlığı'; });
+  assert.equal(a.get('data').tasks[0].title, 'Benim başlığım');
+});
+
+test('merge: a task deleted elsewhere disappears unless I edited it', async () => {
+  const s1 = await synced();
+  s1.local("data.tasks.push({id:'yeni',title:'Yeni',status:'todo',assignees:[]})");
+  await s1.remote('tasks', () => []);
+  assert.deepEqual(s1.ids('tasks'), ['yeni'], 'dokunmadığım t1 silinmiş olmalı');
+
+  const s2 = await synced();
+  s2.local("data.tasks[0].title='Düzenledim'");
+  await s2.remote('tasks', () => []);
+  assert.deepEqual(s2.ids('tasks'), ['t1'], 'düzenlediğim kayıt kaybolmamalı');
+});
+
+test('merge: a task I deleted stays deleted unless it was edited elsewhere', async () => {
+  const s1 = await synced();
+  s1.local('data.tasks = []');
+  await s1.remote('tasks', v => { v.push({ id: 'onun', title: 'Onun', status: 'todo', assignees: [] }); });
+  assert.deepEqual(s1.ids('tasks'), ['onun']);
+
+  const s2 = await synced();
+  s2.local('data.tasks = []');
+  await s2.remote('tasks', v => { v[0].status = 'done'; });
+  assert.deepEqual(s2.ids('tasks'), ['t1'], 'başkasının değiştirdiği kayıt kaybolmamalı');
+});
+
+test('merge: config lists merge per key', async () => {
+  const { a, remote, local } = await synced();
+  local("data.config.eventTypes.push({id:'yerel',name:'Yerel tip'})");
+  await remote('config', v => { v.phases.push({ id: 'uzak', name: 'Uzak evre' }); });
+  const c = a.get('data').config;
+  assert.ok(c.eventTypes.some(x => x.id === 'yerel'));
+  assert.ok(c.phases.some(x => x.id === 'uzak'));
+});
+
+test('merge: first snapshot still lets the cloud win', async () => {
+  const a = boot(seed());
+  const fake = withSync(a);
+  fake.put('tasks', [{ id: 'bulut', title: 'Buluttaki', status: 'todo', assignees: [] }]);
+  signIn(a, fake);
+  fake.emit();
+  await tick();
+  assert.deepEqual(a.get('data').tasks.map(t => t.id), ['bulut'], 'yereldeki eski t1 geri gelmemeli');
+});
