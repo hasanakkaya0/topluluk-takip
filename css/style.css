@@ -936,3 +936,8 @@ li.task[style*="--stripe"]::before{content:"";position:absolute;left:3px;top:6px
 .dreqrow .sub{font-size:var(--t-sm);color:var(--ink-soft)}
 .dreqrow .note{font-size:var(--t-sm);color:var(--ink-soft);font-style:italic}
 #dlgDate .body{display:grid;gap:12px}
+/* Ayarlar › Çöp kutusu, Son değişiklikler */
+.trash,.recent{list-style:none;margin:8px 0;padding:0;display:flex;flex-direction:column;gap:8px;max-height:340px;overflow:auto}
+.trash li,.recent li{padding:8px 10px;border:1px solid var(--rule);border-radius:8px;background:var(--card-2)}
+.trash li{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.trash small,.recent small{display:block;color:var(--ink-soft);font-size:var(--t-sm)}

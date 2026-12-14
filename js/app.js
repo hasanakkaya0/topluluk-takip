@@ -937,7 +937,11 @@ function renderAppearance() {
 }
 window.addEventListener('appearance', renderAppearance);
 $('themeBtn').onclick = () => Appearance.toggle();
-$('btnSettings').onclick = () => { renderAppearance(); $('dlgSettings').showModal(); };
+$('btnSettings').onclick = () => {
+  renderAppearance();
+  if (typeof renderTrash === 'function') { renderTrash(); renderRecent(); }
+  $('dlgSettings').showModal();
+};
 $('tabSettings').onclick = () => $('btnSettings').click();
 $('roleBarExit').onclick = () => setPreview('');
 $('btnCloseSettings').onclick = $('btnDoneSettings').onclick = () => $('dlgSettings').close();

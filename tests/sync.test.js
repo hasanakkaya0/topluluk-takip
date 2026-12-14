@@ -143,7 +143,7 @@ test('yetki: komite üyesinde Ayarlar bölümleri ve kalıcı silmeler kapalı',
   assert.equal(a.w.document.body.classList.contains('not-board'), true);
   // Ekip başkana, Listeler ve Kayıt yönetim kuruluna özel; Görünüm herkeste
   assert.deepEqual([...a.w.document.querySelectorAll('#dlgSettings .set-sec.chair-only h3')].map(h => h.textContent),
-    ['Ekip', 'Listeler', 'Ekip gözüyle bak', 'Kayıt']);
+    ['Ekip', 'Listeler', 'Son değişiklikler', 'Ekip gözüyle bak', 'Kayıt']);
   assert.equal(a.w.document.querySelector('#dlgSettings .set-sec:not(.chair-only) h3').textContent, 'Görünüm');
   // etkinlik silme düğmesi hiç çizilmiyor
   a.w.eval("openEvent('e1')");

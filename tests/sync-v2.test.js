@@ -280,3 +280,62 @@ test('recent changes: the chair reads the newest log entries first', async () =>
   assert.deepEqual(list.map(x => x.id), ['t2', 't1']);
   assert.equal(typeof list[0].at, 'number');
 });
+
+/* ---------------- Ayarlar: çöp kutusu ve son değişiklikler ekranı ---------------- */
+const trashRecs = () => Object.assign(recs(), {
+  sponsors: [{ id: 's1', company: 'Acme', deletedAt: ago(3) }],
+  tasks: recs().tasks.concat([{ id: 't9', title: 'Silinen görev', assignees: [], due: iso(1), status: 'todo', deletedAt: ago(29) }])
+});
+const openSettings = a => { a.$('btnSettings').click(); };
+
+test('trash screen: a member sees the trash and restores what they may delete, nothing permanent', async () => {
+  const { a } = await bootV2({ recs: trashRecs(), member: true });
+  openSettings(a);
+  const box = a.$('trashBox');
+  assert.match(box.textContent, /Acme/);
+  assert.match(box.textContent, /Silinen görev/);
+  assert.match(box.textContent, /1 gün/, 'kalıcı silinmesine kalan gün');
+  assert.ok(box.querySelector('[data-trash-restore="sponsors/s1"]'), 'sponsoru geri getirir');
+  assert.equal(box.querySelector('[data-trash-restore="tasks/t9"]'), null, 'görevi getiremez');
+  assert.equal(box.querySelector('[data-trash-purge], #trashAll'), null, 'kalıcı silme yok');
+  box.querySelector('[data-trash-restore="sponsors/s1"]').click();
+  await settle();
+  assert.deepEqual(a.get('data.sponsors.map(s => s.id)'), ['s1']);
+  assert.doesNotMatch(a.$('trashBox').textContent, /Acme/);
+});
+
+test('trash screen: the chair empties the whole trash only after typing the password', async () => {
+  const { a, fake } = await bootV2({ recs: trashRecs() });
+  openSettings(a);
+  assert.ok(a.$('trashBox').querySelector('[data-trash-restore="tasks/t9"]'), 'başkan görevi getirir');
+  a.$('trashAll').click();
+  assert.ok(a.$('dlgPass').hasAttribute('open'), 'şifre sorulur');
+  a.$('passInput').value = 'yanlis';
+  a.$('passForm').dispatchEvent(new a.w.Event('submit', { cancelable: true }));
+  await settle();
+  assert.equal(fake.col('sponsors').has('s1'), true, 'yanlış şifrede silinmez');
+  a.$('passInput').value = fake.realPass;
+  a.$('passForm').dispatchEvent(new a.w.Event('submit', { cancelable: true }));
+  await settle();
+  assert.equal(fake.col('sponsors').has('s1'), false);
+  assert.equal(fake.col('tasks').has('t9'), false);
+  assert.match(a.$('trashBox').textContent, /boş/);
+});
+
+test('recent changes screen: chair only, loads on demand, says who changed what', async () => {
+  const m = await bootV2({ member: true });
+  openSettings(m.a);
+  assert.ok(m.a.$('recentBox').closest('.chair-only'), 'üyede gizli bölüm');
+  const { a, fake } = await bootV2({ recs: Object.assign(recs(), { people: [{ id: 'p1', name: 'Ayşe Yılmaz', uid: 'UYE' }] }) });
+  fake.col('log').set('x', { col: 'tasks', id: 't1', kind: 'update', before: { status: 'todo' }, after: { status: 'done' }, uid: 'UYE', at: ago(0) });
+  openSettings(a);
+  assert.doesNotMatch(a.$('recentBox').textContent, /Afiş bas/, 'açınca okunmaz');
+  a.$('recentLoad').click();
+  await settle();
+  const t = a.$('recentBox').textContent;
+  assert.match(t, /Ayşe Yılmaz/);
+  assert.match(t, /Afiş bas/);
+  assert.match(t, /durum/);
+  assert.match(t, /todo.*done|Yapılacak.*Bitti/);
+  assert.deepEqual(a.errors, []);
+});
