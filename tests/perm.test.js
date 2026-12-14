@@ -208,6 +208,9 @@ test('date request: date and reason are both required', () => {
   assert.equal(task(a, 'mine').dateRequest, undefined);
   askDate(a, 'mine', '', 'gerekçe');
   assert.equal(task(a, 'mine').dateRequest, undefined);
+  askDate(a, 'mine', task(a, 'mine').due, 'aynı tarih');
+  assert.equal(task(a, 'mine').dateRequest, undefined, 'şu anki tarihi istemek talep değil');
+  assert.match(a.$('dateReqErr').textContent, /farklı/);
 });
 
 test('date request: the chair approves or rejects from the summary', () => {

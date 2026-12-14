@@ -877,6 +877,7 @@ $('dateReqForm').onsubmit = e => {
   e.preventDefault();
   const t = data.tasks.find(x => x.id === dateReqId), date = $('dateReqDate').value, reason = $('dateReqWhy').value.trim();
   if (!date || !reason) { $('dateReqErr').textContent = 'Yeni tarihi ve gerekçeyi yaz.'; return; }
+  if (t && date === t.due) { $('dateReqErr').textContent = 'Yeni tarih şu ankinden farklı olsun.'; return; }
   $('dlgDate').close();
   if (!t || !canEditTask(t)) return;
   t.dateRequest = { date, reason, by: myPid(), at: todayKey() };
