@@ -690,7 +690,7 @@ test('toplantı: aksiyon görev olur, Görevler\'de görünür; silinince görev
   assert.equal(a.get('view'), 'meetings');
   assert.equal(a.get('data').meetings.length, 1);
   const kept = a.get('data').tasks.find(x => x.title === 'Afiş hazırla');
-  assert.ok(kept); assert.equal(kept.meetingId, '');
+  assert.ok(kept); assert.equal(kept.meetingId, 'm2', 'bağ kalır: toplantı çöpten dönerse aksiyonları da döner');
 });
 
 test('toplantı: açık kalan aksiyonlar sonraki aynı tip toplantıya devredilir', () => {

@@ -111,7 +111,6 @@ mainEl.addEventListener('click', e => {
     data.meetings.push(n); mtSel = n.id; save(); return;
   }
   if (q('[data-mrm]') && confirm('Toplantı silinsin mi? Aksiyonlar görev olarak kalır.')) {
-    data.tasks.forEach(t => { if (t.meetingId === m.id) t.meetingId = ''; });
     data.meetings = data.meetings.filter(x => x.id !== m.id);
     view = 'meetings'; save();
   }

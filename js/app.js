@@ -220,6 +220,9 @@ function depChoices(t) {
 let openTask = null;
 function taskItem(t, showEvent, slim, hideDue) {
   const done = t.status === 'done';
+  // Yetki: düzenleyemediği görevde kişi yalnız okur (sunucu da aynısını uygular).
+  const ed = canEditTask(t), addOk = canAddPeople(t), rmOk = ed && canRemovePeople();
+  const chk = `<button class="chk" data-act="toggle" aria-label="Tamamlandı olarak işaretle" title="${ed ? 'Tamamla' : 'Bu görevde değişiklik yetkin yok'}"${ed ? '' : ' disabled'}>${CHECK}</button>`;
   const blk = done ? [] : blockersOf(t), dch = depChoices(t);
   const evT = showEvent && (eventTitle(t.eventId) || (t.meetingId && mtTitleById(t.meetingId)));
   // Sorumlu kutusu "kişi ekle" gibi çalışır: seçilen kişi listeden düşer, rozete dönüşür.
@@ -241,18 +244,20 @@ function taskItem(t, showEvent, slim, hideDue) {
   const meta = metaHead + blkPills(false);
   if (slim && openTask !== t.id) {
     return `<li class="task slim${done ? ' done' : ''}" data-id="${t.id}"${stripeStyle(mine)}>
-      <button class="chk" data-act="toggle" aria-label="Tamamlandı olarak işaretle" title="Tamamla">${CHECK}</button>
+      ${chk}
       <button type="button" class="tx" data-topen title="Düzenlemek için aç">
         <span class="tt">${esc(t.title)}</span>${meta ? `<span class="meta">${meta}</span>` : ''}
         ${t.note ? `<span class="note">${esc(t.note)}</span>` : ''}</button>
       <span class="whot${mine.length ? '' : ' none'}">${mine.length ? esc(whoNames(t).slice(0, 2).join(', ') + (mine.length > 2 ? ' +' + (mine.length - 2) : '')) : 'Atanmadı'}</span></li>`;
   }
+  const tx = `<div class="tx"><span class="tt">${esc(t.title)}</span>
+      <div class="meta">${whoPills(rmOk) + metaHead + blkPills(ed)}</div>
+      ${t.note ? `<div class="note">${esc(t.note)}</div>` : ''}</div>`;
+  if (!ed) return `<li class="task ro${done ? ' done' : ''}${slim ? ' opened' : ''}" data-id="${t.id}"${stripeStyle(mine)}>
+    ${chk}${tx}</li>`;
   return `<li class="task${done ? ' done' : ''}${slim ? ' opened' : ''}" data-id="${t.id}"${stripeStyle(mine)}>
-    <button class="chk" data-act="toggle" aria-label="Tamamlandı olarak işaretle" title="Tamamla">${CHECK}</button>
-    <div class="tx"><span class="tt">${esc(t.title)}</span>
-      <div class="meta">${whoPills(true) + metaHead + blkPills(true)}</div>
-      ${t.note ? `<div class="note">${esc(t.note)}</div>` : ''}</div>
-    <select class="who${mine.length ? '' : ' none'}" data-act="assignee" title="Sorumlu ekle">${aopts}</select>
+    ${chk}${tx}
+    ${addOk ? `<select class="who${mine.length ? '' : ' none'}" data-act="assignee" title="Sorumlu ekle">${aopts}</select>` : ''}
     <div class="tact">
       ${t.eventId ? `<select data-act="phase" class="ph" title="Evre">${optsOf('phases', t.phase, 'Evresiz')}</select>` : ''}
       ${(() => {   // seçim listesi "ekle" gibi çalışır: seçilen iş rozete döner, listeden düşer
@@ -262,10 +267,10 @@ function taskItem(t, showEvent, slim, hideDue) {
           <option value="">${mine.length ? '⛓ Bir iş daha ekle' : '⛓ Bağımsız'}</option>${
           free.map(c => `<option value="${c.id}">${esc(c.title)}</option>`).join('')}</select>`;
       })()}
-      ${dateBox('data-act', 'due', t.due, 'Son tarih')}
+      ${dueLocked(t) ? '' : dateBox('data-act', 'due', t.due, 'Son tarih')}
       <button data-act="doing" class="${t.status === 'doing' ? 'on' : ''}" title="Yapılıyor">▶</button>
       <button data-act="note" title="Not">✎</button>
-      <button class="del" data-act="del" title="Sil">✕</button>
+      ${canDeleteTask() ? '<button class="del" data-act="del" title="Sil">✕</button>' : ''}
     </div></li>`;
 }
 
@@ -704,6 +709,7 @@ main.addEventListener('change', e => {
   if (act !== 'assignee' && act !== 'due' && act !== 'phase' && act !== 'dep') return;
   if (halfTyped(e.target)) return;      // yarım yazılmış yıl
   const t = taskOf(e.target);
+  if (!t || !canEditTask(t) || (act === 'assignee' && !canAddPeople(t)) || (act === 'due' && dueLocked(t))) { render(); return; }
   if (act === 'dep') {
     const v = e.target.value;
     if (!v) { e.target.value = ''; return; }          // "Bağımsız" / "bir iş daha ekle" satırı
@@ -737,6 +743,8 @@ main.addEventListener('click', e => {
   const btn = e.target.closest('[data-act]');
   if (!btn) return;
   const act = btn.dataset.act;
+  const bt = btn.closest('li.task') && taskOf(btn);
+  if (!bt || !canEditTask(bt) || (act === 'unwho' && !canRemovePeople()) || (act === 'del' && !canDeleteTask())) return;
   if (act === 'toggle') { const t = taskOf(btn); t.status = t.status === 'done' ? 'todo' : 'done'; save(); }
   else if (act === 'doing') { const t = taskOf(btn); t.status = t.status === 'doing' ? 'todo' : 'doing'; save(); }
   else if (act === 'note') openNote(taskOf(btn));

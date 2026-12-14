@@ -444,7 +444,7 @@ function renderExpenses(ev) {
           ${x.invoice ? '<span class="pill nodate">faturalı</span>' : ''}${claimPill(x)}</div>
         ${x.note ? `<div class="note">${esc(x.note)}</div>` : ''}</div>
       <b class="etot">${money(c.total)}</b>
-      <div class="tact"><button data-rec-edit title="Düzenle">✎</button><button class="del" data-rec-del title="Sil">✕</button></div></li>`;
+      ${canEditExpense() ? '<div class="tact"><button data-rec-edit title="Düzenle">✎</button><button class="del" data-rec-del title="Sil">✕</button></div>' : ''}</li>`;
   }).join('');
   return `<section class="panel t-mint"><header><h2>Harcamalar</h2><span class="count">${list.length}</span>
       <button class="btn sm" data-rec-add="expenses">+ Harcama ekle</button></header>
@@ -643,6 +643,7 @@ mainEl.addEventListener('click', e => {
   if (add) { openRec(add.dataset.recAdd, null, add.dataset.recScope); return; }
   const host = q('.evtab'), kind = host && host.dataset.kind;
   const row = q('li.rec');
+  if (row && kind === 'expenses' && !canEditExpense()) return;   // eklenmiş harcama: başkan + Finans YK
   if (row && q('[data-rec-edit]')) { openRec(kind, row.dataset.rid); return; }
   if (row && q('[data-rec-del]')) {
     if (confirm('Kayıt silinsin mi?')) {
@@ -712,7 +713,7 @@ function dropWithTasks(kind, rid) {
   data[kind] = data[kind].filter(r => r.id !== rid);
   if (kind === 'sponsors') data.speakers.forEach(k => { if (k.sponsorId === rid) k.sponsorId = ''; });
   const own = data.tasks.filter(t => t.srcId === rid);
-  if (own.length && confirm(`Bu kayıttan açılmış ${own.length} görev var. Onlar da silinsin mi?`))
+  if (own.length && canDeleteTask() && confirm(`Bu kayıttan açılmış ${own.length} görev var. Onlar da silinsin mi?`))
     data.tasks = data.tasks.filter(t => t.srcId !== rid);
 }
 
