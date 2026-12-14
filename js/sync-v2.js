@@ -1,6 +1,6 @@
 /* =====================================================================
    Senkron, yeni düzen (v2): her kayıt kendi belgesinde durur (tasks/{id}, events/{id}…),
-   listeler meta/config'te. meta/schema.version = 2 iken çalışır.
+   listeler meta/config'te.
 
    Uygulama eskisi gibi bellekteki `data`'yı değiştirip save() çağırır. Burada her kayıtta
    `data`, bulutla en son anlaşılan hâlle (base) karşılaştırılır (diffData) ve yalnız fark yazılır:

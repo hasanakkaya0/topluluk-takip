@@ -105,7 +105,7 @@ function fakeFirebase(w) {
         onSnapshot(...a) {
           const l = Object.assign({ name }, args(a));
           colL.push(l);
-          if (name === 'topluluk') { fake.snapCb = l.cb; fake.errCb = l.err; }
+          if (name === 'tasks') { fake.snapCb = l.cb; fake.errCb = l.err; }   // erişim hatası denemeleri için
           return off(colL, l);
         },
         doc: id => ref(name, id),
@@ -149,7 +149,7 @@ function fakeFirebase(w) {
   return fake;
 }
 
-const SYNC_FILES = ['sync.js', 'sync-v1.js', 'sync-v2.js'].filter(f => fs.existsSync(path.join(__dirname, '..', 'js', f)));
+const SYNC_FILES = ['sync.js', 'sync-v2.js'];
 function withSync(a, configured = true, before) {
   a.w.TT_ROOT = 'BASKAN';
   a.w.TT_FIREBASE = configured

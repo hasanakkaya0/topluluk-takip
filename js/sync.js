@@ -10,22 +10,20 @@
    Firestore kuralları sağlar: firebase/firestore.rules içindeki uid listesindeki
    hesaplar dışında kimse okuyup yazamaz. Depo herkese açık olsa da veri açık değildir.
 
-   Bu dosya ortak kısımdır: giriş, rol, Ayarlar kartı, şifre. Verinin kendisini meta/schema
-   sürümüne göre iki motordan biri taşır: js/sync-v1.js (eski düzen, bölüm başına tek belge) ya da
-   js/sync-v2.js (kayıt başına belge, yalnız fark yazılır).
+   Bu dosya ortak kısımdır: giriş, rol, Ayarlar kartı, şifre. Verinin kendisini js/sync-v2.js
+   taşır (kayıt başına belge, yalnız fark yazılır). Eski düzen (bölüm başına tek belge) Aralık
+   2026'da taşındı; topluluk/ altında yalnız rol haritası kullanılıyor.
    ===================================================================== */
 (function () {
   'use strict';
   const CFG = window.TT_FIREBASE;
   const COL = 'topluluk';
-  const PARTS = ['people', 'tasks', 'events', 'sponsors', 'speakers', 'meetings', 'expenses', 'config'];
   const DEVICE_KEY = 'topluluk-takip-cihaz';
   // Firebase e-posta biçimi ister ama adresin gerçek olmasını aramaz: üyeler kullanıcı adı yazar,
   // arkada bu alan adı eklenir. Hesaplar da konsolda "kullanici@topluluk-takip.local" diye açılır.
   const USER_DOMAIN = 'topluluk-takip.local';
   const SPLASH_MAX_MS = 10000;   // bu sürede giriş durumu netleşmezse kullanıcıyı ekranda hapsetme
 
-  const HIST = 'gecmis';      // her gönderimde bölümün yeni hâli buraya da yazılır (yalnız eklenir)
   const ROLE_DOC = 'roles';   // uid -> rol haritası; güvenlik kuralları da bunu okur
   let auth = null, db = null, user = null;
   let status = 'off', lastError = '', lastAt = 0;
@@ -148,10 +146,10 @@
   }
   // Kurucu hesap rol belgesi ne derse desin başkandır: kendini kilitleme ihtimali kalmasın.
   // Haritada her hesap {role, pid (Ekip'teki kişi), com (komite)} taşır; eski biçimde yalnız rol metni.
-  let roleDoc = null;   // buluttaki harita (sunucudan geldiyse)
+  let roleDoc = null;   // buluttaki harita (sunucudan geldiyse ve belge varsa)
   function applyRoleDoc(byUid, fromServer) {
     const map = byUid || {};
-    if (fromServer) roleDoc = map;
+    if (fromServer) roleDoc = byUid ? map : null;
     const e = map[user && user.uid];
     const r = typeof e === 'string' ? e : (e && e.role) || '';
     setRole(user && user.uid === window.TT_ROOT ? 'chair' : (r || 'member'));
@@ -159,44 +157,21 @@
   }
 
   /* ---------------- dinleme ----------------
-     Rol belgesi ve şema sürümü burada dinlenir. Şema sürümü hangi senkron motorunun çalışacağını
-     seçer: 1 (ya da belge yok) → js/sync-v1.js, 2 → js/sync-v2.js. */
-  const safeParse = s => { try { return JSON.parse(s); } catch (e) { return undefined; } };
-  let engine = null, schemaVer = 0;
+     Rol belgesi burada, kayıtlar js/sync-v2.js'te dinlenir. */
+  let engine = null;
   const metaUnsubs = [];
   function startListening() {
     if (engine || metaUnsubs.length) return;
     metaUnsubs.push(db.collection(COL).doc(ROLE_DOC).onSnapshot({ includeMetadataChanges: true },
       d => applyRoleDoc(((d.exists && d.data()) || {}).byUid, !(d.metadata && d.metadata.fromCache)), () => {}));
-    metaUnsubs.push(db.collection('meta').doc('schema').onSnapshot({ includeMetadataChanges: true }, d => {
-      // Yeni cihazda belge önce boş önbellekten gelir: sürüm sunucudan öğrenilir.
-      if (!d.exists && d.metadata && d.metadata.fromCache) return;
-      const v = d.exists && d.data() && d.data().version >= 2 ? 2 : 1;
-      if (!engine) startEngine(v);
-      else if (v !== schemaVer) schemaChanged();
-    }, () => { if (!engine) startEngine(1); }));   // eski kurallar meta'yı okutmuyorsa: eski düzen
-  }
-  function startEngine(v) {
-    schemaVer = v;
-    engine = (v === 2 ? window.SyncV2 : window.SyncV1) || null;
+    engine = window.SyncV2 || null;
     if (engine) engine.start(core);
     paint();
   }
   function stopListening() {
     metaUnsubs.splice(0).forEach(u => u());
     if (engine) engine.stop();
-    engine = null; schemaVer = 0;
-  }
-  // Başka bir sekmede göç bitti: bu sayfa eski düzende yazmayı bırakır ve yenilenir.
-  function schemaChanged() {
-    stopListening();
-    hideSplashNow();
-    const el = document.createElement('div');
-    el.className = 'auth-bg';
-    el.innerHTML = `<div class="auth"><div class="auth-brand"><img src="assets/logo.svg" alt="" width="34" height="34"><b>Topluluk Takip</b></div>
-      <p class="auth-sub">Veri yeni yapıya taşındı, sayfa yenileniyor…</p></div>`;
-    document.body.appendChild(el);
-    setTimeout(() => location.reload(), 1500);
+    engine = null;
   }
   // Rol haritası Ekip listesinden türer: tek doğru kaynak data.people, kurallar da bunu okur.
   // Kurallar görev ve harcama yetkisinde kişiyi ve komiteyi de bilmeli: {role, pid, com}.
@@ -253,7 +228,7 @@
         <b class="sy ${status}">${WORD[status] || status}${pend ? ` · ${engine.pendingText(pend)}` : ''}</b></div>
       ${lastAt ? `<div class="set-row"><span class="set-l">Son alışveriş</span><b>${agoText()}</b></div>` : ''}
       ${lastError ? `<p class="set-hint err">${esc(lastError)}</p>` : ''}
-      ${window.TT_ROLE === 'member' ? '<p class="set-hint">Komite üyesisin: kayıt ekleyip düzenleyebilirsin. Listeler, Ekip, yedek ve kalıcı silme yönetim kurulunda.</p>' : ''}
+      ${window.TT_ROLE === 'member' ? '<p class="set-hint">Komite üyesisin: atandığın ve kendi açtığın görevleri düzenlersin; başkanın verdiği işin tarihini değiştirmek için talep açarsın. Listeler, Ekip ve silmeler başkanda.</p>' : ''}
       <p class="set-hint">Değişiklikler kendiliğinden gidip geliyor; onay sorulmuyor. Ekipten biri bir şey
         değiştirdiğinde sende de anında görünür.</p>
       <p class="set-hint">Şifreni sana ilk veren kişi de dahil kimse bilmesin: aşağıdan kendi belirlediğin
@@ -263,119 +238,7 @@
         <button type="button" class="btn-ghost" id="syOut">Çıkış yap</button>
       </div>`;
   }
-  /* ---------------- geçmiş (yalnız başkan) ----------------
-     Kötü bir yazmayı geri almak için: bölümün eski bir hâli seçilir, şifre sorulur, o hâl
-     normal bir değişiklik gibi kaydedilir (Geri al ile o da geri alınabilir). Başkan toplu
-     silme frenine takılmaz, o yüzden küçük bir eski hâle dönmek de mümkün. */
-  const PART_NAMES = { people: 'Ekip', tasks: 'Görevler', events: 'Etkinlikler', sponsors: 'Sponsorlar',
-    speakers: 'Konuşmacılar', meetings: 'Toplantılar', expenses: 'Harcamalar', config: 'Listeler' };
-  const histCache = {};   // id -> {bolum, data}
-  const chairNow = () => (typeof isChair === 'function' ? isChair() : window.TT_ROLE === 'chair');
-  const toDate = v => (v && typeof v.toDate === 'function' ? v.toDate() : new Date(v));
-  function history(bolum, n = 10) {
-    if (!db || !user) return Promise.resolve([]);
-    return db.collection(HIST).where('bolum', '==', bolum).orderBy('at', 'desc').limit(n).get().then(snap => snap.docs.map(d => {
-      const v = d.data();
-      histCache[d.id] = { bolum: v.bolum, data: v.data };
-      return { id: d.id, bolum: v.bolum, at: toDate(v.at), uid: v.uid, size: v.data.length };
-    }));
-  }
-  function restore(id) {
-    if (!db || !user || !chairNow()) return Promise.resolve(false);
-    const got = histCache[id] ? Promise.resolve(histCache[id])
-      : db.collection(HIST).doc(id).get().then(d => (d.exists ? d.data() : null));
-    return got.then(e => {
-      const v = e && safeParse(e.data);
-      if (v === undefined || !PART_NAMES[e.bolum]) return false;
-      return verify('Geçmişteki bir hâle dönmek için şifreni yaz.').then(ok => {
-        if (!ok || !confirm(`${PART_NAMES[e.bolum]} bu hâline dönsün mü? Şu anki hâli Geri al ile geri getirebilirsin.`)) return false;
-        data[e.bolum] = v;
-        data = Store.normalize(data);
-        save();
-        return true;
-      });
-    });
-  }
-  function pruneHistory(days = 30) {
-    if (!db || !user || !chairNow()) return Promise.resolve(0);
-    const cutoff = new Date(Date.now() - days * 864e5);
-    return db.collection(HIST).where('at', '<', cutoff).get().then(snap => {
-      const refs = snap.docs.map(d => d.ref), jobs = [];
-      for (let i = 0; i < refs.length; i += 500) {
-        const b = db.batch();
-        refs.slice(i, i + 500).forEach(r => b.delete(r));
-        jobs.push(b.commit());
-      }
-      return Promise.all(jobs).then(() => refs.length);
-    });
-  }
-  const whoOf = uid => {
-    const p = (typeof data !== 'undefined' ? data.people : []).find(x => x.uid && x.uid === uid);
-    return p ? p.name : uid === (user && user.uid) ? 'sen' : 'bilinmeyen hesap';
-  };
-  const whenOf = d => d.toLocaleString('tr-TR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
-  function paintHist() {
-    const box = document.getElementById('histBox');
-    if (!box) return;
-    if (!ready() || !user) { box.innerHTML = '<p class="set-hint">Geçmiş yalnız senkron açıkken tutulur.</p>'; return; }
-    if (box.querySelector('[data-hpart]')) return;   // liste açıkken silinmesin
-    box.innerHTML = `<p class="set-hint">Her değişiklikte bölümün yeni hâli burada saklanır. Yanlış bir silme ya da
-        değişiklik olursa bölümü eski bir hâline döndürebilirsin.</p>
-      <div class="set-row"><select data-hpart aria-label="Bölüm">${PARTS.map(k => `<option value="${k}">${PART_NAMES[k]}</option>`).join('')}</select>
-        <button type="button" class="btn-ghost" data-hload>Geçmişi göster</button></div>
-      <ul class="set-list" data-hlist></ul>
-      <div class="set-row"><button type="button" class="btn-ghost sm" data-hprune>30 günden eski kayıtları temizle</button></div>`;
-  }
-  function showHist(box) {
-    const list = box.querySelector('[data-hlist]');
-    list.innerHTML = '<li class="set-hint">Yükleniyor…</li>';
-    return history(box.querySelector('[data-hpart]').value).then(rows => {
-      list.innerHTML = rows.map(r => `<li class="prow"><div class="pinfo"><b>${esc(whenOf(r.at))}</b>
-          <small>${esc(whoOf(r.uid))} · ${(r.size / 1024).toFixed(1)} KB</small></div>
-          <button type="button" class="btn-ghost sm" data-hrestore="${esc(r.id)}">Bu hâle dön</button></li>`).join('')
-        || '<li class="set-hint">Bu bölüm için kayıt yok.</li>';
-    }, e => { list.innerHTML = `<li class="set-hint err">${esc(friendlyErr(e))}</li>`; });
-  }
-  const histBoxEl = document.getElementById('histBox');
-  if (histBoxEl) histBoxEl.addEventListener('click', e => {
-    const t = e.target.closest('button');
-    if (!t) return;
-    if (t.hasAttribute('data-hload')) showHist(histBoxEl);
-    else if (t.dataset.hrestore) restore(t.dataset.hrestore);
-    else if (t.hasAttribute('data-hprune') && confirm('30 günden eski geçmiş kayıtları silinsin mi?')) {
-      pruneHistory(30).then(n => { alert(`${n} eski kayıt silindi.`); showHist(histBoxEl); });
-    }
-  });
-
-  // Göç kartı: yalnız eski düzende ve başkana görünür.
-  function paintMigrate() {
-    const sec = document.getElementById('migrateSec'), box = document.getElementById('migrateBox');
-    if (!sec || !box) return;
-    sec.hidden = !(engine && engine.name === 'v1' && chairNow());
-    if (sec.hidden || box.querySelector('#btnMigrate')) return;
-    box.innerHTML = `<p class="set-hint">Veriyi, her kayıt ayrı belgede duracak şekilde yeni yapıya taşır. Böylece yalnız
-        değişen kayıt gönderilir, silinen kayıt geri getirilebilir. Önce bütün verinin yedeği iner. Taşıma birkaç
-        saniye sürer; o sırada kimse bir şey değiştirmesin. Bitince herkesin sayfası kendiliğinden yenilenir.</p>
-      <div class="set-row"><button type="button" class="btn-ghost" id="btnMigrate">Veriyi yeni yapıya taşı</button></div>
-      <p class="set-hint" id="migrateMsg" role="status"></p>`;
-    box.querySelector('#btnMigrate').onclick = () => {
-      if (confirm('Veri yeni yapıya taşınsın mı? Önce yedek dosyası iner.')) migrate();
-    };
-  }
-  function showMigrateMsg(t, isErr) {
-    const m = document.getElementById('migrateMsg');
-    if (!m) return;
-    m.textContent = t;
-    m.classList.toggle('err', !!isErr);
-  }
-  function migrate() {
-    if (!engine || !engine.migrate) return Promise.resolve({ ok: false, counts: {} });
-    return engine.migrate(verify, showMigrateMsg);
-  }
-
   function paint() {
-    paintHist();
-    paintMigrate();
     const box = document.getElementById('syncBox');
     if (!box) return;
     box.innerHTML = html();
@@ -473,6 +336,6 @@
     setTimeout(() => q('pwOld').focus(), 50);
   }
 
-  window.Sync = { init, html, paint, verify, changePass, push: () => engine && engine.push(), changedParts: () => (window.SyncV1 ? SyncV1.changedParts() : []), mergePart: (...x) => SyncV1.mergePart(...x), mode: () => (engine ? engine.name : ''), migrate, core, history, restore, pruneHistory, PARTS, state: () => ({ status, lastError, lastAt, user: user && user.email }) };
+  window.Sync = { init, html, paint, verify, changePass, push: () => engine && engine.push(), mode: () => (engine ? engine.name : ''), core, state: () => ({ status, lastError, lastAt, user: user && user.email }) };
   init();
 })();

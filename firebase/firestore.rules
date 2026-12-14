@@ -57,63 +57,21 @@ service cloud.firestore {
         && request.resource.data.byUid.size() < 200;
     }
 
-    // Which data layout is live: 1 = one document per section under topluluk/ (old),
-    // 2 = one document per record (new). The chair's migration flips meta/schema to 2.
-    function schemaVersion() {
-      return exists(/databases/$(database)/documents/meta/schema)
-        ? get(/databases/$(database)/documents/meta/schema).data.version
-        : 1;
-    }
-
-    // OLD LAYOUT. The data itself, one document per section, so two people editing different
-    // sections do not overwrite each other. 'people' and 'config' configure the app for everyone,
-    // so only the chair may write them. Read-only once the migration is done: a page still open
-    // on the old version cannot write over the new data.
+    // OLD LAYOUT (one document per section, moved to one document per record in December 2026).
+    // What is left under topluluk/ besides the roles map, and the old section history (gecmis),
+    // can still be read but no longer written. The chair can remove them for good.
     match /topluluk/{section} {
       allow read: if isMember();
-      allow create, update: if isMember()
-        && section in ['people', 'tasks', 'events', 'sponsors', 'speakers', 'meetings', 'expenses', 'config']
-        && (section in ['people', 'config'] ? isChair() : true)
-        && request.resource.data.keys().hasOnly(['data', 'writerId', 'updatedAt'])
-        && request.resource.data.data is string
-        && request.resource.data.data.size() < 900000
-        && request.resource.data.writerId is string
-        && request.resource.data.writerId.size() < 100
-        && notMassDelete()
-        && schemaVersion() < 2;
-      allow delete: if isChair();
+      allow delete: if isChair() && section != 'roles';
     }
-
-    // Deleting is chair-only, but writing an emptied section would do the same. So a write that
-    // shrinks a section to less than half is the chair's too. Small sections are exempt: removing
-    // one of two tasks is an ordinary edit, not a mass delete.
-    function notMassDelete() {
-      return resource == null
-        || resource.data.data.size() < 5000
-        || request.resource.data.data.size() * 2 >= resource.data.data.size()
-        || isChair();
-    }
-
-    // History: every push also appends the section's new text here, so a bad write can be undone.
-    // Anyone on the team adds entries in their own name; nobody edits them; only the chair reads,
-    // restores from and clears them.
     match /gecmis/{id} {
-      allow create: if isMember()
-        && request.resource.data.keys().hasOnly(['bolum', 'data', 'uid', 'writerId', 'at'])
-        && request.resource.data.uid == request.auth.uid
-        && request.resource.data.bolum in ['people', 'tasks', 'events', 'sponsors', 'speakers', 'meetings', 'expenses', 'config']
-        && request.resource.data.data is string
-        && request.resource.data.data.size() < 900000
-        && request.resource.data.writerId is string
-        && request.resource.data.writerId.size() < 100;
       allow read, delete: if isChair();
     }
 
-    // NEW LAYOUT. One document per record. Every write names its author (updatedBy = own uid),
+    // RECORDS. One document per record. Every write names its author (updatedBy = own uid),
     // carries the server time and keeps the id it is stored under. Deleting is soft: the record
-    // gets deletedAt and stays. Before the migration only the chair writes here (the migration
-    // itself); after it, every member. The team list is the chair's; deleting or restoring an
-    // event is the chair's; removing a document for good is the chair's.
+    // gets deletedAt and stays. The team list is the chair's; deleting or restoring an event is
+    // the chair's; removing a document for good is the chair's.
     function isRecordCol(c) {
       return c in ['people', 'tasks', 'events', 'sponsors', 'speakers', 'meetings', 'expenses'];
     }
@@ -129,7 +87,7 @@ service cloud.firestore {
       return request.resource.data.get('deletedAt', null)
         == (resource == null ? null : resource.data.get('deletedAt', null));
     }
-    function canWriteRecords() { return isMember() && (schemaVersion() >= 2 || isChair()); }
+    function canWriteRecords() { return isMember(); }
     match /{col}/{id} {
       allow read: if isRecordCol(col) && isMember();
       // tasks and expenses have their own rules below
@@ -184,7 +142,7 @@ service cloud.firestore {
       allow update: if canWriteRecords() && stampedBy(id) && isFinanceBoard();
     }
 
-    // App settings (lists) and the layout switch: everyone reads, the chair writes.
+    // App settings (lists) and the layout marker left by the migration: everyone reads, the chair writes.
     match /meta/{doc} {
       allow read: if doc in ['config', 'schema'] && isMember();
       allow write: if doc in ['config', 'schema'] && isChair();

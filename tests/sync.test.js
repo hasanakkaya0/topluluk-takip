@@ -10,7 +10,7 @@ const { withSync, userObj, signIn, signInMember } = require('./fake-firebase');
 // Bulutta veri zaten normalize edilmiş hâlde durur (uygulama öyle yazar).
 const seedCloud = (a, f, s) => {
   const n = JSON.parse(JSON.stringify(a.w.Store.normalize(JSON.parse(JSON.stringify(s)))));
-  Object.keys(n).forEach(k => f.put(k, n[k]));
+  Object.keys(n).forEach(k => (k === 'config' ? f.col('meta').set('config', n.config) : n[k].forEach(r => f.putRec(k, r))));
 };
 const data0pid = a => a.get('data.people[0].id');
 const tick = () => new Promise(r => setImmediate(r));
@@ -53,37 +53,8 @@ test('empty cloud: nothing is pushed', async () => {
   signIn(a, fake);
   fake.emit(); // boş bulut
   await tick();
-  assert.deepEqual([...fake.docs.keys()], [], 'yerel veri buluta yüklenmez');
+  assert.equal(fake.writes.length, 0, 'yerel veri buluta yüklenmez');
   assert.deepEqual(a.errors, []);
-});
-
-test('a first snapshot from the empty cache neither pushes nor counts', async () => {
-  const a = boot();
-  const fake = withSync(a);
-  fake.roles({ BASKAN: 'chair' });
-  fake.put('tasks', [{ id: 't1', title: 'Bulutta', status: 'todo' }]);
-  fake.put('people', [{ id: 'p1', name: 'Ayşe' }]);
-  const cloud = JSON.stringify([...fake.docs]);
-  signIn(a, fake);
-  fake.docs.clear();                 // yeni cihaz: önbellek boş
-  fake.emit({ fromCache: true });
-  a.w.eval('Sync.push()');
-  await new Promise(r => setTimeout(r, 2100));
-  assert.equal(fake.writes.length, 0, 'önbellekten gelen boş görüntü buluta yazılmaz');
-  new Map(JSON.parse(cloud)).forEach((v, k) => fake.docs.set(k, v));
-  fake.emit();                       // sunucudan gelen asıl görüntü
-  await tick();
-  assert.equal(a.get('data.tasks[0].title'), 'Bulutta');
-  assert.equal(fake.writes.filter(w => w[1] === 'topluluk').length, 0);
-});
-
-test('a schema read from the empty cache waits for the server', async () => {
-  const a = boot();
-  const fake = withSync(a, true, f => { f.schema(2); f.cacheFirst = true; });
-  signIn(a, fake);   // yeni cihaz: belge önce boş önbellekten gelir
-  assert.equal(a.get('Sync.mode()'), '', 'önbellekte belge yokken motor seçilmez');
-  fake.emit();       // sunucudan
-  assert.equal(a.get('Sync.mode()'), 'v2');
 });
 
 test('senkron: buluttan gelen değişiklik yerele işlenir ve ekran yenilenir', async () => {
@@ -93,49 +64,12 @@ test('senkron: buluttan gelen değişiklik yerele işlenir ve ekran yenilenir', 
   fake.emit();
   await tick();
   a.show('all');
-  fake.put('tasks', [{ id: 't5', title: 'Başka cihazdan gelen iş', assignee: '', due: '', status: 'todo', eventId: '' }]);
+  fake.putRec('tasks', { id: 't5', title: 'Başka cihazdan gelen iş', assignees: [], due: '', status: 'todo', eventId: '' });
   fake.emit();
   await tick();
-  assert.equal(a.get('data').tasks.length, 1);
-  assert.equal(a.get('data').tasks[0].title, 'Başka cihazdan gelen iş');
+  assert.equal(a.get('data').tasks.length, 2);
+  assert.equal(a.get('data').tasks[1].title, 'Başka cihazdan gelen iş');
   assert.match(a.$('list').textContent, /Başka cihazdan gelen iş/);
-  assert.deepEqual(a.errors, []);
-});
-
-test('senkron: başka bölüm uzaktan gelince benim bölümümdeki değişiklik ezilmez', async () => {
-  const a = boot(seed());
-  const fake = withSync(a, true, f => seedCloud(a, f, seed()));
-  signIn(a, fake);
-  fake.emit();
-  await tick();
-  // ben sponsor ekliyorum (henüz gönderilmedi), aynı anda uzaktan görev geliyor
-  a.w.eval("data.sponsors.push({id:'s9',company:'Benim sponsorum',statusId:'aday',deals:[]});");
-  fake.put('tasks', [{ id: 't5', title: 'Uzak iş', assignee: '', due: '', status: 'todo', eventId: '' }]);
-  fake.emit();
-  await tick();
-  assert.equal(a.get('data').sponsors.length, 1, 'yerel sponsor durmalı');
-  assert.equal(a.get('data').sponsors[0].company, 'Benim sponsorum');
-  assert.equal(a.get('data').tasks[0].title, 'Uzak iş');
-  // bekleyen bölüm yalnızca sponsors
-  assert.deepEqual(a.get('Sync.changedParts()'), ['sponsors']);
-  a.w.eval('Sync.push()');
-  await tick();
-  assert.match(fake.docs.get('sponsors').data, /Benim sponsorum/);
-  assert.deepEqual(a.get('Sync.changedParts()'), []);
-  assert.deepEqual(a.errors, []);
-});
-
-test('senkron: yalnızca değişen bölüm gönderilir', async () => {
-  const a = boot(seed());
-  const fake = withSync(a, true, f => seedCloud(a, f, seed()));
-  signIn(a, fake);
-  fake.emit();
-  await tick();
-  const before = fake.docs.get('people');
-  a.w.eval("data.tasks[0].title = 'Afiş basıldı'; Sync.push();");
-  await tick();
-  assert.equal(fake.docs.get('people'), before, 'değişmeyen bölüm yeniden yazılmamalı');
-  assert.match(fake.docs.get('tasks').data, /Afiş basıldı/);
   assert.deepEqual(a.errors, []);
 });
 
@@ -186,7 +120,7 @@ test('giriş: kullanıcı adlı hesapta şifre sıfırlama e-postası gönderilm
 // ---------- yetki ----------
 test('yetki: kurucu hesap rol belgesi ne derse desin başkandır', () => {
   const a = boot(seed());
-  const fake = withSync(a);
+  const fake = withSync(a, true, f => seedCloud(a, f, seed()));
   signIn(a, fake);
   fake.roles({ BASKAN: 'member' });   // yanlış doldurulmuş rol belgesi
   fake.emit();
@@ -199,7 +133,7 @@ test('yetki: kurucu hesap rol belgesi ne derse desin başkandır', () => {
 
 test('yetki: komite üyesinde Ayarlar bölümleri ve kalıcı silmeler kapalı', () => {
   const a = boot(seed());
-  const fake = withSync(a);
+  const fake = withSync(a, true, f => seedCloud(a, f, seed()));
   signInMember(a, fake);
   fake.roles({ UYE: 'member' });
   fake.emit();
@@ -209,7 +143,7 @@ test('yetki: komite üyesinde Ayarlar bölümleri ve kalıcı silmeler kapalı',
   assert.equal(a.w.document.body.classList.contains('not-board'), true);
   // Ekip başkana, Listeler ve Kayıt yönetim kuruluna özel; Görünüm herkeste
   assert.deepEqual([...a.w.document.querySelectorAll('#dlgSettings .set-sec.chair-only h3')].map(h => h.textContent),
-    ['Ekip', 'Listeler', 'Geçmiş', 'Yeni veri yapısı', 'Ekip gözüyle bak', 'Kayıt']);
+    ['Ekip', 'Listeler', 'Ekip gözüyle bak', 'Kayıt']);
   assert.equal(a.w.document.querySelector('#dlgSettings .set-sec:not(.chair-only) h3').textContent, 'Görünüm');
   // etkinlik silme düğmesi hiç çizilmiyor
   a.w.eval("openEvent('e1')");
@@ -393,185 +327,11 @@ test('şifre: komite üyesi de kendi şifresini değiştirebilir', async () => {
   assert.deepEqual(a.errors, []);
 });
 
-// ---- gönderilmemiş yerel değişiklik + uzaktan gelen aynı bölüm: kayıt kayıt birleşir ----
-// Başlangıç: bulut boş, yerel veri yüklenir; taban = buluttaki hâl.
-async function synced() {
-  const a = boot(seed());
-  const fake = withSync(a, true, f => {
-    seedCloud(a, f, seed());
-    // bulutun ilk hâli geçmişte de var (onu yazan cihaz eklemişti)
-    f.docs.forEach((v, k) => {
-      const t = (f.clock += 1000);
-      f.hist.push({ id: 'h-' + k, val: { bolum: k, data: v.data, uid: 'BASKAN', writerId: 'baska-cihaz', at: { toDate: () => new Date(t), valueOf: () => t } } });
-    });
-  });
-  signIn(a, fake);
-  fake.emit();
-  await tick();
-  const cloud = k => JSON.parse(fake.docs.get(k).data);
-  // başka cihaz: buluttaki bölümü alır, değiştirir, yazar; sonra anlık görüntü bize ulaşır
-  const remote = (k, fn) => { const v = cloud(k); fake.put(k, fn(v) || v); fake.emit(); return tick(); };
-  const local = js => a.w.eval(js + '; save();');
-  const ids = k => a.get('data')[k].map(x => x.id);
-  return { a, fake, cloud, remote, local, ids };
-}
-
-test('merge: my unsent task survives an incoming change', async () => {
-  const { a, cloud, remote, local, ids } = await synced();
-  local("data.tasks.push({id:'benim',title:'Benim işim',status:'todo',assignees:[]})");
-  await remote('tasks', v => { v.push({ id: 'onun', title: 'Onun işi', status: 'todo', assignees: [] }); });
-  assert.deepEqual(ids('tasks').sort(), ['benim', 'onun', 't1']);
-  assert.deepEqual(cloud('tasks').map(t => t.id).sort(), ['benim', 'onun', 't1'], 'birleşen hâl buluta gitmeli');
-  assert.deepEqual(a.errors, []);
-});
-
-test('merge: both edit different tasks, both edits stay', async () => {
-  const { a, cloud, remote, local } = await synced();
-  local("data.tasks.push({id:'t2',title:'İkinci',status:'todo',assignees:[]})");
-  a.w.eval('Sync.push()'); await new Promise(r => setImmediate(r));
-  local("data.tasks.find(t=>t.id==='t1').title='Afiş (benim)'");
-  await remote('tasks', v => { v.find(t => t.id === 't2').status = 'done'; });
-  const ts = a.get('data').tasks;
-  assert.equal(ts.find(t => t.id === 't1').title, 'Afiş (benim)');
-  assert.equal(ts.find(t => t.id === 't2').status, 'done');
-  assert.equal(cloud('tasks').find(t => t.id === 't1').title, 'Afiş (benim)');
-});
-
-test('merge: both edit the same task, mine wins', async () => {
-  const { a, remote, local } = await synced();
-  local("data.tasks[0].title='Benim başlığım'");
-  await remote('tasks', v => { v[0].title = 'Onun başlığı'; });
-  assert.equal(a.get('data').tasks[0].title, 'Benim başlığım');
-});
-
-test('merge: a task deleted elsewhere disappears unless I edited it', async () => {
-  const s1 = await synced();
-  s1.local("data.tasks.push({id:'yeni',title:'Yeni',status:'todo',assignees:[]})");
-  await s1.remote('tasks', () => []);
-  assert.deepEqual(s1.ids('tasks'), ['yeni'], 'dokunmadığım t1 silinmiş olmalı');
-
-  const s2 = await synced();
-  s2.local("data.tasks[0].title='Düzenledim'");
-  await s2.remote('tasks', () => []);
-  assert.deepEqual(s2.ids('tasks'), ['t1'], 'düzenlediğim kayıt kaybolmamalı');
-});
-
-test('merge: a task I deleted stays deleted unless it was edited elsewhere', async () => {
-  const s1 = await synced();
-  s1.local('data.tasks = []');
-  await s1.remote('tasks', v => { v.push({ id: 'onun', title: 'Onun', status: 'todo', assignees: [] }); });
-  assert.deepEqual(s1.ids('tasks'), ['onun']);
-
-  const s2 = await synced();
-  s2.local('data.tasks = []');
-  await s2.remote('tasks', v => { v[0].status = 'done'; });
-  assert.deepEqual(s2.ids('tasks'), ['t1'], 'başkasının değiştirdiği kayıt kaybolmamalı');
-});
-
-test('merge: config lists merge per key', async () => {
-  const { a, remote, local } = await synced();
-  local("data.config.eventTypes.push({id:'yerel',name:'Yerel tip'})");
-  await remote('config', v => { v.phases.push({ id: 'uzak', name: 'Uzak evre' }); });
-  const c = a.get('data').config;
-  assert.ok(c.eventTypes.some(x => x.id === 'yerel'));
-  assert.ok(c.phases.some(x => x.id === 'uzak'));
-});
-
-test('merge: first snapshot still lets the cloud win', async () => {
-  const a = boot(seed());
-  const fake = withSync(a);
-  fake.put('tasks', [{ id: 'bulut', title: 'Buluttaki', status: 'todo', assignees: [] }]);
-  signIn(a, fake);
-  fake.emit();
-  await tick();
-  assert.deepEqual(a.get('data').tasks.map(t => t.id), ['bulut'], 'yereldeki eski t1 geri gelmemeli');
-});
-
-test('brake: denied push explains itself and keeps local data', async () => {
-  const { a, fake, local } = await synced();
-  fake.failNext = { code: 'permission-denied' };
-  local('data.tasks = []');
-  a.w.eval('Sync.push()');
-  await tick();
-  assert.equal(a.get('Sync.state().status'), 'error');
-  assert.match(a.get('Sync.state().lastError'), /Geri al/);
-  assert.deepEqual(a.get('data').tasks, [], 'yerel değişiklik olduğu gibi durmalı');
-  assert.equal(a.$('btnUndo').hidden, false);
-  assert.match(fake.docs.get('tasks').data, /Afiş bas/, 'bulut değişmemeli');
-});
-
-// ---- bulutta geçmiş ----
 const passOk = async (a, fake) => {           // şifre penceresini doğru şifreyle onayla
   await tick();
   a.$('passInput').value = fake.realPass;
   a.$('passForm').dispatchEvent(new a.w.Event('submit', { cancelable: true }));
 };
-
-test('history: every push also appends a history entry per section', async () => {
-  const { fake, local, a } = await synced();
-  assert.deepEqual(fake.hist.map(h => h.val.bolum).sort(),
-    ['config', 'events', 'expenses', 'meetings', 'people', 'speakers', 'sponsors', 'tasks']);
-  local("data.tasks[0].title='Geçmişe yazıldı'");
-  a.w.eval('Sync.push()'); await tick();
-  const last = fake.hist[fake.hist.length - 1].val;
-  assert.equal(last.bolum, 'tasks');
-  assert.equal(last.uid, 'BASKAN');
-  assert.match(last.data, /Geçmişe yazıldı/);
-  assert.equal(fake.hist.length, 9);
-});
-
-test('history: the chair sees the latest entries newest first', async () => {
-  const { fake, local, a } = await synced();
-  local("data.tasks[0].title='İkinci hâl'");
-  a.w.eval('Sync.push()'); await tick();
-  const list = await a.w.Sync.history('tasks');
-  assert.equal(list.length, 2);
-  assert.ok(list[0].at > list[1].at, 'en yeni en üstte');
-  assert.equal(list[0].size, fake.hist[fake.hist.length - 1].val.data.length);
-  // kart: bölüm seç, göster
-  const box = a.$('histBox');
-  box.querySelector('[data-hpart]').value = 'tasks';
-  box.querySelector('[data-hload]').click();
-  await tick(); await tick();
-  assert.equal(a.$('histBox').querySelectorAll('[data-hrestore]').length, 2);
-  assert.match(a.$('histBox').textContent, /KB/);
-});
-
-test('history: members do not see the history card', async () => {
-  const a = boot(seed());
-  const fake = withSync(a);
-  signInMember(a, fake);
-  fake.roles({ UYE: 'member' });
-  fake.emit();
-  assert.ok(a.$('histBox').closest('.set-sec').classList.contains('chair-only'));
-  assert.equal(a.w.document.body.classList.contains('not-chair'), true);
-});
-
-test('restore works even when it shrinks the section', async () => {
-  const { fake, local, a, cloud } = await synced();
-  local("for (let i = 0; i < 10; i++) data.tasks.push({id:'n'+i,title:'Yeni '+i,status:'todo',assignees:[]})");
-  a.w.eval('Sync.push()'); await tick();
-  const old = (await a.w.Sync.history('tasks'))[1];   // ilk, tek görevli hâl
-  const done = a.w.Sync.restore(old.id);
-  await passOk(a, fake);
-  assert.equal(await done, true);
-  assert.deepEqual(a.get('data').tasks.map(t => t.id), ['t1']);
-  a.w.eval('Sync.push()'); await tick();
-  assert.deepEqual(cloud('tasks').map(t => t.id), ['t1']);
-  assert.equal(a.$('btnUndo').hidden, false, 'geri dönüş de geri alınabilmeli');
-});
-
-test('history: prune deletes entries older than 30 days', async () => {
-  const { fake, local, a } = await synced();
-  const old = Date.now() - 40 * 864e5;            // ilk 8 girdi 40 gün önce yazılmış olsun
-  fake.hist.forEach(h => { h.val.at = { toDate: () => new Date(old), valueOf: () => old }; });
-  fake.clock = Date.now();
-  local("data.tasks[0].title='Yeni'");
-  a.w.eval('Sync.push()'); await tick();
-  const n = await a.w.Sync.pruneHistory(30);
-  assert.equal(n, 8);
-  assert.deepEqual(fake.hist.map(h => h.val.bolum), ['tasks']);
-});
 
 test('dev switch: ?emu=1 on localhost talks to the local emulators', () => {
   const a = boot(seed());
@@ -586,41 +346,14 @@ test('dev switch: without ?emu=1 the real cloud is used', () => {
   assert.equal(fake.emu, undefined);
 });
 
-test('v1: the sync card says up to date right after loading', async () => {
-  const a = boot();
-  const fake = withSync(a, true, f => seedCloud(a, f, seed()));
-  signIn(a, fake);
-  fake.emit(); await tick();
-  assert.equal(a.get('Sync.state().status'), 'ok');
-});
-
-// Canlıda yakalandı: önbellek doluyken sayfa yenilenince ekran boş kaldı. Önbellekteki görüntü
-// atlanıyordu, sunucu aynı veriyi onaylayınca da Firestore yeni bir bildirim göndermiyordu.
+// Canlıda yakalandı (eski düzen): önbellek doluyken sayfa yenilenince ekran boş kaldı. Sunucu aynı
+// veriyi onaylayınca Firestore yeni bildirim göndermiyordu. Yeni düzende de korunuyor mu:
 test('a reload with a warm cache still loads the data', async () => {
   const a = boot();
   const fake = withSync(a, true, f => {
     seedCloud(a, f, seed());
     f.realMeta = true;
-    f.cacheFirst = true;          // meta/schema önbellekte "yok" olarak duruyor
-  });
-  signIn(a, fake);
-  fake.emit();                    // sunucu: meta/schema gerçekten yok → eski düzen başlar
-  assert.equal(a.get('Sync.mode()'), 'v1');
-  fake.emit({ fromCache: true }); // önbellekteki bölümler (atlanır)
-  fake.emit();                    // sunucu: aynı veri, yalnız onay
-  await tick();
-  assert.equal(a.get('data.tasks.length'), 1);
-  assert.equal(a.get('data.tasks[0].title'), 'Afiş bas');
-});
-
-test('v2: a reload with a warm cache still loads the data', async () => {
-  const a = boot();
-  const fake = withSync(a, true, f => {
-    f.schema(2);
-    f.putRec('tasks', { id: 't1', title: 'Afiş bas', status: 'todo', assignees: [], blockedBy: [] });
-    f.realMeta = true;
     f.cacheFirst = true;
-    f.cached = { 'meta/schema': { version: 2 } };
   });
   signIn(a, fake);
   fake.emit({ fromCache: true });
@@ -628,19 +361,34 @@ test('v2: a reload with a warm cache still loads the data', async () => {
   await tick();
   assert.equal(a.get('Sync.mode()'), 'v2');
   assert.equal(a.get('data.tasks.length'), 1);
+  assert.equal(a.get('data.tasks[0].title'), 'Afiş bas');
 });
 
-// Canlıda yakalandı: bu cihazın en son yazdığı bölüm (Ekip) açılışta "kendi yazdığımız" sayılıp
-// yüklenmedi; ekran boştu ve ilk kayıtta boş liste buluta gidebilirdi.
-test('a section this device wrote last still loads on open', async () => {
+// Canlıda yakalandı (eski düzen): bu cihazın en son yazdığı bölüm açılışta "kendi yazdığımız"
+// sayılıp yüklenmedi. Yeni düzende de: bu cihazın yazdığı kayıtlar açılışta gelir.
+test('records this device wrote last still load on open', async () => {
   const a = boot();
   const fake = withSync(a, true, f => seedCloud(a, f, seed()));
   const myId = a.w.localStorage.getItem('topluluk-takip-cihaz');
-  fake.put('people', [{ id: 'p1', name: 'Ayşe Yılmaz' }], myId);
+  fake.putRec('people', { id: 'p1', name: 'Ayşe Yılmaz' }, myId);
   signIn(a, fake);
   fake.emit({ fromCache: true });
   fake.emit();
   await tick();
   assert.equal(a.get('data.people.length'), 1);
-  assert.deepEqual(a.get('Sync.changedParts()'), [], 'gönderilmeyi bekleyen bölüm olmamalı');
+  assert.equal(a.get('Sync.core.status'), 'ok');
+});
+
+test('a new device with an empty cache waits for the server and writes nothing', async () => {
+  const a = boot();
+  const fake = withSync(a, true, f => seedCloud(a, f, seed()));
+  signIn(a, fake);
+  const real = new Map([...fake.cols].map(([k, m]) => [k, new Map(m)]));
+  fake.cols.forEach(m => m.clear());   // yeni cihaz: önbellek boş
+  fake.emit({ fromCache: true });
+  real.forEach((m, k) => m.forEach((v, id) => fake.col(k).set(id, v)));
+  fake.emit();
+  await tick();
+  assert.equal(a.get('data.tasks.length'), 1);
+  assert.equal(fake.writes.length, 0, 'açılışta buluta hiçbir şey yazılmaz');
 });

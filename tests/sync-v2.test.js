@@ -1,4 +1,4 @@
-// Yeni düzen (v2): her kayıt kendi belgesinde. meta/schema.version = 2 iken çalışır.
+// Senkron (v2): her kayıt kendi belgesinde.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { boot, iso } = require('./helper');
