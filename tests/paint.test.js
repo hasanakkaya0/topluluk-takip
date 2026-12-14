@@ -38,6 +38,7 @@ test('paint: a remote change while a row date box has focus keeps that box', () 
     tasks: [{ id: 't1', title: 'Afiş', assignees: ['p1'], due: iso(2), status: 'todo' },
       { id: 't2', title: 'Salon', assignees: [], due: iso(3), status: 'todo' }] });
   a.show('all');
+  a.w.eval("openTask = 't1'; render()");
   const inp = a.$('list').querySelector('[data-id="t1"] .dtext');
   inp.focus(); inp.value = '20.1';
   a.w.eval("data.tasks[1].title = 'Salon (başka cihaz)'; render()");
@@ -52,6 +53,7 @@ test('paint: when a date change moves the row, focus follows the same task, not 
     tasks: [{ id: 't1', title: 'Afiş', assignees: ['p1'], due: iso(2), status: 'todo' },
       { id: 't2', title: 'Salon', assignees: [], due: iso(3), status: 'todo' }] });
   a.show('all');
+  a.w.eval("openTask = 't1'; render()");
   const box = () => a.$('list').querySelector('[data-id="t1"] .dtext');
   const inp = box();
   inp.focus();

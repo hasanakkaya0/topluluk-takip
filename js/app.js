@@ -196,20 +196,26 @@ function taskItem(t, showEvent, slim, hideDue) {
   const metaHead = `${t.status === 'doing' ? '<span class="pill doing">yapılıyor</span>' : ''}${hideDue ? '' : duePill(t)}${req}${
     evT ? `<span class="pill ev">${esc(evT)}</span>` : ''}`;
   const meta = metaHead + blkPills(false);
+  const fl = t.id === flashTask ? ' flash' : '';
   if (slim && openTask !== t.id) {
-    return `<li class="task slim${done ? ' done' : ''}" data-id="${t.id}"${stripeStyle(mine)}>
+    // Atanmamış işe kişi satırın içinden verilir (dağıtmak için satırı açmaya gerek yok).
+    const who = !mine.length && addOk && !done
+      ? `<select class="who none" data-act="assignee" title="Bu işi birine ver"><option value="">Kişi ver</option>${free
+        .map(p => `<option value="${p.id}">${esc(p.name)}</option>`).join('')}</select>`
+      : `<span class="whot${mine.length ? '' : ' none'}">${mine.length ? esc(whoNames(t).slice(0, 2).join(', ') + (mine.length > 2 ? ' +' + (mine.length - 2) : '')) : 'Atanmadı'}</span>`;
+    return `<li class="task slim${done ? ' done' : ''}${fl}" data-id="${t.id}"${stripeStyle(mine)}>
       ${chk}
       <button type="button" class="tx" data-topen title="Düzenlemek için aç">
         <span class="tt">${esc(t.title)}</span>${meta ? `<span class="meta">${meta}</span>` : ''}
-        ${t.note ? `<span class="note">${esc(t.note)}</span>` : ''}</button>
-      <span class="whot${mine.length ? '' : ' none'}">${mine.length ? esc(whoNames(t).slice(0, 2).join(', ') + (mine.length > 2 ? ' +' + (mine.length - 2) : '')) : 'Atanmadı'}</span></li>`;
+        ${t.note ? `<span class="note">${esc(t.note.split('\n')[0])}</span>` : ''}</button>
+      ${who}</li>`;
   }
   const tx = `<div class="tx"><span class="tt">${esc(t.title)}</span>
       <div class="meta">${whoPills(rmOk) + metaHead + blkPills(ed)}</div>
       ${t.note ? `<div class="note">${esc(t.note)}</div>` : ''}</div>`;
-  if (!ed) return `<li class="task ro${done ? ' done' : ''}${slim ? ' opened' : ''}" data-id="${t.id}"${stripeStyle(mine)}>
+  if (!ed) return `<li class="task ro${done ? ' done' : ''}${slim ? ' opened' : ''}${fl}" data-id="${t.id}"${stripeStyle(mine)}>
     ${chk}${tx}</li>`;
-  return `<li class="task${done ? ' done' : ''}${slim ? ' opened' : ''}" data-id="${t.id}"${stripeStyle(mine)}>
+  return `<li class="task${done ? ' done' : ''}${slim ? ' opened' : ''}${fl}" data-id="${t.id}"${stripeStyle(mine)}>
     ${chk}${tx}
     ${addOk ? `<select class="who${mine.length ? '' : ' none'}" data-act="assignee" title="Sorumlu ekle">${aopts}</select>` : ''}
     <div class="tact">
@@ -479,6 +485,38 @@ function renderSummary() {
 
 // ---------- görevler ----------
 let pendingFilter = null;   // Özet'ten gelen "şunu göster" isteği
+// Görevler ekranı (Hasan, 15 Aralık): açılışta tarihe göre gruplu; kişiye ya da etkinliğe göre bir tıkla.
+// "Daha sonra" ve "Tamamlananlar" kapalı başlar; her grup başlığına tıklayınca açılıp kapanır.
+const TG_MODES = [['date', 'Tarihe göre'], ['person', 'Kişiye göre'], ['event', 'Etkinliğe göre']];
+const TG_KEY = 'toplulukTakip.taskGroup';
+let taskGroup = (() => { try { return localStorage.getItem(TG_KEY) || 'date'; } catch (e) { return 'date'; } })();
+const TG_SHUT = ['later', 'done'];
+const tgToggled = new Set();     // kullanıcının açıp kapattığı gruplar (mod:anahtar)
+const tgClosed = key => TG_SHUT.includes(key) !== tgToggled.has(taskGroup + ':' + key);
+let flashTask = null;            // yeni eklenen görev: bir kez parlar, ekran ona kayar
+const DATE_GROUPS = [['late', 'Gecikmiş'], ['soon', 'Bugün – yarın'], ['week', 'Bu hafta'], ['next', 'Gelecek hafta'],
+  ['later', 'Daha sonra'], ['nodate', 'Tarihsiz']];
+const dateGroupOf = t => {
+  if (!t.due) return 'nodate';
+  const d = dayDiff(t.due);
+  return d < 0 ? 'late' : d <= 1 ? 'soon' : d <= 7 ? 'week' : d <= 14 ? 'next' : 'later';
+};
+function taskGroups(tasks) {
+  const open = tasks.filter(t => t.status !== 'done');
+  let groups;
+  if (taskGroup === 'person') {
+    groups = [{ key: '_none', name: 'Atanmamış', warn: true, list: open.filter(t => !whoIds(t).length) }]
+      .concat(data.people.map(p => ({ key: p.id, name: p.name, list: open.filter(t => whoIds(t).includes(p.id)) })));
+  } else if (taskGroup === 'event') {
+    groups = [...data.events].sort((x, y) => (x.date || '9999').localeCompare(y.date || '9999'))
+      .map(ev => ({ key: ev.id, name: ev.title, list: open.filter(t => t.eventId === ev.id) }))
+      .concat([{ key: '_none', name: 'Etkinliksiz', list: open.filter(t => !t.eventId || !evOf(t.eventId)) }]);
+  } else {
+    groups = DATE_GROUPS.map(([key, name]) => ({ key, name, bad: key === 'late', list: open.filter(t => dateGroupOf(t) === key) }));
+  }
+  groups.push({ key: 'done', name: 'Tamamlananlar', list: tasks.filter(t => t.status === 'done') });
+  return groups.filter(g => g.list.length);
+}
 function renderAll() {
   const curA = $('fAssignee').value, curF = $('filterPerson').value, curE = $('fEvent').value, curFE = $('filterEvent').value;
   const evOpts = data.events.map(e => `<option value="${e.id}">${esc(e.title)}</option>`).join('');
@@ -495,8 +533,23 @@ function renderAll() {
   const fp = $('filterPerson').value, fs = $('filterStatus').value, fe = $('filterEvent').value;
   const tasks = data.tasks.filter(t => (!fp || isOwner(t, fp)) && (!fs || t.status === fs) &&
     (!fe || (fe === 'none' ? !t.eventId : t.eventId === fe))).sort(byDue);
-  $('list').html = tasks.length ? tasks.map(t => taskItem(t, true)).join('')
-    : '<li class="empty"><b>Görev yok.</b><span>Yukarıdan ekleyebilirsin.</span></li>';
+  $('tGroupOpts').html = TG_MODES.map(([k, l]) =>
+    `<button type="button" class="opt" data-tgmode="${k}" aria-pressed="${taskGroup === k}">${l}</button>`).join('');
+  const groups = taskGroups(tasks);
+  $('list').html = groups.length ? groups.map(g => {
+    // Yeni eklenen ya da şu an düzenlenen görev kapalı bir gruba düştüyse (ör. tarihi ileri alındı)
+    // gözden kaybolmasın: o grup açılır.
+    const closed = tgClosed(g.key) && !g.list.some(t => t.id === flashTask || t.id === openTask);
+    if (!closed && tgClosed(g.key)) tgToggled.add(taskGroup + ':' + g.key);
+    return `<li class="tgroup${g.bad ? ' bad' : ''}${g.warn ? ' warn' : ''}" data-tgroup="${g.key}"><button type="button" aria-expanded="${!closed}">
+      <span class="tgarrow" aria-hidden="true">▸</span><span class="tgname">${esc(g.name)}</span><span class="n">${g.list.length}</span></button></li>` +
+      (closed ? '' : g.list.map(t => taskItem(t, taskGroup !== 'event', true)).join(''));
+  }).join('') : '<li class="empty"><b>Görev yok.</b><span>Yukarıdan ekleyebilirsin.</span></li>';
+  if (flashTask) {
+    const li = $('list').querySelector(`li.task[data-id="${flashTask}"]`);
+    if (li && li.scrollIntoView) li.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    flashTask = null;
+  }
   const open = data.tasks.filter(t => t.status !== 'done');
   $('summary').textContent = `${open.length} açık · ${open.filter(isLate).length} gecikmiş`;
 }
@@ -635,8 +688,10 @@ function addDays(date, n) {
 }
 $('taskForm').onsubmit = e => {
   e.preventDefault();
-  data.tasks.push(newTask({ title: $('fTitle').value.trim(), assignees: $('fAssignee').value ? [$('fAssignee').value] : [],
-    due: $('fDue').value, eventId: $('fEvent').value }));
+  const t = newTask({ title: $('fTitle').value.trim(), assignees: $('fAssignee').value ? [$('fAssignee').value] : [],
+    due: $('fDue').value, eventId: $('fEvent').value });
+  data.tasks.push(t);
+  flashTask = t.id;
   $('fTitle').value = ''; setDate($('fDue'), '');
   save();
 };
@@ -676,6 +731,14 @@ main.addEventListener('click', e => {
   if (dr) { decideDate(dr); return; }
   const sp = e.target.closest('[data-sperson]');
   if (sp) { sumPerson = sumPerson === sp.dataset.sperson ? '' : sp.dataset.sperson; render(); return; }
+  const tgm = e.target.closest('[data-tgmode]');
+  if (tgm) { taskGroup = tgm.dataset.tgmode; try { localStorage.setItem(TG_KEY, taskGroup); } catch (x) { /* özel pencere */ } render(); return; }
+  const tgh = e.target.closest('[data-tgroup] > button');
+  if (tgh) {
+    const k = taskGroup + ':' + tgh.parentElement.dataset.tgroup;
+    if (tgToggled.has(k)) tgToggled.delete(k); else tgToggled.add(k);
+    render(); return;
+  }
   const to = e.target.closest('[data-topen]');
   if (to) { const li = to.closest('li.task'); openTask = openTask === li.dataset.id ? null : li.dataset.id; render(); return; }
   const qa = e.target.closest('[data-quick]');

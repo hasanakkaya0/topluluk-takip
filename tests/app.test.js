@@ -71,6 +71,7 @@ test('tarihsiz etkinlik şablonu görevleri tarihsiz bırakır', () => {
 test('görev satırından kişi, tarih ve durum değiştirilir', () => {
   const a = boot(seed());
   a.show('all');
+  a.w.eval("openTask = 't4'; render()");   // Görevler'de satır sade; düzenleme açınca
   const li = a.w.document.querySelector('#list li[data-id="t4"]');
   const set = (act, v) => { const el = li.querySelector(`[data-act=${act}]`); el.value = v; a.fire(el, 'change'); };
   set('assignee', 'p2');
@@ -179,10 +180,9 @@ test('özet: başkana etkinlik kırılımı ve sahipsiz iş uyarısı çıkar', 
 
 test('özet: atanmamış işe satırdan kişi atanınca çipler güncellenir', () => {
   const a = boot(seed());
-  // Özet'te satırlar sade; düzenleme kutuları satıra tıklayınca açılır
-  assert.equal(a.w.document.querySelector('li[data-id="t4"] [data-act=assignee]'), null);
-  a.w.document.querySelector('li[data-id="t4"] [data-topen]').click();
+  // Özet'te satırlar sade; atanmamış işe kişi satırın içinden verilir ("Kişi ver")
   const sel = a.w.document.querySelector('li[data-id="t4"] [data-act=assignee]');
+  assert.match(sel.options[0].textContent, /Kişi ver/);
   sel.value = 'p2'; a.fire(sel, 'change');
   assert.equal(a.w.document.querySelector('.chip[data-sperson="_none"]'), null); // atanmamış kalmadı
   assert.equal(a.get('data.tasks.find(t=>t.id==="t4").assignees[0]'), 'p2');
@@ -222,6 +222,7 @@ test('takvim: ay ileri/geri gider', () => {
 test('not: pencere açılır, kaydedilir, silinir; vazgeçince değişmez', () => {
   const a = boot(seed());
   a.show('all');
+  a.w.eval("openTask = 't4'; render()");
   const open = () => a.w.document.querySelector('#list li[data-id="t4"] [data-act=note]').click();
   open();
   assert.ok(a.$('dlgNote').hasAttribute('open'));
@@ -803,6 +804,7 @@ test('bağımlılık: bir iş birden fazla işi bekler, rozetten tek tek kaldır
 test('sorumlu: bir göreve iki kişi atanır, rozetten tek tek çıkarılır', () => {
   const a = boot(seed());
   a.show('all');
+  a.w.eval("openTask = 't4'; render()");
   const row = () => a.$('list').querySelector('li.task[data-id="t4"]');
   const pick = id => { const s = row().querySelector('[data-act=assignee]'); s.value = id; a.fire(s, 'change'); };
   pick('p1'); pick('p2');

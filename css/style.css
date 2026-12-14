@@ -957,3 +957,18 @@ li.task[style*="--stripe"]::before{content:"";position:absolute;left:3px;top:6px
 .trash li,.recent li{padding:8px 10px;border:1px solid var(--rule);border-radius:8px;background:var(--card-2)}
 .trash li{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
 .trash small,.recent small{display:block;color:var(--ink-soft);font-size:var(--t-sm)}
+/* Görevler: grup başlıkları (Faz 2B) */
+.tasks .tgroup{list-style:none;margin:14px 0 4px;padding:0;border:0;background:none}
+.tasks .tgroup:first-child{margin-top:4px}
+.tgroup button{display:flex;align-items:center;gap:8px;width:100%;padding:4px 2px;border:0;background:none;cursor:pointer;
+  font-size:var(--t-sm);font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--ink-soft)}
+.tgroup button:hover{color:var(--accent)}
+.tgroup .tgarrow{display:inline-block;transition:transform .15s}
+.tgroup button[aria-expanded="true"] .tgarrow{transform:rotate(90deg)}
+.tgroup .n{font-weight:600;color:var(--ink-faint)}
+.tgroup.bad button{color:var(--rose)}
+.tgroup.warn button{color:var(--butter-ink,#b8860b)}
+.task.slim select.who.none{border-color:var(--butter-ink,#b8860b)}
+.task.flash{animation:tflash 1.6s ease-out}
+@keyframes tflash{0%,30%{background:color-mix(in srgb,var(--accent) 22%,transparent)}100%{background:transparent}}
+#tGroupOpts{margin-right:auto}

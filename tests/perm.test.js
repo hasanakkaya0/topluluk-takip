@@ -98,7 +98,8 @@ test('perm: every new task records who opened it', () => {
 });
 
 // ---------- ekran ----------
-const row = (a, id) => a.w.document.querySelector(`#list li.task[data-id="${id}"]`);
+// Görevler'de satır sade; düzenleme kutuları satır açılınca görünür (Faz 2B).
+const row = (a, id) => { a.w.eval(`openTask = '${id}'; render()`); return a.w.document.querySelector(`#list li.task[data-id="${id}"]`); };
 const has = (a, id, sel) => !!row(a, id).querySelector(sel);
 function inTasks(uid, role) { const a = as(uid, role); a.show('all'); return a; }
 

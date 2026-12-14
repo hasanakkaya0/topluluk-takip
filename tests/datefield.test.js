@@ -40,6 +40,7 @@ const typeDate = (a, field, text) => { field.value = text; a.fire(field, 'change
 test('date field: typing a date in a task row saves it and shows it as gg.aa.yyyy', () => {
   const a = boot(seed());
   a.show('all');
+  a.w.eval("openTask = 't1'; render()");
   const txt = () => a.$('list').querySelector('[data-id="t1"] .dtext');
   typeDate(a, txt(), '20.12.2027');
   assert.equal(a.get("data.tasks[0].due"), '2027-12-20');
@@ -49,6 +50,7 @@ test('date field: typing a date in a task row saves it and shows it as gg.aa.yyy
 test('date field: a date that cannot be read is not saved and is marked', () => {
   const a = boot(seed());
   a.show('all');
+  a.w.eval("openTask = 't1'; render()");
   const txt = a.$('list').querySelector('[data-id="t1"] .dtext');
   typeDate(a, txt, '31.02');
   assert.equal(a.get("data.tasks[0].due"), iso(2));
@@ -58,6 +60,7 @@ test('date field: a date that cannot be read is not saved and is marked', () => 
 test('date field: the calendar button offers shortcuts and days', () => {
   const a = boot(seed());
   a.show('all');
+  a.w.eval("openTask = 't1'; render()");
   a.$('list').querySelector('[data-id="t1"] [data-dcal]').click();
   assert.equal(a.$('dpop').hidden, false);
   a.$('dpop').querySelector('[data-dset="+7"]').click();
