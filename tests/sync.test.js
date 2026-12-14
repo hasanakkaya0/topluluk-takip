@@ -6,6 +6,12 @@ const path = require('path');
 const { boot, iso } = require('./helper');
 
 const { withSync, userObj, signIn, signInMember } = require('./fake-firebase');
+// Buluta tohum veriyi koyar (başka bir cihaz yazmış gibi); ayarlar varsayılanlarla.
+// Bulutta veri zaten normalize edilmiş hâlde durur (uygulama öyle yazar).
+const seedCloud = (a, f, s) => {
+  const n = JSON.parse(JSON.stringify(a.w.Store.normalize(JSON.parse(JSON.stringify(s)))));
+  Object.keys(n).forEach(k => f.put(k, n[k]));
+};
 const tick = () => new Promise(r => setImmediate(r));
 
 const seed = () => ({
@@ -40,22 +46,48 @@ test('senkron: giriş yapılmadan giriş ekranı çıkar, sayfa arkada görünme
   assert.deepEqual(a.errors, []);
 });
 
-test('senkron: bulut boşsa yerel veri buluta yüklenir', async () => {
+test('empty cloud: nothing is pushed', async () => {
   const a = boot(seed());
   const fake = withSync(a);
   signIn(a, fake);
   fake.emit(); // boş bulut
   await tick();
-  assert.deepEqual([...fake.docs.keys()].sort(),
-    ['config', 'events', 'expenses', 'meetings', 'people', 'roles', 'speakers', 'sponsors', 'tasks']);
-  assert.match(fake.docs.get('tasks').data, /Afiş bas/);
-  assert.equal(a.get('Sync.state().status'), 'ok');
+  assert.deepEqual([...fake.docs.keys()], [], 'yerel veri buluta yüklenmez');
   assert.deepEqual(a.errors, []);
+});
+
+test('a first snapshot from the empty cache neither pushes nor counts', async () => {
+  const a = boot();
+  const fake = withSync(a);
+  fake.roles({ BASKAN: 'chair' });
+  fake.put('tasks', [{ id: 't1', title: 'Bulutta', status: 'todo' }]);
+  fake.put('people', [{ id: 'p1', name: 'Ayşe' }]);
+  const cloud = JSON.stringify([...fake.docs]);
+  signIn(a, fake);
+  fake.docs.clear();                 // yeni cihaz: önbellek boş
+  fake.emit({ fromCache: true });
+  a.w.eval('Sync.push()');
+  await new Promise(r => setTimeout(r, 2100));
+  assert.equal(fake.writes.length, 0, 'önbellekten gelen boş görüntü buluta yazılmaz');
+  new Map(JSON.parse(cloud)).forEach((v, k) => fake.docs.set(k, v));
+  fake.emit();                       // sunucudan gelen asıl görüntü
+  await tick();
+  assert.equal(a.get('data.tasks[0].title'), 'Bulutta');
+  assert.equal(fake.writes.filter(w => w[1] === 'topluluk').length, 0);
+});
+
+test('a schema read from the empty cache waits for the server', async () => {
+  const a = boot();
+  const fake = withSync(a, true, f => { f.schema(2); f.cacheFirst = true; });
+  signIn(a, fake);   // yeni cihaz: belge önce boş önbellekten gelir
+  assert.equal(a.get('Sync.mode()'), '', 'önbellekte belge yokken motor seçilmez');
+  fake.emit();       // sunucudan
+  assert.equal(a.get('Sync.mode()'), 'v2');
 });
 
 test('senkron: buluttan gelen değişiklik yerele işlenir ve ekran yenilenir', async () => {
   const a = boot(seed());
-  const fake = withSync(a);
+  const fake = withSync(a, true, f => seedCloud(a, f, seed()));
   signIn(a, fake);
   fake.emit();
   await tick();
@@ -71,7 +103,7 @@ test('senkron: buluttan gelen değişiklik yerele işlenir ve ekran yenilenir', 
 
 test('senkron: başka bölüm uzaktan gelince benim bölümümdeki değişiklik ezilmez', async () => {
   const a = boot(seed());
-  const fake = withSync(a);
+  const fake = withSync(a, true, f => seedCloud(a, f, seed()));
   signIn(a, fake);
   fake.emit();
   await tick();
@@ -94,7 +126,7 @@ test('senkron: başka bölüm uzaktan gelince benim bölümümdeki değişiklik 
 
 test('senkron: yalnızca değişen bölüm gönderilir', async () => {
   const a = boot(seed());
-  const fake = withSync(a);
+  const fake = withSync(a, true, f => seedCloud(a, f, seed()));
   signIn(a, fake);
   fake.emit();
   await tick();
@@ -108,7 +140,7 @@ test('senkron: yalnızca değişen bölüm gönderilir', async () => {
 
 test('senkron: çıkış yapınca giriş ekranı geri gelir', async () => {
   const a = boot(seed());
-  const fake = withSync(a);
+  const fake = withSync(a, true, f => seedCloud(a, f, seed()));
   signIn(a, fake);
   fake.emit();
   await tick();
@@ -231,7 +263,7 @@ test('yetki: rol belgesinde olmayan hesap erişemez, kodunu görür', () => {
 
 test('yetki: başkan rol verince bulut rol belgesi güncellenir', async () => {
   const a = boot(seed());
-  const fake = withSync(a);
+  const fake = withSync(a, true, f => seedCloud(a, f, seed()));
   signIn(a, fake);
   fake.emit();
   await tick();
@@ -364,7 +396,14 @@ test('şifre: komite üyesi de kendi şifresini değiştirebilir', async () => {
 // Başlangıç: bulut boş, yerel veri yüklenir; taban = buluttaki hâl.
 async function synced() {
   const a = boot(seed());
-  const fake = withSync(a);
+  const fake = withSync(a, true, f => {
+    seedCloud(a, f, seed());
+    // bulutun ilk hâli geçmişte de var (onu yazan cihaz eklemişti)
+    f.docs.forEach((v, k) => {
+      const t = (f.clock += 1000);
+      f.hist.push({ id: 'h-' + k, val: { bolum: k, data: v.data, uid: 'BASKAN', writerId: 'baska-cihaz', at: { toDate: () => new Date(t), valueOf: () => t } } });
+    });
+  });
   signIn(a, fake);
   fake.emit();
   await tick();

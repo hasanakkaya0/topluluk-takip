@@ -95,10 +95,12 @@ window.SyncV1 = (function () {
         incoming[doc.id] = d.data;
       });
       if (firstSnap) {
+        // Yeni cihazda ilk görüntü çoğu zaman boş önbellekten gelir: onu "bulut boş" sanıp
+        // bellekteki boş veriyi yazmak her şeyi silerdi. Sunucudan gelen ilk görüntü beklenir.
+        // Bellekteki veri artık hep buluttan geldiği için yüklenecek yerel veri de yoktur.
+        if (snap.metadata && snap.metadata.fromCache) return;
         firstSnap = false;
-        if (!snap.size) { pushNow(); return; }      // bulut boş: ilk cihaz veriyi yükler
         applyParts(incoming);
-        pushNow();                                   // bulutta olmayan bölümleri tamamla
         return;
       }
       if (applyParts(incoming)) { core.touch(); core.paint(); }

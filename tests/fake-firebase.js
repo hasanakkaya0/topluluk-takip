@@ -42,14 +42,18 @@ function fakeFirebase(w) {
     }
   });
   const colL = [], docL = [];
-  const docSnap = (name, id) => { const v = col(name).get(id); return { id, exists: !!v, data: () => v }; };
+  let fromCache = false;
+  const docSnap = (name, id) => { const v = col(name).get(id); return { id, exists: !!v, data: () => v, metadata: { fromCache } }; };
   const colSnap = name => {
     const list = [...col(name)].map(([id, v]) => ({ id, ref: { _col: name, _id: id }, data: () => v }));
-    return { size: list.length, docs: list, forEach: f => list.forEach(f), metadata: { hasPendingWrites: fake.waiting.length > 0 } };
+    return { size: list.length, docs: list, forEach: f => list.forEach(f), metadata: { hasPendingWrites: fake.waiting.length > 0, fromCache } };
   };
-  fake.emit = () => {
+  // emit({fromCache: true}): yeni cihazda önbellekten gelen ilk (çoğu zaman boş) görüntü
+  fake.emit = (o = {}) => {
+    fromCache = !!o.fromCache;
     [...colL].forEach(l => { if (!l.off) l.cb(colSnap(l.name)); });
     [...docL].forEach(l => { if (!l.off) l.cb(docSnap(l.name, l.id)); });
+    fromCache = false;
   };
   const off = (list, l) => () => { l.off = true; const i = list.indexOf(l); if (i > -1) list.splice(i, 1); };
   const ref = (name, id) => {
@@ -61,7 +65,9 @@ function fakeFirebase(w) {
     r.onSnapshot = (cb, err) => {
       const l = { name, id: r._id, cb, err };
       docL.push(l);
-      cb(docSnap(name, r._id));
+      // cacheFirst: yeni cihazdaki gibi ilk görüntü boş önbellekten gelir
+      if (fake.cacheFirst) cb({ id: r._id, exists: false, data: () => undefined, metadata: { fromCache: true } });
+      else cb(docSnap(name, r._id));
       return off(docL, l);
     };
     return r;
