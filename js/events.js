@@ -154,19 +154,19 @@ function openEvent(id, tab) { evSel = id; if (tab) evTab = tab; view = 'event'; 
 // ---------- etkinlik listesi ----------
 function renderEvents() {
   const cur = $('eType').value;
-  $('eType').innerHTML = optsOf('eventTypes', '', 'Etkinlik tipi'); $('eType').value = cur;
+  $('eType').html = optsOf('eventTypes', '', 'Etkinlik tipi'); $('eType').value = cur;
   const kindOfEv = e => kindOf('eventStatuses', e.status);
   // Arşivdekiler ayrı bir filtrede durur; diğer filtrelerde hiç görünmezler.
   const live = data.events.filter(e => !e.archived);
   const counts = { open: live.filter(e => kindOfEv(e) === 'open').length,
     done: live.filter(e => kindOfEv(e) !== 'open').length, all: live.length,
     arsiv: data.events.length - live.length };
-  $('evChips').innerHTML = [['open', 'Süren'], ['done', 'Tamamlanan / kapanan'], ['all', 'Tümü'], ['arsiv', 'Arşiv']].map(([k, l]) =>
+  $('evChips').html = [['open', 'Süren'], ['done', 'Tamamlanan / kapanan'], ['all', 'Tümü'], ['arsiv', 'Arşiv']].map(([k, l]) =>
     `<button class="chip" aria-pressed="${evFilter === k}" data-efilter="${k}">${l}<span class="n">${counts[k]}</span></button>`).join('');
   const evs = (evFilter === 'arsiv' ? data.events.filter(e => e.archived)
     : live.filter(e => evFilter === 'all' || (evFilter === 'open') === (kindOfEv(e) === 'open')))
     .sort((a, b) => (a.date || '9').localeCompare(b.date || '9'));
-  $('eventList').innerHTML = evs.length ? evs.map((ev, i) => {
+  $('eventList').html = evs.length ? evs.map((ev, i) => {
     const h = evHealth(ev);
     return `<section class="panel evcard t-${TINTS[i % TINTS.length]}${ev.archived ? ' arch' : ''}" data-eid="${ev.id}">
       <header><h2><button class="evlink" data-open-event="${ev.id}">${esc(ev.title)}</button></h2>
@@ -201,7 +201,7 @@ function renderEventDetail() {
   const body = evTab === 'sponsors' ? renderSponsors(ev) : evTab === 'speakers' ? renderSpeakers(ev)
     : evTab === 'program' ? renderProgram(ev) : evTab === 'expenses' ? renderExpenses(ev)
     : evTab === 'links' ? renderLinks(ev) : renderEvTasks(ev);
-  $('evDetail').innerHTML = `
+  $('evDetail').html = `
     <div class="crumb"><button class="btn-ghost back" data-back><span aria-hidden="true">←</span> Etkinlikler</button></div>
     <section class="panel t-lilac evhead"><header>
       <h2>Etkinlik bilgisi</h2><span class="count">${whenText(ev)}</span></header>
@@ -521,7 +521,7 @@ function openRec(kind, id, scope) {
     <select id="recPick"><option value="">— yeni şirket ekleyeceğim —</option>${pickable.map(sp =>
       `<option value="${sp.id}">${esc(sp.company)}${isSeason(sp) ? ' · dönem sponsoru' : ''}</option>`).join('')}</select></label>
     <p class="set-hint">Birini seçersen aşağıdaki şirket bilgileri o kayıttan gelir; yalnızca bu etkinlikteki sponsorluğu doldurursun.</p>` : '';
-  $('recBody').innerHTML = `<div class="fgrid">${picker}</div><div class="fgrid" id="recCo">${R.fields.map(f => field(f, val(f[0]), 'data-f')).join('')}</div>` +
+  $('recBody').html = `<div class="fgrid">${picker}</div><div class="fgrid" id="recCo">${R.fields.map(f => field(f, val(f[0]), 'data-f')).join('')}</div>` +
     (dealEv ? `<p class="set-hint">Bu etkinlikteki sponsorluk</p><div class="fgrid">${(R.dealFields || [])
       .map(f => field(f, deal[f[0]] === undefined ? (f[2] === 'num' ? 0 : '') : deal[f[0]], 'data-d')).join('')}</div>` : '');
   const pick = $('recPick');
@@ -730,7 +730,7 @@ function renderPledge() {
   const r = pledgeRec();
   if (!r) { $('dlgPledge').close(); return false; }
   $('pledgeTitle').textContent = r.company || 'Sponsor';
-  $('pledgeBody').innerHTML = PSIDES.map(([k, label, tpl]) => {
+  $('pledgeBody').html = PSIDES.map(([k, label, tpl]) => {
     const list = r[k] || [];
     return `<section class="panel t-lilac"><header><h2>${label}</h2>
       <span class="count">${list.filter(x => x.done).length}/${list.length}</span></header>

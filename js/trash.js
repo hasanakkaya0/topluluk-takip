@@ -25,11 +25,11 @@ function renderTrash() {
   const box = $('trashBox');
   if (!box) return;
   const E = trashEngine();
-  if (!E || !E.trash) { box.innerHTML = '<p class="set-hint">Çöp kutusu bulut bağlıyken görünür.</p>'; return; }
+  if (!E || !E.trash) { box.html = '<p class="set-hint">Çöp kutusu bulut bağlıyken görünür.</p>'; return; }
   const list = E.trash();
-  if (!list.length) { box.innerHTML = '<p class="set-hint">Çöp kutusu boş.</p>'; return; }
+  if (!list.length) { box.html = '<p class="set-hint">Çöp kutusu boş.</p>'; return; }
   const left = e => Math.max(0, Math.ceil(E.keepDays - (Date.now() - e.at) / 864e5));
-  box.innerHTML = `<p class="set-hint">Silinenler ${E.keepDays} gün burada bekler, sonra kalıcı silinir.</p>
+  box.html = `<p class="set-hint">Silinenler ${E.keepDays} gün burada bekler, sonra kalıcı silinir.</p>
     <ul class="trash">${list.map(e => `<li>
       <div><b>${esc(recTitle(e.rec))}</b> <span class="pill">${TRASH_KIND[e.col] || e.col}</span>
         <small>${esc(whoName(e.by))} sildi · ${left(e)} gün kaldı</small></div>
@@ -83,17 +83,17 @@ function renderRecent() {
   const box = $('recentBox');
   if (!box) return;
   const E = trashEngine();
-  if (!E || !E.recent || !isChair()) { box.innerHTML = ''; recentN = 0; return; }
+  if (!E || !E.recent || !isChair()) { box.html = ''; recentN = 0; return; }
   if (!recentN) {
-    box.innerHTML = `<p class="set-hint">Kim neyi ne zaman değiştirdi; son ${E.keepDays} gün saklanır.</p>
+    box.html = `<p class="set-hint">Kim neyi ne zaman değiştirdi; son ${E.keepDays} gün saklanır.</p>
       <div class="set-row"><button type="button" class="btn-ghost" id="recentLoad">Son değişiklikleri göster</button></div>`;
     return;
   }
   E.recent(recentN).then(list => {
-    box.innerHTML = list.length ? `<ul class="recent">${list.map(recentLine).join('')}</ul>
+    box.html = list.length ? `<ul class="recent">${list.map(recentLine).join('')}</ul>
       ${list.length === recentN ? '<div class="set-row"><button type="button" class="btn-ghost sm" id="recentMore">Daha fazla</button></div>' : ''}`
       : '<p class="set-hint">Henüz kayıtlı değişiklik yok.</p>';
-  }, err => { box.innerHTML = `<p class="set-hint err">Okunamadı: ${esc((err && err.message) || '')}</p>`; });
+  }, err => { box.html = `<p class="set-hint err">Okunamadı: ${esc((err && err.message) || '')}</p>`; });
 }
 $('recentBox').addEventListener('click', e => {
   const b = e.target.closest('button');

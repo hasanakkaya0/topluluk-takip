@@ -52,7 +52,7 @@ const openLists = new Set(); // açık bırakılan listeler (yeniden çizimde ko
 function renderLists() {
   const box = $('listsBox');
   if (!box) return;
-  box.innerHTML = LISTS.map(([key, label, hasKind]) => {
+  box.html = LISTS.map(([key, label, hasKind]) => {
     const items = cfgList(key);
     return `<details class="lst" data-list="${key}"${openLists.has(key) ? ' open' : ''}><summary class="ln"><span>${label}</span><span class="lcount">${items.length}</span></summary>
       <ul class="set-list">${items.map((x, i) => `<li class="lrw" data-lid="${x.id}">

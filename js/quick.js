@@ -30,9 +30,9 @@ function qFields() {
 }
 function openQuick(kind) {
   qKind = kind || 'task';
-  $('qKind').innerHTML = QKINDS.map(([k, l]) =>
+  $('qKind').html = QKINDS.map(([k, l]) =>
     `<button type="button" data-qk="${k}" aria-selected="${qKind === k}">${l}</button>`).join('');
-  $('qBody').innerHTML = qFields();
+  $('qBody').html = qFields();
   if (!$('dlgQuick').open) $('dlgQuick').showModal();
   const first = $('qBody').querySelector('input,select');
   if (first) first.focus();
@@ -100,7 +100,7 @@ function findHits(q) {
 }
 function renderFind() {
   const q = $('findQ').value, hits = findHits(q);
-  $('findRes').innerHTML = !q.trim()
+  $('findRes').html = !q.trim()
     ? '<p class="fhint">Görev, etkinlik, toplantı, sponsor ve konuşmacılarda arar.</p>'
     : hits.length
       ? `<ul class="fres">${hits.map((h, i) => `<li><button type="button" data-hit="${i}">

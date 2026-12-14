@@ -306,7 +306,7 @@ function renderHead() {
   const late = open.filter(isLate).length;
   const week = open.filter(t => t.due && dayDiff(t.due) >= 0 && dayDiff(t.due) <= 7).length;
   const none = open.filter(t => isOwner(t, '_none')).length;
-  $('dhStat').innerHTML = `açık <b>${open.length}</b> · gecikmiş <b${late ? ' class="bad"' : ''}>${late}</b> · bu hafta <b>${week}</b>` +
+  $('dhStat').html = `açık <b>${open.length}</b> · gecikmiş <b${late ? ' class="bad"' : ''}>${late}</b> · bu hafta <b>${week}</b>` +
     (none ? ` · atanmamış <b class="warn">${none}</b>` : '');
 }
 
@@ -508,7 +508,7 @@ function renderSummary() {
     ${ne ? kpi(`data-open-event="${ne.id}"`, 'Sıradaki etkinlik', dayDiff(ne.date) === 0 ? 'bugün' : dayDiff(ne.date) + ' gün', esc(ne.title)) : kpi('data-goto="events"', 'Sıradaki etkinlik', '—', 'tarihli etkinlik yok')}
     ${nm ? kpi(`data-open-meeting="${nm.id}"`, 'Sıradaki toplantı', dayDiff(nm.date) === 0 ? 'bugün' : dayDiff(nm.date) === 1 ? 'yarın' : dayDiff(nm.date) + ' gün', esc(mtTitle(nm))) : kpi('data-goto="meetings"', 'Sıradaki toplantı', '—', 'planlı toplantı yok')}
   </div>`;
-  $('summaryBox').innerHTML = `${kpisHtml}${unassignedHtml}<div class="chips" style="margin-bottom:18px">${chips}</div>
+  $('summaryBox').html = `${kpisHtml}${unassignedHtml}<div class="chips" style="margin-bottom:18px">${chips}</div>
     <div class="grid2">
       <div class="col">${sections}</div>
       <div class="col">
@@ -530,10 +530,10 @@ let pendingFilter = null;   // Özet'ten gelen "şunu göster" isteği
 function renderAll() {
   const curA = $('fAssignee').value, curF = $('filterPerson').value, curE = $('fEvent').value, curFE = $('filterEvent').value;
   const evOpts = data.events.map(e => `<option value="${e.id}">${esc(e.title)}</option>`).join('');
-  $('fAssignee').innerHTML = '<option value="">Atanan kişi</option>' + peopleOpts();
-  $('filterPerson').innerHTML = '<option value="">Herkes</option><option value="_none">Atanmamış</option>' + peopleOpts();
-  $('fEvent').innerHTML = '<option value="">Etkinliksiz</option>' + evOpts;
-  $('filterEvent').innerHTML = '<option value="">Tüm etkinlikler</option><option value="none">Sadece etkinliksiz</option>' + evOpts;
+  $('fAssignee').html = '<option value="">Atanan kişi</option>' + peopleOpts();
+  $('filterPerson').html = '<option value="">Herkes</option><option value="_none">Atanmamış</option>' + peopleOpts();
+  $('fEvent').html = '<option value="">Etkinliksiz</option>' + evOpts;
+  $('filterEvent').html = '<option value="">Tüm etkinlikler</option><option value="none">Sadece etkinliksiz</option>' + evOpts;
   $('fAssignee').value = curA; $('filterPerson').value = curF; $('fEvent').value = curE; $('filterEvent').value = curFE;
   if (pendingFilter !== null) {
     $('filterPerson').value = pendingFilter; $('filterStatus').value = ''; $('filterEvent').value = '';
@@ -543,7 +543,7 @@ function renderAll() {
   const fp = $('filterPerson').value, fs = $('filterStatus').value, fe = $('filterEvent').value;
   const tasks = data.tasks.filter(t => (!fp || isOwner(t, fp)) && (!fs || t.status === fs) &&
     (!fe || (fe === 'none' ? !t.eventId : t.eventId === fe))).sort(byDue);
-  $('list').innerHTML = tasks.length ? tasks.map(t => taskItem(t, true)).join('')
+  $('list').html = tasks.length ? tasks.map(t => taskItem(t, true)).join('')
     : '<li class="empty"><b>Görev yok.</b><span>Yukarıdan ekleyebilirsin.</span></li>';
   const open = data.tasks.filter(t => t.status !== 'done');
   $('summary').textContent = `${open.length} açık · ${open.filter(isLate).length} gecikmiş`;
@@ -558,7 +558,7 @@ let calSel = null; // takvimde seçili gün (YYYY-MM-DD)
 const MAXCHIP = 3;
 function renderCal() {
   const y = cal.getFullYear(), m = cal.getMonth(), cur = $('calPerson').value;
-  $('calPerson').innerHTML = '<option value="">Herkes</option>' + peopleOpts();
+  $('calPerson').html = '<option value="">Herkes</option>' + peopleOpts();
   $('calPerson').value = cur;
   const fp = $('calPerson').value;
   const n = new Date(), today = dkey(n.getFullYear(), n.getMonth(), n.getDate());
@@ -588,8 +588,8 @@ function renderCal() {
       new Date(y, m, d).toLocaleDateString('tr-TR', { weekday: 'short' })}</span></div><div>${chips.join('')}</div></div>`;
   }
   for (let i = (first + days) % 7; i && i < 7; i++) html += '<div class="mo-cell out"></div>';
-  $('calGrid').innerHTML = html;
-  $('calAgenda').innerHTML = agenda || '<p class="hint">Bu ay için tarihli iş yok.</p>';
+  $('calGrid').html = html;
+  $('calAgenda').html = agenda || '<p class="hint">Bu ay için tarihli iş yok.</p>';
   renderDay(fp);
 }
 
@@ -599,7 +599,7 @@ function renderDay(fp) {
   const evs = data.events.filter(e => onDay(e, k));
   const ts = data.tasks.filter(t => t.due === k && (!fp || isOwner(t, fp))).sort(byDue);
   const mts = data.meetings.filter(m => m.date === k);
-  $('calDayPanel').innerHTML = `<header>
+  $('calDayPanel').html = `<header>
       <h2>${dt.toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', weekday: 'long' })}</h2>
       <span class="count">${ts.length} iş</span>
       <div class="navbtns"><button class="nav-ico" data-dnav="-1" aria-label="Önceki gün">‹</button>
@@ -686,7 +686,7 @@ function render() {
   if (lastView !== null && lastView !== view) pageEnter($('view' + VIEW_ID[view]));
   lastView = view;
   if (typeof renderLists === 'function') renderLists();
-  $('peopleList').innerHTML = data.people.map(p => {
+  $('peopleList').html = data.people.map(p => {
     const me = window.TT_UID && p.uid === window.TT_UID;
     return `<li class="prow" data-pid="${p.id}">
       <div class="pinfo"><b>${esc(p.name)}${me ? ' <span class="pme">sen</span>' : ''}</b>${p.title ? `<small>${esc(p.title)}</small>` : ''}</div>
@@ -712,7 +712,7 @@ $('calNext').onclick = () => { cal.setMonth(cal.getMonth() + 1); render(); };
 $('calToday').onclick = () => { cal = new Date(); cal.setDate(1); calSel = null; render(); };
 $('calPerson').onchange = render;
 
-$('eTemplate').innerHTML = Object.entries(TEMPLATES).map(([k, t]) => `<option value="${k}">${t.name}</option>`).join('');
+$('eTemplate').html = Object.entries(TEMPLATES).map(([k, t]) => `<option value="${k}">${t.name}</option>`).join('');
 function addDays(date, n) {
   const d = new Date(date + 'T00:00:00'); d.setDate(d.getDate() + n);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -922,15 +922,15 @@ function renderAppearance() {
   const A = Appearance;
   const opts = (items, cur, attr) => items.map(([k, label]) =>
     `<button type="button" class="opt" data-${attr}="${k}" aria-pressed="${cur === k}">${label}</button>`).join('');
-  $('sTheme').innerHTML = opts(A.THEMES, A.theme(), 'theme-opt');
-  $('sFs').innerHTML = opts(A.FS, A.fs(), 'fs-opt');
-  $('sDens').innerHTML = opts(A.DENS, A.dens(), 'dens-opt');
-  $('sPal').innerHTML = A.PALETTES.map(([k, label, dots]) =>
+  $('sTheme').html = opts(A.THEMES, A.theme(), 'theme-opt');
+  $('sFs').html = opts(A.FS, A.fs(), 'fs-opt');
+  $('sDens').html = opts(A.DENS, A.dens(), 'dens-opt');
+  $('sPal').html = A.PALETTES.map(([k, label, dots]) =>
     `<button type="button" class="pal" data-pal-opt="${k}" aria-pressed="${A.palette() === k}">
       <span class="dots">${dots.map(c => `<i style="background:${c}"></i>`).join('')}</span>${label}</button>`).join('');
-  $('themeBtn').innerHTML = A.effective() === 'dark' ? SUN : MOON;
+  $('themeBtn').html = A.effective() === 'dark' ? SUN : MOON;
   // Rol önizlemesi yalnızca gerçek başkan hesabında anlamlı
-  $('sPreview').innerHTML = realRole() === 'chair'
+  $('sPreview').html = realRole() === 'chair'
     ? ROLES.map(([k, label]) => `<button type="button" class="opt" data-preview-opt="${k}"
         aria-pressed="${myRole() === k}">${label}</button>`).join('')
     : '<span class="set-hint">Yalnızca başkan kullanabilir.</span>';

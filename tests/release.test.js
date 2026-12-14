@@ -14,8 +14,8 @@ test('yayın: bumpStamp bütün damgaları değiştirir, başka hiçbir şeye do
   const { bumpStamp } = require(script);
   const html = read('index.html');
   const out = bumpStamp(html, '202612140905');
-  // yerel dosyaların hepsi (js + css) damgalı
-  const local = (html.match(/(?:src|href)="(?:js|css)\/[^"]+"/g) || []).length;
+  // yerel dosyaların hepsi (js + css + vendor) damgalı
+  const local = (html.match(/(?:src|href)="(?:js|css|vendor)\/[^"]+"/g) || []).length;
   assert.ok(local >= 14);
   assert.equal((out.match(/\?v=202612140905"/g) || []).length, local);
   assert.equal(out.replace(/\?v=202612140905/g, '?v=X'), html.replace(/\?v=[0-9]+/g, '?v=X'));

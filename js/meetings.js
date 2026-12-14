@@ -20,7 +20,7 @@ function carryOver(m) {
 }
 
 function renderMeetings() {
-  $('mType').innerHTML = optsOf('meetingTypes', $('mType').value);
+  $('mType').html = optsOf('meetingTypes', $('mType').value);
   if (!$('mDate').value) $('mDate').value = localToday();
   const today = localToday();
   const row = m => {
@@ -36,7 +36,7 @@ function renderMeetings() {
   const past = data.meetings.filter(m => m.date && m.date < today).sort((a, b) => mtKey(b).localeCompare(mtKey(a)));
   const group = (title, list, tint) => `<section class="panel ${tint}"><header><h2>${title}</h2><span class="count">${list.length}</span></header>
     <ul class="upc mt">${list.map(row).join('') || '<li class="hint">Yok.</li>'}</ul></section>`;
-  $('meetingList').innerHTML = `<div class="stack">${group('Yaklaşan', up, 't-mint')}${group('Geçmiş', past, 't-butter')}</div>`;
+  $('meetingList').html = `<div class="stack">${group('Yaklaşan', up, 't-mint')}${group('Geçmiş', past, 't-butter')}</div>`;
 }
 
 function renderMeeting() {
@@ -49,7 +49,7 @@ function renderMeeting() {
   const listPanel = (kind, title, tint, items, ph) => `<section class="panel ${tint}"><header><h2>${title}</h2><span class="count">${items.length}</span></header>
     <ul class="mlist">${items.map(x => li(kind, x)).join('') || `<li class="hint">${ph}</li>`}</ul>
     <form class="addrow mform" data-mkind="${kind}"><input name="text" type="text" class="grow" placeholder="Ekle…" required><button class="btn">Ekle</button></form></section>`;
-  $('mtDetail').innerHTML = `
+  $('mtDetail').html = `
     <div class="crumb"><button class="btn-ghost back" data-mback><span aria-hidden="true">←</span> Toplantılar</button></div>
     <section class="panel t-lilac evhead"><header><h2>Toplantı bilgisi</h2><span class="count">${data.people.length ? `${present.size}/${data.people.length} katıldı` : ''}</span></header>
       <div class="fgrid">

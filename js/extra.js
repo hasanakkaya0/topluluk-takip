@@ -46,10 +46,10 @@ function renderDir() {
   if ($('dirQ').value !== dirQ) $('dirQ').value = dirQ;
   const counts = { all: all.length, sponsors: all.filter(e => e.kinds.includes('sponsors')).length,
     speakers: all.filter(e => e.kinds.includes('speakers')).length };
-  $('dirChips').innerHTML = DIR_KINDS.map(([k, l]) =>
+  $('dirChips').html = DIR_KINDS.map(([k, l]) =>
     `<button class="chip" aria-pressed="${dirFilter === k}" data-dfilter="${k}">${l}<span class="n">${counts[k]}</span></button>`).join('');
   $('dirCount').textContent = shown.length === all.length ? `${all.length} kayıt` : `${shown.length} / ${all.length} kayıt`;
-  $('dirBox').innerHTML = shown.length
+  $('dirBox').html = shown.length
     ? `<section class="panel t-blue"><ul class="dirlist">${shown.map(e => `<li class="drow">
         <span class="av">${esc(e.name.charAt(0).toLocaleUpperCase('tr'))}</span>
         <div class="dmain"><b class="dn">${esc(e.name)}</b>
@@ -109,18 +109,18 @@ function renderSponsorList() {
   const all = data.sponsors, shown = spShown();
   if ($('spQ').value !== spQ) $('spQ').value = spQ;
   const chip = (attr, on, id, label, n) => `<button class="chip" aria-pressed="${on}" data-${attr}="${id}">${label}<span class="n">${n}</span></button>`;
-  $('spChips').innerHTML = chip('spf', !spFilter, '', 'Tümü', all.length) + cfgList('sponsorStatuses')
+  $('spChips').html = chip('spf', !spFilter, '', 'Tümü', all.length) + cfgList('sponsorStatuses')
     .filter(st => all.some(r => r.statusId === st.id) || spFilter === st.id)
     .map(st => chip('spf', spFilter === st.id, st.id, esc(st.name), all.filter(r => r.statusId === st.id).length)).join('');
   // Etkinlik çipleri yalnızca bağ varsa çıkar: boş bir sıra kimseye bir şey anlatmaz.
   const evs = data.events.filter(e => all.some(r => spDeals(r).some(d => d.eventId === e.id)));
-  $('spEvChips').innerHTML = evs.length
+  $('spEvChips').html = evs.length
     ? chip('spe', !spEvent, '', 'Tüm etkinlikler', all.length) + evs.map(e =>
       chip('spe', spEvent === e.id, e.id, esc(e.title), all.filter(r => spDeals(r).some(d => d.eventId === e.id)).length)).join('')
     : '';
   $('spCount').textContent = `${shown.length}${shown.length === all.length ? '' : ' / ' + all.length}`;
   const groups = SP_GROUPS.map(([key, title, hint]) => [title, hint, shown.filter(r => spGroup(r) === key)]).filter(g => g[2].length);
-  $('spBox').innerHTML = groups.length
+  $('spBox').html = groups.length
     ? groups.map(([title, hint, rows]) => `<section class="panel t-mint">
         <header><h2>${title}</h2><span class="count">${rows.length}</span></header>
         <p class="hint">${hint}</p>
