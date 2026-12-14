@@ -35,7 +35,8 @@ window.SyncV2 = (function () {
     base = snapshotOf(data);
     if (typeof syncMark === 'function') syncMark();   // başkasının değişikliğinin üstünden geri alınmaz
     if (typeof render === 'function') render();
-    core.touch(); core.paint();
+    core.touch();
+    if (core.status === 'off') core.set('ok'); else core.paint();   // ilk yükleme: artık güncel
   }
   function onCol(col, snap) {
     const list = [];

@@ -584,3 +584,11 @@ test('dev switch: without ?emu=1 the real cloud is used', () => {
   const fake = withSync(a);
   assert.equal(fake.emu, undefined);
 });
+
+test('v1: the sync card says up to date right after loading', async () => {
+  const a = boot();
+  const fake = withSync(a, true, f => seedCloud(a, f, seed()));
+  signIn(a, fake);
+  fake.emit(); await tick();
+  assert.equal(a.get('Sync.state().status'), 'ok');
+});

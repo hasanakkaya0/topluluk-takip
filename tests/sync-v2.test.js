@@ -137,3 +137,9 @@ test('v2: a member signing in sees the same records', async () => {
   assert.equal(a.get('data.tasks.length'), 2);
   assert.equal(a.get('TT_ROLE'), 'member');
 });
+
+test('v2: the sync card says up to date right after loading', async () => {
+  const { a } = await bootV2();
+  assert.equal(a.get('Sync.state().status'), 'ok');
+  assert.match(a.$('syncBox').textContent, /Güncel/);
+});

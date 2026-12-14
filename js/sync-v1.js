@@ -101,6 +101,7 @@ window.SyncV1 = (function () {
         if (snap.metadata && snap.metadata.fromCache) return;
         firstSnap = false;
         applyParts(incoming);
+        core.touch(); core.set('ok');
         return;
       }
       if (applyParts(incoming)) { core.touch(); core.paint(); }
