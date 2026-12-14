@@ -12,18 +12,20 @@ const recs = () => ({
 test('a task date is typed as text and read on leaving the box', async ({ page }) => {
   await open(page, recs());
   await page.click('#tabAll');
-  const txt = page.locator('li.task[data-id="t1"] .dtext');
+  await page.locator('#list li.task[data-id="t1"] [data-topen]').click();
+  const txt = page.locator('#list li.task[data-id="t1"] .dtext');
   await txt.fill('20.12.2027');
   await txt.press('Tab');
   await expect.poll(() => page.evaluate(() => data.tasks.find(t => t.id === 't1').due)).toBe('2027-12-20');
-  await expect(page.locator('li.task[data-id="t1"] .dtext')).toHaveValue('20.12.2027');
+  await expect(page.locator('#list li.task[data-id="t1"] .dtext')).toHaveValue('20.12.2027');
   expect(await page.evaluate(() => view)).toBe('all');   // rakamlar kısayola dönüşmedi
 });
 
 test('the calendar button picks a day with the mouse', async ({ page }) => {
   await open(page, recs());
   await page.click('#tabAll');
-  await page.locator('li.task[data-id="t1"] [data-dcal]').click();
+  await page.locator('#list li.task[data-id="t1"] [data-topen]').click();
+  await page.locator('#list li.task[data-id="t1"] [data-dcal]').click();
   await page.locator('#dpop [data-dset="+1"]').click();
   await expect.poll(() => page.evaluate(() => data.tasks.find(t => t.id === 't1').due)).toBe(iso(1));
   await expect(page.locator('#dpop')).toBeHidden();
@@ -32,7 +34,8 @@ test('the calendar button picks a day with the mouse', async ({ page }) => {
 test('the delete button next to a date box being edited works on the first click', async ({ page }) => {
   await open(page, recs());
   await page.click('#tabAll');
-  const row = page.locator('li.task[data-id="t1"]');
+  const row = page.locator('#list li.task[data-id="t1"]');
+  await row.locator('[data-topen]').click();
   await row.locator('.dtext').fill('2');
   await row.locator('[data-act="del"]').click();
   await expect.poll(() => page.evaluate(() => data.tasks.map(t => t.id))).toEqual(['t2']);
@@ -61,3 +64,4 @@ test('every tab and the settings draw without errors', async ({ page }) => {
   await expect(page.locator('#trashBox')).toContainText('boş');
   expect(errors).toEqual([]);
 });
+
