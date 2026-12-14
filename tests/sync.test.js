@@ -5,7 +5,7 @@ const fs = require('fs');
 const path = require('path');
 const { boot, iso } = require('./helper');
 
-const SYNC = fs.readFileSync(path.join(__dirname, '..', 'js', 'sync.js'), 'utf8');
+const { withSync, userObj, signIn, signInMember } = require('./fake-firebase');
 const tick = () => new Promise(r => setImmediate(r));
 
 const seed = () => ({
@@ -14,105 +14,6 @@ const seed = () => ({
   tasks: [{ id: 't1', title: 'Afiş bas', assignee: 'p1', due: iso(2), status: 'todo', eventId: 'e1' }],
   sponsors: [], speakers: [], meetings: [], expenses: []
 });
-
-// Firestore + Auth yerine geçen en küçük sahte katman
-function fakeFirebase(w) {
-  const docs = new Map();
-  const fake = { cb: null, snapCb: null, errCb: null, docs };
-  const auth = {
-    onAuthStateChanged(cb) { fake.cb = cb; },
-    signOut() { fake.cb(null); return Promise.resolve(); },
-    signInWithEmailAndPassword(mail, pass) { fake.signIn = [mail, pass]; return Promise.resolve(); },
-    sendPasswordResetEmail(mail) { fake.reset = mail; return Promise.resolve(); }
-  };
-  // Geçmiş koleksiyonu (gecmis) ayrı tutulur: fake.hist = [{id, val}]. Sunucu saati fake.clock'tan
-  // gelir; her yazmada bir saniye ilerler.
-  const hist = [];
-  let autoId = 0;
-  fake.hist = hist;
-  fake.clock = Date.parse('2026-12-01T10:00:00Z');
-  const stamp = () => { const t = (fake.clock += 1000); return { toDate: () => new Date(t), valueOf: () => t }; };
-  const histQuery = (filters, order, lim) => ({
-    where: (f, op, v) => histQuery([...filters, [f, op, v]], order, lim),
-    orderBy: (f, dir) => histQuery(filters, [f, dir], lim),
-    limit: n => histQuery(filters, order, n),
-    get() {
-      let r = hist.filter(h => filters.every(([f, op, v]) => (op === '==' ? h.val[f] === v : op === '<' ? h.val[f] < v : true)));
-      if (order) r = [...r].sort((x, y) => (order[1] === 'desc' ? -1 : 1) * (x.val[order[0]] - y.val[order[0]]));
-      r = r.slice(0, lim);
-      const out = r.map(h => ({ id: h.id, ref: { _col: 'gecmis', _id: h.id }, data: () => h.val }));
-      return Promise.resolve({ size: out.length, docs: out, forEach: f => out.forEach(f) });
-    }
-  });
-  const db = {
-    collection(name) {
-      const c = {
-        onSnapshot(cb, err) { fake.snapCb = cb; fake.errCb = err; return () => { fake.snapCb = null; }; },
-        doc: id => {
-          const ref = { _col: name, _id: id || 'g' + (++autoId) };
-          ref.get = () => {
-            const h = hist.find(x => x.id === ref._id);
-            return Promise.resolve({ exists: !!h, data: () => h && h.val });
-          };
-          return ref;
-        }
-      };
-      return name === 'gecmis' ? Object.assign(histQuery([], null, Infinity), c) : c;
-    },
-    batch() {
-      const w2 = [];
-      return {
-        set: (ref, val) => w2.push(['set', ref, val]),
-        delete: ref => w2.push(['delete', ref]),
-        commit() {
-          if (fake.failNext) { const e = fake.failNext; fake.failNext = null; return Promise.reject(e); }
-          w2.forEach(([op, ref, v]) => {
-            if (ref._col !== 'gecmis') { docs.set(ref._id, v); return; }
-            if (op === 'delete') { const i = hist.findIndex(h => h.id === ref._id); if (i > -1) hist.splice(i, 1); return; }
-            hist.push({ id: ref._id, val: { ...v, at: v.at === 'TS' ? stamp() : v.at } });
-          });
-          return Promise.resolve();
-        }
-      };
-    }
-  };
-  const firestore = () => db;
-  firestore.FieldValue = { serverTimestamp: () => 'TS' };
-  const authFn = () => auth;
-  authFn.EmailAuthProvider = { credential: (mail, pass) => ({ mail, pass }) };
-  w.firebase = { initializeApp() {}, auth: authFn, firestore };
-  // onSnapshot'ın tetiklenmesi: buluttaki belgeleri dinleyiciye verir
-  fake.emit = () => fake.snapCb({ size: docs.size, forEach: f => docs.forEach((v, id) => f({ id, data: () => v })) });
-  fake.roles = map => docs.set('roles', { byUid: map });
-  fake.put = (id, obj, writerId) => docs.set(id, { data: JSON.stringify(obj), writerId: writerId || 'baska-cihaz', updatedAt: 'TS' });
-  return fake;
-}
-function withSync(a, configured = true) {
-  a.w.TT_ROOT = 'BASKAN';
-  a.w.TT_FIREBASE = configured
-    ? { apiKey: 'test', authDomain: 'x', projectId: 'x', storageBucket: 'x', messagingSenderId: 'x', appId: 'x' }
-    : { apiKey: '' };
-  const fake = configured ? fakeFirebase(a.w) : null;
-  a.w.eval(SYNC);
-  return fake;
-}
-// Oturumdaki kullanıcı: şifre işlemleri bu nesne üzerinden yürür
-const userObj = (fake, email, uid) => ({
-  email, uid,
-  reauthenticateWithCredential(cred) {
-    fake.cred = cred;
-    return cred.pass === fake.realPass ? Promise.resolve() : Promise.reject({ code: 'auth/wrong-password' });
-  },
-  updatePassword(p) { fake.newPass = p; return Promise.resolve(); }
-});
-const signIn = (a, fake) => {
-  fake.realPass = fake.realPass || 'ilkSifre123';
-  return fake.cb(userObj(fake, 'hasan_baskan@topluluk-takip.local', 'BASKAN'));
-};
-const signInMember = (a, fake) => {
-  fake.realPass = fake.realPass || 'ilkSifre123';
-  return fake.cb(userObj(fake, 'ayse@topluluk-takip.local', 'UYE'));
-};
 
 test('senkron: yapılandırılmamışsa açılış ekranı kalkar, uygulama yerelde çalışır', () => {
   const a = boot(seed());

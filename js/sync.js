@@ -23,23 +23,17 @@
   // Firebase e-posta biçimi ister ama adresin gerçek olmasını aramaz: üyeler kullanıcı adı yazar,
   // arkada bu alan adı eklenir. Hesaplar da konsolda "kullanici@topluluk-takip.local" diye açılır.
   const USER_DOMAIN = 'topluluk-takip.local';
-  const BACKUP_KEY = 'topluluk-takip-yerel-yedek'; // buluttan ilk veri gelince yereli buraya kopyalar
   const SPLASH_MAX_MS = 10000;   // bu sürede giriş durumu netleşmezse kullanıcıyı ekranda hapsetme
-  const PUSH_WAIT_MS = 2000;     // yazma sıklığını düşürmek için bekleme
-  const MAX_PART = 900000;       // bir bölüm için üst sınır (Firestore belge sınırının altında)
 
   const HIST = 'gecmis';      // her gönderimde bölümün yeni hâli buraya da yazılır (yalnız eklenir)
   const ROLE_DOC = 'roles';   // uid -> rol haritası; güvenlik kuralları da bunu okur
   let auth = null, db = null, user = null;
   let status = 'off', lastError = '', lastAt = 0;
-  let unsub = null, pushTimer = null, splashTimer = null, firstCheck = true, firstSnap = true, applying = false;
-  const lastSeen = {}; // bölüm -> en son yazılan/okunan JSON metni
+  let splashTimer = null, firstCheck = true;
 
   const ready = () => !!(CFG && CFG.apiKey && window.firebase);
   const toMail = v => (v.indexOf('@') > -1 ? v : v + '@' + USER_DOMAIN);
   const toName = m => String(m || '').replace('@' + USER_DOMAIN, '');
-  const partText = k => JSON.stringify(data[k] === undefined ? (k === 'config' ? {} : []) : data[k]);
-  const changedParts = () => PARTS.filter(k => partText(k) !== lastSeen[k]);
 
   function deviceId() {
     try {
@@ -146,152 +140,52 @@
     setRole(user && user.uid === window.TT_ROOT ? 'chair' : (map[user && user.uid] || 'member'));
   }
 
-  /* ---------------- buluttan gelen ---------------- */
+  /* ---------------- dinleme ----------------
+     Rol belgesi ve şema sürümü burada dinlenir. Şema sürümü hangi senkron motorunun çalışacağını
+     seçer: 1 (ya da belge yok) → js/sync-v1.js, 2 → js/sync-v2.js. */
   const safeParse = s => { try { return JSON.parse(s); } catch (e) { return undefined; } };
-  function backupLocal() {
-    try {
-      const cur = localStorage.getItem(Store.KEY);
-      if (cur && cur !== '{}') localStorage.setItem(BACKUP_KEY, cur);
-    } catch (e) { /* yoksay */ }
-  }
-  // Üç yönlü birleştirme: taban = bulutla en son anlaştığımız hâl, yerel = henüz gönderilmemiş
-  // değişikliklerimiz, uzak = başka cihazdan gelen. Kayıtlar id'ye göre eşleşir; bir kaydı yalnız
-  // bir taraf değiştirdiyse o kazanır, ikisi de değiştirdiyse yerel. Silme, karşı taraf o kaydı
-  // değiştirmediyse geçerlidir: düzenlenmiş bir kayıt hiçbir zaman sessizce kaybolmaz.
-  const same = (x, y) => JSON.stringify(x) === JSON.stringify(y);
-  const byId = list => (Array.isArray(list) && list.every(r => r && typeof r === 'object' && r.id)
-    ? new Map(list.map(r => [r.id, r])) : null);
-  function mergePart(key, base, local, remote) {
-    if (key === 'config') {
-      const b = base || {}, l = local || {}, r = remote || {}, out = {};
-      new Set([...Object.keys(r), ...Object.keys(l)]).forEach(k => {
-        out[k] = !same(l[k], b[k]) ? l[k] : r[k];
-        if (out[k] === undefined) delete out[k];
-      });
-      return out;
-    }
-    const B = byId(base || []), L = byId(local), R = byId(remote);
-    if (!B || !L || !R) return !same(local, base) ? local : remote;
-    const pick = id => {
-      const inL = L.has(id), inR = R.has(id), inB = B.has(id);
-      const lChanged = inL && (!inB || !same(L.get(id), B.get(id)));
-      const rChanged = inR && (!inB || !same(R.get(id), B.get(id)));
-      if (inL && inR) return lChanged ? L.get(id) : R.get(id);
-      if (inL) return !inB || lChanged ? L.get(id) : undefined;
-      if (inR) return !inB || rChanged ? R.get(id) : undefined;
-      return undefined;
-    };
-    const out = [], seen = new Set();
-    remote.forEach(r => { seen.add(r.id); const v = pick(r.id); if (v) out.push(v); });
-    local.forEach((l, i) => {
-      if (seen.has(l.id)) return;
-      const v = pick(l.id);
-      if (!v) return;
-      // yalnız yerelde olanı, yereldeki komşusunun hemen arkasına koy
-      const prev = local.slice(0, i).reverse().find(p => out.some(o => o.id === p.id));
-      out.splice(prev ? out.findIndex(o => o.id === prev.id) + 1 : 0, 0, v);
-    });
-    return out;
-  }
-  // Gelen bölümleri yerele uygular. Dönen değer: gerçekten değişen bölüm sayısı.
-  function applyParts(incoming) {
-    const keys = Object.keys(incoming);
-    if (!keys.length) return 0;
-    const merged = [];
-    applying = true;
-    try {
-      keys.forEach(k => {
-        const v = safeParse(incoming[k]);
-        if (v === undefined) return;
-        const base = lastSeen[k] === undefined ? undefined : safeParse(lastSeen[k]);
-        if (base !== undefined && partText(k) !== lastSeen[k]) {   // gönderilmemiş yerel değişiklik var
-          data[k] = mergePart(k, base, data[k], v);
-          merged.push(k);
-        } else data[k] = v;
-      });
-      data = Store.normalize(data);
-      if (typeof syncMark === 'function') syncMark();
-      // Birleşen bölümde taban, buluttaki hâldir: fark gönderilmeyi bekleyen değişiklik olarak kalır.
-      keys.forEach(k => { lastSeen[k] = merged.includes(k) ? incoming[k] : partText(k); });
-      Store.save(data);
-      if (typeof render === 'function') render();
-    } finally { applying = false; }
-    if (merged.length) pushNow();
-    return keys.length;
-  }
+  let engine = null, schemaVer = 0;
+  const metaUnsubs = [];
   function startListening() {
-    if (unsub) return;
-    unsub = db.collection(COL).onSnapshot(snap => {
-      const incoming = {};
-      snap.forEach(doc => {
-        if (doc.id === ROLE_DOC) { applyRoleDoc((doc.data() || {}).byUid); return; }
-        if (PARTS.indexOf(doc.id) < 0) return;
-        const d = doc.data() || {};
-        if (typeof d.data !== 'string' || d.data === lastSeen[doc.id]) return;
-        if (d.writerId === myId) { lastSeen[doc.id] = d.data; return; } // kendi yazdığımız geri geldi
-        incoming[doc.id] = d.data;
-      });
-      if (firstSnap) {
-        firstSnap = false;
-        if (!snap.size) { pushNow(); return; }      // bulut boş: ilk cihaz veriyi yükler
-        backupLocal();                               // bulut kazanır; yereli yine de sakla
-        applyParts(incoming);
-        pushNow();                                   // bulutta olmayan bölümleri tamamla
-        return;
-      }
-      if (applyParts(incoming)) { lastAt = Date.now(); paint(); }
-    }, e => {
-      if (e && String(e.code || '').indexOf('permission-denied') > -1) { stopListening(); showNoAccess(); return; }
-      status = 'error'; lastError = friendlyErr(e); paint();
-    });
+    if (engine || metaUnsubs.length) return;
+    metaUnsubs.push(db.collection(COL).doc(ROLE_DOC).onSnapshot(d => applyRoleDoc(((d.exists && d.data()) || {}).byUid), () => {}));
+    metaUnsubs.push(db.collection('meta').doc('schema').onSnapshot(d => {
+      const v = d.exists && d.data() && d.data().version >= 2 ? 2 : 1;
+      if (!engine) startEngine(v);
+    }, () => { if (!engine) startEngine(1); }));   // eski kurallar meta'yı okutmuyorsa: eski düzen
   }
-  function stopListening() { if (unsub) { unsub(); unsub = null; } firstSnap = true; }
-
-  /* ---------------- buluta gönderen ---------------- */
-  function schedulePush() {
-    if (!db || !user || applying) return;
-    clearTimeout(pushTimer);
-    pushTimer = setTimeout(pushNow, PUSH_WAIT_MS);
+  function startEngine(v) {
+    schemaVer = v;
+    engine = (v === 2 ? window.SyncV2 : window.SyncV1) || null;
+    if (engine) engine.start(core);
+    paint();
   }
-  function pushNow() {
-    clearTimeout(pushTimer);
-    if (!db || !user) return;
-    const parts = changedParts();
-    if (!parts.length) { if (status !== 'ok') { status = 'ok'; paint(); } return; }
-    const big = parts.find(k => partText(k).length > MAX_PART);
-    if (big) { status = 'error'; lastError = `“${big}” bölümü tek seferde gönderilemeyecek kadar büyük.`; paint(); return; }
-    const batch = db.batch(), sent = {};
-    // Rol haritası Ekip listesinden türer: tek doğru kaynak data.people, kurallar da bunu okur.
-    if (parts.indexOf('people') > -1 && window.TT_ROLE === 'chair') {
-      const byUid = {};
-      (data.people || []).forEach(p => { if (p.uid) byUid[p.uid] = p.role || 'member'; });
-      if (window.TT_ROOT) byUid[window.TT_ROOT] = 'chair';
-      batch.set(db.collection(COL).doc(ROLE_DOC), { byUid });
-    }
-    parts.forEach(k => {
-      const s = partText(k);
-      sent[k] = s;
-      batch.set(db.collection(COL).doc(k), { data: s, writerId: myId, updatedAt: firebase.firestore.FieldValue.serverTimestamp() });
-      batch.set(db.collection(HIST).doc(), { bolum: k, data: s, uid: user.uid, writerId: myId, at: firebase.firestore.FieldValue.serverTimestamp() });
-    });
-    status = 'sending'; paint();
-    batch.commit().then(() => {
-      Object.assign(lastSeen, sent);
-      lastAt = Date.now(); status = 'ok'; lastError = ''; paint();
-    }, e => {
-      status = 'error';
-      // Giriş yapmış bir üyenin yazması reddedildiyse sebep büyük ihtimalle toplu silme freni
-      // (firestore.rules › notMassDelete): veri yerelde duruyor, Geri al ile dönülebilir.
-      lastError = String((e && e.code) || '').indexOf('permission-denied') > -1
-        ? 'Bu değişiklik buluta gönderilemedi: çok sayıda kaydı birden silmek başkanın yetkisinde. Geri al ile önceki hâline dönebilirsin.'
-        : friendlyErr(e);
-      paint();
-    });
+  function stopListening() {
+    metaUnsubs.splice(0).forEach(u => u());
+    if (engine) engine.stop();
+    engine = null; schemaVer = 0;
   }
+  // Rol haritası Ekip listesinden türer: tek doğru kaynak data.people, kurallar da bunu okur.
+  function writeRoles(batch) {
+    if (window.TT_ROLE !== 'chair') return;
+    const byUid = {};
+    (data.people || []).forEach(p => { if (p.uid) byUid[p.uid] = p.role || 'member'; });
+    if (window.TT_ROOT) byUid[window.TT_ROOT] = 'chair';
+    batch.set(db.collection(COL).doc(ROLE_DOC), { byUid });
+  }
+  // Motorların kullandığı ortak yüzey
+  const core = {
+    get db() { return db; }, get user() { return user; }, myId,
+    get status() { return status; },
+    set(s, err) { status = s; if (err !== undefined) lastError = err; paint(); },
+    touch() { lastAt = Date.now(); },
+    paint: () => paint(), friendlyErr, writeRoles,
+    noAccess() { stopListening(); showNoAccess(); }
+  };
 
   /* ---------------- Store.save kancası ---------------- */
   const origSave = Store.save.bind(Store);
-  Store.save = d => { origSave(d); schedulePush(); };
+  Store.save = d => { origSave(d); if (engine) engine.save(); };
 
   /* ---------------- Ayarlar kartı ---------------- */
   const WORD = { off: 'Kapalı', ok: 'Güncel', sending: 'Gönderiliyor…', error: 'Hata' };
@@ -306,10 +200,10 @@
         Kurmak için <code>js/firebase-config.js</code> dosyasını doldur.</p>`;
     }
     if (!user) return '<p class="set-hint">Giriş yapılmadı.</p>';
-    const pend = changedParts().length;
+    const pend = engine ? engine.pending() : 0;
     return `<div class="set-row"><span class="set-l">Hesap</span><b>${esc(toName(user.email) || '—')}</b></div>
       <div class="set-row"><span class="set-l">Durum</span>
-        <b class="sy ${status}">${WORD[status] || status}${pend ? ` · ${pend} bölüm bekliyor` : ''}</b></div>
+        <b class="sy ${status}">${WORD[status] || status}${pend ? ` · ${engine.pendingText(pend)}` : ''}</b></div>
       ${lastAt ? `<div class="set-row"><span class="set-l">Son alışveriş</span><b>${agoText()}</b></div>` : ''}
       ${lastError ? `<p class="set-hint err">${esc(lastError)}</p>` : ''}
       ${window.TT_ROLE === 'member' ? '<p class="set-hint">Komite üyesisin: kayıt ekleyip düzenleyebilirsin. Listeler, Ekip, yedek ve kalıcı silme yönetim kurulunda.</p>' : ''}
@@ -496,6 +390,6 @@
     setTimeout(() => q('pwOld').focus(), 50);
   }
 
-  window.Sync = { init, html, paint, verify, changePass, push: pushNow, changedParts, mergePart, history, restore, pruneHistory, PARTS, state: () => ({ status, lastError, lastAt, user: user && user.email }) };
+  window.Sync = { init, html, paint, verify, changePass, push: () => engine && engine.push(), changedParts: () => (window.SyncV1 ? SyncV1.changedParts() : []), mergePart: (...x) => SyncV1.mergePart(...x), mode: () => (engine ? engine.name : ''), core, history, restore, pruneHistory, PARTS, state: () => ({ status, lastError, lastAt, user: user && user.email }) };
   init();
 })();
