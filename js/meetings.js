@@ -129,8 +129,8 @@ mainEl.addEventListener('submit', e => {
   if (!m) return;
   if (f.id === 'mActForm') {
     e.preventDefault();
-    data.tasks.push({ id: uid(), title: f.elements.title.value.trim(), assignees: f.elements.assignee.value ? [f.elements.assignee.value] : [], due: f.elements.due.value,
-      status: 'todo', eventId: m.eventId || '', meetingId: m.id });
+    data.tasks.push(newTask({ title: f.elements.title.value.trim(), assignees: f.elements.assignee.value ? [f.elements.assignee.value] : [], due: f.elements.due.value,
+      eventId: m.eventId || '', meetingId: m.id }));
     save();
   } else if (f.dataset.mkind) {
     e.preventDefault();

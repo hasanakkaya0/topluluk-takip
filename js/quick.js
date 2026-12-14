@@ -56,7 +56,7 @@ $('quickForm').onsubmit = e => {
     addTemplateTasks(ev, el.tpl.value);
     evSel = ev.id; evTab = 'tasks'; view = 'event';
   } else {
-    data.tasks.push({ id: uid(), title, assignees: el.assignee.value ? [el.assignee.value] : [], due: el.due.value, status: 'todo', eventId: el.eventId.value });
+    data.tasks.push(newTask({ title, assignees: el.assignee.value ? [el.assignee.value] : [], due: el.due.value, eventId: el.eventId.value }));
     view = 'all';
   }
   $('dlgQuick').close();

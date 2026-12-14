@@ -149,6 +149,26 @@ const myRole = () => previewRole || realRole();
 const isChair = () => myRole() === 'chair';   // Ayarlar'ın tamamı ve kalıcı silmeler
 // YK ile komite şu an aynı yetkide; aradaki fark "her YK kendi komitesinden sorumlu" modeliyle gelecek.
 const isBoard = () => myRole() === 'chair' || myRole() === 'board';
+// Görev ve harcama yetkileri (Faz 1B). Sunucu kuralları aynı kararı verir (firebase/firestore.rules):
+// burada gizlemek kolaylık, asıl engel orada. Önizlemede başkan kendi kişisiyle o rolün gözünden bakar.
+const myPid = () => (myPerson() || {}).id || '';
+const isOnTask = t => !!myPid() && (whoIds(t).includes(myPid()) || t.createdBy === myPid());
+// Düzenleyen: başkan; sorumlular; görevi açan; atanmamış görevde YK.
+const canEditTask = t => isChair() || isOnTask(t) || (isBoard() && !whoIds(t).length);
+// Kişi ekleyen: başkan ya da görevi düzenleyebilen YK. Komite üyesi kimseyi (kendini de) ekleyemez.
+const canAddPeople = t => isChair() || (isBoard() && canEditTask(t));
+const canRemovePeople = () => isChair();
+const canDeleteTask = () => isChair();
+// Son tarih: başkan ve görevi kendisi açan değiştirir; diğerleri talep açar. Açanı bilinmeyen eski görev kilitli.
+const dueLocked = t => !isChair() && !(myPid() && t.createdBy === myPid());
+// Eklenmiş harcamayı yalnız başkan ve Finans komitesindeki YK değiştirir (eklemek herkese açık).
+const canEditExpense = () => isChair() || (myRole() === 'board' && (myPerson() || {}).committeeId === 'finans');
+// Bütün görev açılışları buradan geçer: kimin açtığı kaydedilir.
+function newTask(fields) {
+  const t = Object.assign({ id: uid(), title: '', assignees: [], due: '', status: 'todo', eventId: '' }, fields);
+  if (myPid()) t.createdBy = myPid();
+  return t;
+}
 function applyRole() {
   document.body.classList.toggle('not-chair', !isChair());
   document.body.classList.toggle('not-board', !isBoard());
@@ -670,8 +690,8 @@ function addDays(date, n) {
 }
 $('taskForm').onsubmit = e => {
   e.preventDefault();
-  data.tasks.push({ id: uid(), title: $('fTitle').value.trim(), assignees: $('fAssignee').value ? [$('fAssignee').value] : [],
-    due: $('fDue').value, status: 'todo', eventId: $('fEvent').value });
+  data.tasks.push(newTask({ title: $('fTitle').value.trim(), assignees: $('fAssignee').value ? [$('fAssignee').value] : [],
+    due: $('fDue').value, eventId: $('fEvent').value }));
   $('fTitle').value = ''; $('fDue').value = '';
   save();
 };
@@ -796,7 +816,7 @@ $('fileImport').onchange = async e => {
 $('calDayPanel').addEventListener('submit', e => {
   e.preventDefault();
   const el = e.target.elements;
-  data.tasks.push({ id: uid(), title: el.title.value.trim(), assignees: el.assignee.value ? [el.assignee.value] : [], due: calSel, status: 'todo', eventId: '' });
+  data.tasks.push(newTask({ title: el.title.value.trim(), assignees: el.assignee.value ? [el.assignee.value] : [], due: calSel }));
   save();
 });
 
