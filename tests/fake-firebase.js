@@ -1,7 +1,7 @@
 // Firebase Auth + Firestore yerine geçen sahte katman. Senkron testleri bunu kullanır.
 //
 // Koleksiyonlar fake.col(ad) → Map<id, belge>. Eski düzenin bölüm belgeleri fake.docs'ta
-// (= fake.col('topluluk')); geçmiş koleksiyonu (gecmis) fake.hist dizisinde.
+// (= fake.col('topluluk')).
 // Belge dinleyicileri abone olunca hemen çağrılır; koleksiyon dinleyicileri yalnız fake.emit() ile
 // (fake.autoEmit açıksa her yazmadan sonra da). fake.setOnline(false) iken yazmalar yerelde hemen
 // görünür ama commit sözü bağlantı gelene kadar bekler — Firestore'un çevrimdışı önbelleği gibi.
@@ -23,22 +23,19 @@ function fakeFirebase(w) {
     sendPasswordResetEmail(mail) { fake.reset = mail; return Promise.resolve(); },
     useEmulator(url) { fake.emu = Object.assign(fake.emu || {}, { auth: url }); }
   };
-  // Sunucu saati fake.clock'tan gelir; her geçmiş yazmasında bir saniye ilerler.
-  const hist = [];
+  // Sorgular (where / orderBy / limit / get) her koleksiyonda çalışır. Zaman damgaları {toMillis}
+  // nesnesi, Date ya da 'TS' (sunucu saati: en yeni sayılır) olabilir.
   let autoId = 0;
-  fake.hist = hist;
-  fake.clock = Date.parse('2026-12-01T10:00:00Z');
-  const stamp = () => { const t = (fake.clock += 1000); return { toDate: () => new Date(t), valueOf: () => t }; };
-  const histQuery = (filters, order, lim) => ({
-    where: (f, op, v) => histQuery([...filters, [f, op, v]], order, lim),
-    orderBy: (f, dir) => histQuery(filters, [f, dir], lim),
-    limit: n => histQuery(filters, order, n),
+  const tv = v => (v === 'TS' ? Infinity : v && typeof v.toMillis === 'function' ? v.toMillis() : v instanceof w.Date || v instanceof Date ? v.getTime() : v);
+  const query = (name, filters, order, lim) => ({
+    where: (f, op, v) => query(name, [...filters, [f, op, v]], order, lim),
+    orderBy: (f, dir) => query(name, filters, [f, dir], lim),
+    limit: n => query(name, filters, order, n),
     get() {
-      let r = hist.filter(h => filters.every(([f, op, v]) => (op === '==' ? h.val[f] === v : op === '<' ? h.val[f] < v : true)));
-      if (order) r = [...r].sort((x, y) => (order[1] === 'desc' ? -1 : 1) * (x.val[order[0]] - y.val[order[0]]));
-      r = r.slice(0, lim);
-      const out = r.map(h => ({ id: h.id, ref: { _col: 'gecmis', _id: h.id }, data: () => h.val }));
-      return Promise.resolve({ size: out.length, docs: out, forEach: f => out.forEach(f) });
+      let r = [...col(name)].filter(([, v]) => filters.every(([f, op, x]) => (op === '==' ? v[f] === x : op === '<' ? tv(v[f]) < tv(x) : true)));
+      if (order) r.sort(([, x], [, y]) => (order[1] === 'desc' ? -1 : 1) * (tv(x[order[0]]) - tv(y[order[0]])));
+      const out = r.slice(0, lim).map(([id, v]) => ({ id, ref: ref(name, id), data: () => v }));
+      return Promise.resolve({ size: out.length, empty: !out.length, docs: out, forEach: f => out.forEach(f), metadata: { fromCache: false } });
     }
   });
   const colL = [], docL = [];
@@ -69,10 +66,7 @@ function fakeFirebase(w) {
   const off = (list, l) => () => { l.off = true; const i = list.indexOf(l); if (i > -1) list.splice(i, 1); };
   const ref = (name, id) => {
     const r = { _col: name, _id: id || 'g' + (++autoId) };
-    r.get = () => {
-      if (name === 'gecmis') { const h = hist.find(x => x.id === r._id); return Promise.resolve({ exists: !!h, data: () => h && h.val }); }
-      return Promise.resolve(docSnap(name, r._id));
-    };
+    r.get = () => Promise.resolve(docSnap(name, r._id));
     r.onSnapshot = (...a) => {
       const l = Object.assign({ name, id: r._id }, args(a));
       docL.push(l);
@@ -87,11 +81,6 @@ function fakeFirebase(w) {
   };
   const apply = ([op, r, v, opts]) => {
     fake.writes.push([op, r._col, r._id, v]);
-    if (r._col === 'gecmis') {
-      if (op === 'delete') { const i = hist.findIndex(h => h.id === r._id); if (i > -1) hist.splice(i, 1); return; }
-      hist.push({ id: r._id, val: { ...v, at: v.at === 'TS' ? stamp() : v.at } });
-      return;
-    }
     const m = col(r._col);
     if (op === 'delete') { m.delete(r._id); return; }
     if (op === 'set' && !(opts && opts.merge) && !Object.values(v).includes(DEL)) { m.set(r._id, v); return; }
@@ -101,17 +90,15 @@ function fakeFirebase(w) {
   };
   const db = {
     collection(name) {
-      const c = {
+      return Object.assign(query(name, [], null, Infinity), {
         onSnapshot(...a) {
           const l = Object.assign({ name }, args(a));
           colL.push(l);
           if (name === 'tasks') { fake.snapCb = l.cb; fake.errCb = l.err; }   // erişim hatası denemeleri için
           return off(colL, l);
         },
-        doc: id => ref(name, id),
-        get: () => Promise.resolve(colSnap(name))
-      };
-      return name === 'gecmis' ? Object.assign(histQuery([], null, Infinity), c) : c;
+        doc: id => ref(name, id)
+      });
     },
     batch() {
       const list = [];

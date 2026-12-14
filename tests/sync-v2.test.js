@@ -21,6 +21,7 @@ async function bootV2(opts = {}) {
     const r = opts.recs || recs();
     Object.keys(r).forEach(col => r[col].forEach(x => f.putRec(col, x)));
     if (opts.config) f.col('meta').set('config', opts.config);
+    if (opts.before) opts.before(f);
   });
   (opts.member ? signInMember : signIn)(a, fake);
   fake.emit(opts.cacheOnly ? { fromCache: true } : undefined);
@@ -193,4 +194,89 @@ test('v2: an edit the rules refuse is rolled back with a clear message', async (
   fake.emit(); await tick();   // Firestore reddedilen yazmayı geri alıp sunucudaki hâli yollar
   assert.equal(a.get('data.tasks[0].title'), 'Afiş bas');
   assert.deepEqual(a.errors, []);
+});
+
+/* ---------------- çöp kutusu, temizlik, son değişiklikler (Faz 1C) ---------------- */
+const DAY = 864e5;
+const ago = days => ({ toMillis: () => Date.now() - days * DAY });
+const settle = async () => { for (let i = 0; i < 20; i++) await tick(); };
+const E = a => a.w.eval('Sync.engine()');
+const withTrash = () => Object.assign(recs(), {
+  sponsors: [{ id: 's1', company: 'Acme', deletedAt: ago(3) }, { id: 's2', company: 'Beta' }]
+});
+
+test('trash: a deleted record waits in the trash with who deleted it, out of the lists', async () => {
+  const { a } = await bootV2({ recs: withTrash(), member: true });
+  assert.deepEqual(a.get("data.sponsors.map(s => s.id)"), ['s2']);
+  const t = E(a).trash();
+  assert.equal(t.length, 1);
+  assert.equal(t[0].col, 'sponsors'); assert.equal(t[0].id, 's1'); assert.equal(t[0].by, 'BASKA');
+  assert.equal(t[0].rec.company, 'Acme');
+  assert.ok(Math.abs(t[0].at - (Date.now() - 3 * DAY)) < 5000);
+});
+
+test('trash: restoring brings the record back without deletedAt', async () => {
+  const { a, fake } = await bootV2({ recs: withTrash(), member: true });
+  E(a).restore('sponsors', 's1');
+  await settle();
+  assert.deepEqual(a.get("data.sponsors.map(s => s.id).sort()"), ['s1', 's2']);
+  assert.equal(fake.col('sponsors').get('s1').deletedAt, undefined);
+  assert.equal(E(a).trash().length, 0);
+  assert.ok([...fake.col('log').values()].some(l => l.id === 's1' && l.kind === 'restore'), 'günlükte "geri getirdi"');
+});
+
+test('trash: purging deletes the record and its log entries, nothing else', async () => {
+  const { a, fake } = await bootV2({ recs: withTrash() });
+  fake.col('log').set('l1', { col: 'sponsors', id: 's1', at: ago(3) });
+  fake.col('log').set('l2', { col: 'sponsors', id: 's2', at: ago(3) });
+  await E(a).purge(E(a).trash());
+  await settle();
+  assert.equal(fake.col('sponsors').has('s1'), false);
+  assert.equal(fake.col('sponsors').has('s2'), true);
+  assert.deepEqual([...fake.col('log').keys()].filter(k => k.startsWith('l')), ['l2']);
+});
+
+test('clean-up: on the chair\'s open, trash and log older than 30 days go, newer stay', async () => {
+  const r = recs();
+  r.sponsors = [{ id: 'old', company: 'Eski', deletedAt: ago(31) }, { id: 'new', company: 'Yeni', deletedAt: ago(5) }];
+  const b = await bootV2({ recs: r, before: f => {
+    f.col('log').set('l-old', { col: 'tasks', id: 't1', at: ago(40) });
+    f.col('log').set('l-new', { col: 'tasks', id: 't1', at: ago(2) });
+    f.col('log').set('l-gone', { col: 'sponsors', id: 'old', at: ago(10) });
+  } });
+  await settle();
+  assert.equal(b.fake.col('sponsors').has('old'), false);
+  assert.equal(b.fake.col('sponsors').has('new'), true);
+  assert.deepEqual([...b.fake.col('log').keys()].filter(k => k.startsWith('l-')), ['l-new']);
+});
+
+test('clean-up: runs by itself for the chair once the team arrives, never for a member', async () => {
+  const r = recs();
+  r.sponsors = [{ id: 'old', company: 'Eski', deletedAt: ago(31) }];
+  const m = await bootV2({ recs: r, member: true });
+  await settle();
+  assert.equal(m.fake.col('sponsors').has('old'), true, 'üye silmez');
+  const c = await bootV2({ recs: r });
+  await settle();
+  assert.equal(c.fake.col('sponsors').has('old'), false, 'başkan açınca silinir');
+});
+
+test('clean-up: the chair deletes the old section documents and their history once, keeps roles', async () => {
+  const b = await bootV2({ roles: { BASKAN: 'chair' } });
+  b.fake.put('tasks', []); b.fake.put('events', []);
+  b.fake.col('gecmis').set('h1', { bolum: 'tasks' });
+  b.a.w.eval('Sync.engine().autoClean()');
+  await settle();
+  assert.deepEqual([...b.fake.docs.keys()], ['roles']);
+  assert.equal(b.fake.col('gecmis').size, 0);
+});
+
+test('recent changes: the chair reads the newest log entries first', async () => {
+  const { a, fake } = await bootV2();
+  fake.col('log').set('a', { col: 'tasks', id: 't1', kind: 'update', at: ago(3) });
+  fake.col('log').set('b', { col: 'tasks', id: 't2', kind: 'update', at: ago(1) });
+  fake.col('log').set('c', { col: 'tasks', id: 't1', kind: 'update', at: ago(2) });
+  const list = await E(a).recent(2);
+  assert.deepEqual(list.map(x => x.id), ['t2', 't1']);
+  assert.equal(typeof list[0].at, 'number');
 });

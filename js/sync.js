@@ -154,6 +154,7 @@
     const r = typeof e === 'string' ? e : (e && e.role) || '';
     setRole(user && user.uid === window.TT_ROOT ? 'chair' : (r || 'member'));
     checkRoles();
+    if (engine && engine.maybeClean) engine.maybeClean();   // rol ekipten sonra gelirse temizlik burada başlar
   }
 
   /* ---------------- dinleme ----------------
@@ -336,6 +337,6 @@
     setTimeout(() => q('pwOld').focus(), 50);
   }
 
-  window.Sync = { init, html, paint, verify, changePass, push: () => engine && engine.push(), mode: () => (engine ? engine.name : ''), core, state: () => ({ status, lastError, lastAt, user: user && user.email }) };
+  window.Sync = { init, html, paint, verify, changePass, engine: () => engine, push: () => engine && engine.push(), mode: () => (engine ? engine.name : ''), core, state: () => ({ status, lastError, lastAt, user: user && user.email }) };
   init();
 })();
