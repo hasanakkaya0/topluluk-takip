@@ -182,3 +182,15 @@ test('v2: the sync card says up to date right after loading', async () => {
   assert.equal(a.get('Sync.state().status'), 'ok');
   assert.match(a.$('syncBox').textContent, /Güncel/);
 });
+
+test('v2: an edit the rules refuse is rolled back with a clear message', async () => {
+  const { a, fake } = await bootV2({ member: true });
+  fake.failNext = { code: 'permission-denied' };
+  a.w.eval("data.tasks[0].title = 'Yetkisiz'; save();");
+  await tick();
+  assert.equal(a.get('Sync.state().status'), 'error');
+  assert.match(a.$('syncBox').textContent, /yetkin yok.*geri alındı/);
+  fake.emit(); await tick();   // Firestore reddedilen yazmayı geri alıp sunucudaki hâli yollar
+  assert.equal(a.get('data.tasks[0].title'), 'Afiş bas');
+  assert.deepEqual(a.errors, []);
+});

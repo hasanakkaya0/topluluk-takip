@@ -129,14 +129,59 @@ service cloud.firestore {
       return request.resource.data.get('deletedAt', null)
         == (resource == null ? null : resource.data.get('deletedAt', null));
     }
+    function canWriteRecords() { return isMember() && (schemaVersion() >= 2 || isChair()); }
     match /{col}/{id} {
       allow read: if isRecordCol(col) && isMember();
-      allow create, update: if isRecordCol(col) && isMember()
-        && (schemaVersion() >= 2 || isChair())
+      // tasks and expenses have their own rules below
+      allow create, update: if isRecordCol(col) && !(col in ['tasks', 'expenses']) && canWriteRecords()
         && stampedBy(id)
         && (col != 'people' || isChair())
         && (col != 'events' || isChair() || deletedAtUnchanged());
       allow delete: if isRecordCol(col) && isChair();
+    }
+
+    // TASKS. Who may change a task (the chair always may):
+    //   - its assignees and the person who opened it (createdBy);
+    //   - a board member, while nobody is assigned.
+    // Adding people: the chair, or a board member who may change the task. Committee members add
+    // nobody, not even themselves. Removing people and deleting (deletedAt): the chair only.
+    // The due date: the chair, and the person who opened the task, who must leave the chair a
+    // notice (dueWas) that only the chair clears. Everyone else asks with dateRequest instead.
+    // A task without createdBy (opened before these rules) has a locked date.
+    function onTask(t) {
+      return myPid() != '' && (myPid() in t.get('assignees', []) || t.get('createdBy', '') == myPid());
+    }
+    function unchanged(f) {
+      return request.resource.data.get(f, null) == resource.data.get(f, null);
+    }
+    function taskEditOk() {
+      let o = resource.data;
+      let n = request.resource.data;
+      let opener = myPid() != '' && o.get('createdBy', '') == myPid();
+      return (onTask(o) || (isBoard() && o.get('assignees', []).size() == 0))
+        && n.get('assignees', []).hasAll(o.get('assignees', []))
+        && (o.get('assignees', []).hasAll(n.get('assignees', [])) || isBoard())
+        && deletedAtUnchanged()
+        && (unchanged('due')
+          ? unchanged('dueWas')
+          : opener && n.get('dueWas', null) != null);
+    }
+    match /tasks/{id} {
+      allow create: if canWriteRecords() && stampedBy(id)
+        && (isChair() || deletedAtUnchanged())
+        && (!('createdBy' in request.resource.data)
+          || (myPid() != '' && request.resource.data.createdBy == myPid()));
+      allow update: if canWriteRecords() && stampedBy(id)
+        && unchanged('createdBy')
+        && (isChair() || taskEditOk());
+    }
+
+    // EXPENSES. Anyone adds one with its amount; afterwards only the chair and board members of
+    // the finance committee change or delete it.
+    function isFinanceBoard() { return isChair() || (roleOf() == 'board' && myCom() == 'finans'); }
+    match /expenses/{id} {
+      allow create: if canWriteRecords() && stampedBy(id) && (isChair() || deletedAtUnchanged());
+      allow update: if canWriteRecords() && stampedBy(id) && isFinanceBoard();
     }
 
     // App settings (lists) and the layout switch: everyone reads, the chair writes.

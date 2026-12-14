@@ -156,10 +156,103 @@ test('records: only the chair writes the team list', async () => {
   await assertSucceeds(doc('CHAIR', 'people/p1').set(rec('CHAIR', 'p1')));
 });
 
-test('a member can soft-delete a task', async () => {
-  await migrated();
-  await seed('tasks/t1', { id: 't1', title: 'İş', updatedBy: 'CHAIR', writerId: 'c', updatedAt: 1 });
-  await assertSucceeds(doc('MEMBER', 'tasks/t1').set({ deletedAt: serverTimestamp(), updatedAt: serverTimestamp(), updatedBy: 'MEMBER', writerId: 'cihaz' }, { merge: true }));
+// ---- yetkiler (Faz 1B) ----
+// Haritanın yeni biçimi: kişi (pid) ve komite (com). PM komite üyesi (Finans), PB YK (Sponsorluk), PF YK (Finans).
+const team = () => seed('topluluk/roles', { byUid: {
+  CHAIR: { role: 'chair', pid: 'pc', com: '' }, MEMBER: { role: 'member', pid: 'pm', com: 'finans' },
+  BOARD: { role: 'board', pid: 'pb', com: 'sponsorluk' }, FIN: { role: 'board', pid: 'pf', com: 'finans' },
+  OTHER: { role: 'member', pid: 'po', com: '' } } });
+const putTask = (id, extra) => seed(`tasks/${id}`, { id, title: 'İş', assignees: [], due: '2027-01-10', status: 'todo',
+  updatedBy: 'CHAIR', writerId: 'c', updatedAt: 1, ...extra });
+const edit = (uid, path, fields) => doc(uid, path).set({ ...fields, updatedAt: serverTimestamp(), updatedBy: uid, writerId: 'cihaz' }, { merge: true });
+async function perms() { await migrated(); await team(); }
+
+test('tasks: assignees and the opener edit; others only read', async () => {
+  await perms();
+  await putTask('t1', { assignees: ['pm'], createdBy: 'pc' });
+  await putTask('t2', { assignees: ['pb'], createdBy: 'pm' });
+  await assertSucceeds(edit('MEMBER', 'tasks/t1', { status: 'done' }), 'sorumlu');
+  await assertSucceeds(edit('MEMBER', 'tasks/t2', { status: 'done' }), 'açan');
+  await assertFails(edit('OTHER', 'tasks/t1', { status: 'done' }), 'yabancı');
+  await assertFails(edit('FIN', 'tasks/t1', { status: 'done' }), 'başkasının görevi, YK da olsa');
+  await assertSucceeds(doc('OTHER', 'tasks/t1').get());
+  await assertSucceeds(edit('CHAIR', 'tasks/t1', { title: 'Başkan' }));
+});
+
+test('tasks: unassigned ones are open to board members only', async () => {
+  await perms();
+  await putTask('t1', { createdBy: 'pc' });
+  await assertFails(edit('MEMBER', 'tasks/t1', { assignees: ['pm'] }), 'komite kendini de ekleyemez');
+  await assertSucceeds(edit('BOARD', 'tasks/t1', { assignees: ['pm'] }));
+});
+
+test('tasks: board members add people, members do not, only the chair removes', async () => {
+  await perms();
+  await putTask('t1', { assignees: ['pm', 'pb'], createdBy: 'pc' });
+  await assertFails(edit('MEMBER', 'tasks/t1', { assignees: ['pm', 'pb', 'po'] }));
+  await assertSucceeds(edit('BOARD', 'tasks/t1', { assignees: ['pm', 'pb', 'po'] }));
+  await assertFails(edit('BOARD', 'tasks/t1', { assignees: ['pb', 'po'] }), 'çıkarmak başkanın');
+  await assertFails(edit('MEMBER', 'tasks/t1', { assignees: ['pm'] }));
+  await assertSucceeds(edit('CHAIR', 'tasks/t1', { assignees: ['pb'] }));
+});
+
+test('tasks: only the chair deletes or restores', async () => {
+  await perms();
+  await putTask('t1', { assignees: ['pm'], createdBy: 'pm' });
+  await assertFails(edit('MEMBER', 'tasks/t1', { deletedAt: serverTimestamp() }));
+  await assertSucceeds(edit('CHAIR', 'tasks/t1', { deletedAt: serverTimestamp() }));
+  await assertFails(edit('MEMBER', 'tasks/t1', { deletedAt: deleteField() }));
+});
+
+test('tasks: a locked date is requested, not changed', async () => {
+  await perms();
+  await putTask('t1', { assignees: ['pm'], createdBy: 'pc' });
+  await putTask('t2', { assignees: ['pm'] });   // açanı bilinmeyen eski görev
+  for (const id of ['t1', 't2']) {
+    await assertFails(edit('MEMBER', `tasks/${id}`, { due: '2027-02-01', dueWas: { date: '2027-01-10', by: 'pm', at: '2026-12-14' } }), id);
+    await assertSucceeds(edit('MEMBER', `tasks/${id}`, { dateRequest: { date: '2027-02-01', reason: 'x', by: 'pm', at: '2026-12-14' } }), id);
+  }
+  await assertSucceeds(edit('CHAIR', 'tasks/t1', { due: '2027-02-01', dateRequest: deleteField() }));
+});
+
+test('tasks: the opener moves the date only with the notice for the chair', async () => {
+  await perms();
+  await putTask('t1', { assignees: ['pb'], createdBy: 'pm' });
+  await assertFails(edit('MEMBER', 'tasks/t1', { due: '2027-02-01' }), 'bildirimsiz');
+  await assertSucceeds(edit('MEMBER', 'tasks/t1', { due: '2027-02-01', dueWas: { date: '2027-01-10', by: 'pm', at: '2026-12-14' } }));
+  await assertFails(edit('MEMBER', 'tasks/t1', { dueWas: deleteField() }), 'bildirimi yalnız başkan kapatır');
+  await assertSucceeds(edit('CHAIR', 'tasks/t1', { dueWas: deleteField() }));
+});
+
+test('tasks: the opener is recorded honestly and never changes', async () => {
+  await perms();
+  const mk = (uid, id, extra) => doc(uid, `tasks/${id}`).set(rec(uid, id, { assignees: [], ...extra }));
+  await assertSucceeds(mk('MEMBER', 'n1', { createdBy: 'pm' }));
+  await assertFails(mk('MEMBER', 'n2', { createdBy: 'pc' }), 'başkası adına');
+  await assertSucceeds(mk('MEMBER', 'n3', {}), 'eski sürüm açanı yazmaz');
+  await assertFails(mk('MEMBER', 'n4', { deletedAt: serverTimestamp() }));
+  await assertFails(edit('MEMBER', 'tasks/n1', { createdBy: 'po' }));
+  await assertFails(edit('CHAIR', 'tasks/n1', { createdBy: 'po' }), 'başkan da değiştiremez');
+});
+
+test('expenses: anyone adds; only the chair and finance board change or delete', async () => {
+  await perms();
+  const mk = (uid, id) => doc(uid, `expenses/${id}`).set(rec(uid, id, { qty: 1, unit: 100, vat: 20 }));
+  await assertSucceeds(mk('OTHER', 'x1'));
+  await assertFails(edit('MEMBER', 'expenses/x1', { unit: 50 }), 'Finans komite üyesi');
+  await assertFails(edit('BOARD', 'expenses/x1', { unit: 50 }), 'başka komitenin YK’sı');
+  await assertFails(edit('OTHER', 'expenses/x1', { title: 'Düzeltme' }), 'ekleyen de değiştiremez');
+  await assertSucceeds(edit('FIN', 'expenses/x1', { unit: 50 }));
+  await assertFails(edit('MEMBER', 'expenses/x1', { deletedAt: serverTimestamp() }));
+  await assertSucceeds(edit('FIN', 'expenses/x1', { deletedAt: serverTimestamp() }));
+  await assertSucceeds(edit('CHAIR', 'expenses/x1', { deletedAt: deleteField() }));
+});
+
+test('other records stay open to every member', async () => {
+  await perms();
+  await seed('sponsors/s1', { id: 's1', company: 'Acme', updatedBy: 'CHAIR', writerId: 'c', updatedAt: 1 });
+  await assertSucceeds(edit('OTHER', 'sponsors/s1', { company: 'Acme A.Ş.' }));
+  await assertSucceeds(edit('OTHER', 'sponsors/s1', { deletedAt: serverTimestamp() }));
 });
 
 test('a member cannot delete an event', async () => {
