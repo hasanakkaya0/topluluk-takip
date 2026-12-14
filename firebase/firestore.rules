@@ -43,9 +43,18 @@ service cloud.firestore {
         && request.resource.data.byUid.size() < 200;
     }
 
-    // The data itself, one document per section, so two people editing different sections do
-    // not overwrite each other. 'people' and 'config' configure the app for everyone, so only
-    // the chair may write them.
+    // Which data layout is live: 1 = one document per section under topluluk/ (old),
+    // 2 = one document per record (new). The chair's migration flips meta/schema to 2.
+    function schemaVersion() {
+      return exists(/databases/$(database)/documents/meta/schema)
+        ? get(/databases/$(database)/documents/meta/schema).data.version
+        : 1;
+    }
+
+    // OLD LAYOUT. The data itself, one document per section, so two people editing different
+    // sections do not overwrite each other. 'people' and 'config' configure the app for everyone,
+    // so only the chair may write them. Read-only once the migration is done: a page still open
+    // on the old version cannot write over the new data.
     match /topluluk/{section} {
       allow read: if isMember();
       allow create, update: if isMember()
@@ -56,7 +65,8 @@ service cloud.firestore {
         && request.resource.data.data.size() < 900000
         && request.resource.data.writerId is string
         && request.resource.data.writerId.size() < 100
-        && notMassDelete();
+        && notMassDelete()
+        && schemaVersion() < 2;
       allow delete: if isChair();
     }
 
@@ -80,6 +90,55 @@ service cloud.firestore {
         && request.resource.data.bolum in ['people', 'tasks', 'events', 'sponsors', 'speakers', 'meetings', 'expenses', 'config']
         && request.resource.data.data is string
         && request.resource.data.data.size() < 900000
+        && request.resource.data.writerId is string
+        && request.resource.data.writerId.size() < 100;
+      allow read, delete: if isChair();
+    }
+
+    // NEW LAYOUT. One document per record. Every write names its author (updatedBy = own uid),
+    // carries the server time and keeps the id it is stored under. Deleting is soft: the record
+    // gets deletedAt and stays. Before the migration only the chair writes here (the migration
+    // itself); after it, every member. The team list is the chair's; deleting or restoring an
+    // event is the chair's; removing a document for good is the chair's.
+    function isRecordCol(c) {
+      return c in ['people', 'tasks', 'events', 'sponsors', 'speakers', 'meetings', 'expenses'];
+    }
+    function stampedBy(id) {
+      let d = request.resource.data;
+      return d.get('updatedBy', '') == request.auth.uid
+        && d.get('updatedAt', null) == request.time
+        && d.get('writerId', 0) is string
+        && d.writerId.size() < 100
+        && d.get('id', '') == id;
+    }
+    function deletedAtUnchanged() {
+      return request.resource.data.get('deletedAt', null)
+        == (resource == null ? null : resource.data.get('deletedAt', null));
+    }
+    match /{col}/{id} {
+      allow read: if isRecordCol(col) && isMember();
+      allow create, update: if isRecordCol(col) && isMember()
+        && (schemaVersion() >= 2 || isChair())
+        && stampedBy(id)
+        && (col != 'people' || isChair())
+        && (col != 'events' || isChair() || deletedAtUnchanged());
+      allow delete: if isRecordCol(col) && isChair();
+    }
+
+    // App settings (lists) and the layout switch: everyone reads, the chair writes.
+    match /meta/{doc} {
+      allow read: if doc in ['config', 'schema'] && isMember();
+      allow write: if doc in ['config', 'schema'] && isChair();
+    }
+
+    // Change log: every write in the new layout appends who changed what, before and after.
+    // Anyone on the team adds entries in their own name; nobody edits them; the chair reads
+    // and clears them.
+    match /log/{id} {
+      allow create: if isMember()
+        && request.resource.data.keys().hasOnly(['col', 'id', 'kind', 'before', 'after', 'uid', 'writerId', 'at'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.at == request.time
         && request.resource.data.writerId is string
         && request.resource.data.writerId.size() < 100;
       allow read, delete: if isChair();

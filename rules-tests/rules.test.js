@@ -99,3 +99,107 @@ test('geçmiş: üye okuyamaz ve silemez, başkan okur ve siler; kimse değişti
   await assertSucceeds(doc('CHAIR', 'gecmis/g1').get());
   await assertSucceeds(doc('CHAIR', 'gecmis/g1').delete());
 });
+
+// ---- yeni düzen: kayıt başına belge ----
+const compat = require('firebase/compat/app').default;
+require('firebase/compat/firestore');
+const serverTimestamp = () => compat.firestore.FieldValue.serverTimestamp();
+const deleteField = () => compat.firestore.FieldValue.delete();
+const migrated = () => seed('meta/schema', { version: 2 });
+const rec = (uid, id, extra = {}) => ({ id, title: 'İş', updatedAt: serverTimestamp(), updatedBy: uid, writerId: 'cihaz', ...extra });
+const logOf = (uid, extra = {}) => ({ col: 'tasks', id: 't1', kind: 'update', before: { a: 1 }, after: { a: 2 }, uid, writerId: 'cihaz', at: serverTimestamp(), ...extra });
+
+test('old sections are read-only after migration', async () => {
+  await migrated();
+  await assertFails(doc('MEMBER', 'topluluk/tasks').set(part('[{"id":"t1"}]')));
+  await assertFails(doc('CHAIR', 'topluluk/tasks').set(part('[]')));
+  await assertSucceeds(doc('MEMBER', 'topluluk/tasks').get());
+  await assertSucceeds(doc('CHAIR', 'topluluk/roles').set({ byUid: { MEMBER: 'board' } }), 'rol haritası yazılmaya devam eder');
+});
+
+test('before migration only the chair writes records', async () => {
+  await assertFails(doc('MEMBER', 'tasks/t1').set(rec('MEMBER', 't1')));
+  await assertSucceeds(doc('CHAIR', 'tasks/t1').set(rec('CHAIR', 't1')));
+});
+
+test('records: members read and write after migration; outsiders cannot', async () => {
+  await migrated();
+  await assertSucceeds(doc('MEMBER', 'tasks/t1').set(rec('MEMBER', 't1')));
+  await assertSucceeds(doc('MEMBER', 'tasks/t1').get());
+  await assertFails(doc('YABANCI', 'tasks/t1').get());
+  await assertFails(doc('YABANCI', 'tasks/t2').set(rec('YABANCI', 't2')));
+  await assertFails(doc('MEMBER', 'roles2/x').set(rec('MEMBER', 'x')), 'bilinmeyen koleksiyon');
+});
+
+test('records: the write must carry its own uid, server time and matching id', async () => {
+  await migrated();
+  await assertFails(doc('MEMBER', 'tasks/t1').set(rec('CHAIR', 't1')));
+  await assertFails(doc('MEMBER', 'tasks/t1').set(rec('MEMBER', 't1', { updatedAt: 5 })));
+  await assertFails(doc('MEMBER', 'tasks/t1').set(rec('MEMBER', 'baska')));
+  await assertFails(doc('MEMBER', 'tasks/t1').set(rec('MEMBER', 't1', { writerId: 'x'.repeat(200) })));
+});
+
+test('records: only the chair writes the team list', async () => {
+  await migrated();
+  await assertFails(doc('MEMBER', 'people/p1').set(rec('MEMBER', 'p1')));
+  await assertFails(doc('BOARD', 'people/p1').set(rec('BOARD', 'p1')));
+  await assertSucceeds(doc('CHAIR', 'people/p1').set(rec('CHAIR', 'p1')));
+});
+
+test('a member can soft-delete a task', async () => {
+  await migrated();
+  await seed('tasks/t1', { id: 't1', title: 'İş', updatedBy: 'CHAIR', writerId: 'c', updatedAt: 1 });
+  await assertSucceeds(doc('MEMBER', 'tasks/t1').set({ deletedAt: serverTimestamp(), updatedAt: serverTimestamp(), updatedBy: 'MEMBER', writerId: 'cihaz' }, { merge: true }));
+});
+
+test('a member cannot delete an event', async () => {
+  await migrated();
+  await seed('events/e1', { id: 'e1', title: 'Zirve', updatedBy: 'CHAIR', writerId: 'c', updatedAt: 1 });
+  const del = uid => ({ deletedAt: serverTimestamp(), updatedAt: serverTimestamp(), updatedBy: uid, writerId: 'cihaz' });
+  await assertFails(doc('MEMBER', 'events/e1').set(del('MEMBER'), { merge: true }));
+  await assertFails(doc('BOARD', 'events/e1').set(del('BOARD'), { merge: true }));
+  await assertSucceeds(doc('MEMBER', 'events/e1').set({ title: 'Zirve 2', updatedAt: serverTimestamp(), updatedBy: 'MEMBER', writerId: 'cihaz' }, { merge: true }));
+  await assertSucceeds(doc('CHAIR', 'events/e1').set(del('CHAIR'), { merge: true }));
+  await assertFails(doc('MEMBER', 'events/e1').set({ deletedAt: deleteField(), updatedAt: serverTimestamp(), updatedBy: 'MEMBER', writerId: 'cihaz' }, { merge: true }), 'geri getirmek de başkanın');
+});
+
+test('records: permanent delete is the chair\'s', async () => {
+  await migrated();
+  await seed('tasks/t1', { id: 't1' });
+  await assertFails(doc('MEMBER', 'tasks/t1').delete());
+  await assertSucceeds(doc('CHAIR', 'tasks/t1').delete());
+});
+
+test('meta: members read config and schema, only the chair writes them', async () => {
+  await migrated();
+  await assertSucceeds(doc('MEMBER', 'meta/schema').get());
+  await assertSucceeds(doc('MEMBER', 'meta/config').get());
+  await assertFails(doc('YABANCI', 'meta/schema').get());
+  await assertFails(doc('MEMBER', 'meta/config').set({ phases: [] }));
+  await assertFails(doc('MEMBER', 'meta/schema').set({ version: 1 }));
+  await assertSucceeds(doc('CHAIR', 'meta/config').set({ phases: [] }));
+  await assertSucceeds(doc('CHAIR', 'meta/schema').set({ version: 2 }));
+});
+
+test('log entries are add-only', async () => {
+  await assertSucceeds(doc('MEMBER', 'log/l1').set(logOf('MEMBER')));
+  await assertFails(doc('MEMBER', 'log/l2').set(logOf('CHAIR')));
+  await assertFails(doc('MEMBER', 'log/l3').set(logOf('MEMBER', { x: 1 })));
+  await assertFails(doc('MEMBER', 'log/l4').set(logOf('MEMBER', { at: 5 })));
+  await assertFails(doc('MEMBER', 'log/l1').get());
+  await assertFails(doc('MEMBER', 'log/l1').update({ uid: 'MEMBER', after: null }));
+  await assertFails(doc('CHAIR', 'log/l1').update({ after: null }));
+  await assertSucceeds(doc('CHAIR', 'log/l1').get());
+  await assertFails(doc('MEMBER', 'log/l1').delete());
+  await assertSucceeds(doc('CHAIR', 'log/l1').delete());
+});
+
+test('a full batch of records with their log entries passes the rules', async () => {
+  await migrated();
+  const f = db('MEMBER'), b = f.batch();
+  for (let i = 0; i < 200; i++) {
+    b.set(f.doc(`tasks/n${i}`), rec('MEMBER', `n${i}`));
+    b.set(f.collection('log').doc(), logOf('MEMBER', { id: `n${i}`, kind: 'create', before: null, after: { id: `n${i}` } }));
+  }
+  await assertSucceeds(b.commit());
+});
