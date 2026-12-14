@@ -140,7 +140,6 @@ test('ekip: ünvan eklenir, listede isim gibi salt okunur görünür', () => {
   // isim/ünvan satırda düzenlenmez; yalnızca hesap kodu ve renk kutusu vardır
   assert.equal(a.w.document.querySelectorAll('#peopleList input:not([data-puid]):not([data-pcolor])').length, 0);
   assert.ok(a.$('peopleList').textContent.includes('Deniz') && a.$('peopleList').textContent.includes('Başkan'));
-  assert.equal(JSON.parse(a.w.localStorage.getItem('topluluk-takip-v1')).people[0].title, 'Başkan');
 });
 
 test('özet: sayılar doğru ve işler zamana göre bölümlenir', () => {
@@ -241,12 +240,12 @@ test('not: pencere açılır, kaydedilir, silinir; vazgeçince değişmez', () =
   assert.equal(a.get('data.tasks.find(t=>t.id==="t4").note'), '');
 });
 
-test('veri localStorage ile kalıcıdır', () => {
+test('nothing is written to localStorage except appearance and device id', () => {
   const a = boot();
-  a.$('fTitle').value = 'Kalıcı'; a.fire(a.$('taskForm'), 'submit');
-  const saved = JSON.parse(a.w.localStorage.getItem('topluluk-takip-v1'));
-  assert.equal(saved.tasks[0].title, 'Kalıcı');
-  assert.ok(Array.isArray(saved.events));
+  a.$('fTitle').value = 'Bulutta'; a.fire(a.$('taskForm'), 'submit');
+  assert.equal(a.get('data.tasks[0].title'), 'Bulutta');
+  const keys = Object.keys(a.w.localStorage).filter(k => !k.startsWith('toplulukTakip.') && k !== 'topluluk-takip-cihaz');
+  assert.deepEqual(keys, []);
 });
 
 test('XSS: başlıktaki HTML kaçırılır', () => {
@@ -892,7 +891,6 @@ test('geri al: son değişikliği geri alır, düğme yalnızca gerekince çıka
   a.$('btnUndo').click();
   assert.equal(a.get('data.tasks.length'), 4);
   assert.equal(/Yeni iş/.test(a.$('list').textContent), false);
-  assert.equal(JSON.parse(a.w.localStorage.getItem('topluluk-takip-v1')).tasks.length, 4);
   a.$('btnUndo').click(); // yığın boş: bir şey olmamalı
   assert.equal(a.get('data.tasks.length'), 4);
   assert.deepEqual(a.errors, []);

@@ -96,6 +96,18 @@
     };
     setTimeout(() => q('#auE').focus(), 50);
   }
+  // Firebase ayarı yoksa uygulama açılmaz: veri yalnız ekibin bulutunda durur, yerel kip yok.
+  function showConfigMissing() {
+    hideSplashNow();
+    const el = document.createElement('div');
+    el.className = 'auth-bg';
+    el.innerHTML = `<div class="auth">
+      <div class="auth-brand"><img src="assets/logo.svg" alt="" width="34" height="34"><b>Topluluk Takip</b></div>
+      <p class="auth-sub"><b>Uygulama ayarı eksik.</b> Bağlanılacak bulut tanımlı değil
+        (<code>js/firebase-config.js</code>). Sayfayı yayınlayan kişiye haber ver.</p>
+    </div>`;
+    document.body.appendChild(el);
+  }
   function removeNoAccess() { const el = document.querySelector('.noaccess-bg'); if (el) el.remove(); }
   function showNoAccess() {
     hideSplashNow();
@@ -195,10 +207,7 @@
     return s < 60 ? 'az önce' : s < 3600 ? Math.round(s / 60) + ' dk önce' : Math.round(s / 3600) + ' saat önce';
   }
   function html() {
-    if (!ready()) {
-      return `<p class="set-hint">Senkron kurulmadı: veriler yalnızca bu tarayıcıda duruyor.
-        Kurmak için <code>js/firebase-config.js</code> dosyasını doldur.</p>`;
-    }
+    if (!ready()) return '<p class="set-hint">Uygulama ayarı eksik.</p>';
     if (!user) return '<p class="set-hint">Giriş yapılmadı.</p>';
     const pend = engine ? engine.pending() : 0;
     return `<div class="set-row"><span class="set-l">Hesap</span><b>${esc(toName(user.email) || '—')}</b></div>
@@ -314,7 +323,7 @@
   /* ---------------- başlangıç ---------------- */
   function init() {
     if (auth) return;
-    if (!ready()) { hideSplashNow(); status = 'off'; paint(); return; }
+    if (!ready()) { status = 'off'; showConfigMissing(); paint(); return; }
     try {
       firebase.initializeApp(CFG);
       auth = firebase.auth();

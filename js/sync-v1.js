@@ -7,7 +7,6 @@ window.SyncV1 = (function () {
   'use strict';
   const COL = 'topluluk', HIST = 'gecmis', ROLE_DOC = 'roles';
   const PARTS = ['people', 'tasks', 'events', 'sponsors', 'speakers', 'meetings', 'expenses', 'config'];
-  const BACKUP_KEY = 'topluluk-takip-yerel-yedek'; // buluttan ilk veri gelince yereli buraya kopyalar
   const PUSH_WAIT_MS = 2000;     // yazma sıklığını düşürmek için bekleme
   const MAX_PART = 900000;       // bir bölüm için üst sınır (Firestore belge sınırının altında)
   let core = null, unsub = null, pushTimer = null, firstSnap = true, applying = false;
@@ -17,12 +16,6 @@ window.SyncV1 = (function () {
 
   /* ---------------- buluttan gelen ---------------- */
   const safeParse = s => { try { return JSON.parse(s); } catch (e) { return undefined; } };
-  function backupLocal() {
-    try {
-      const cur = localStorage.getItem(Store.KEY);
-      if (cur && cur !== '{}') localStorage.setItem(BACKUP_KEY, cur);
-    } catch (e) { /* yoksay */ }
-  }
   // Üç yönlü birleştirme: taban = bulutla en son anlaştığımız hâl, yerel = henüz gönderilmemiş
   // değişikliklerimiz, uzak = başka cihazdan gelen. Kayıtlar id'ye göre eşleşir; bir kaydı yalnız
   // bir taraf değiştirdiyse o kazanır, ikisi de değiştirdiyse yerel. Silme, karşı taraf o kaydı
@@ -104,7 +97,6 @@ window.SyncV1 = (function () {
       if (firstSnap) {
         firstSnap = false;
         if (!snap.size) { pushNow(); return; }      // bulut boş: ilk cihaz veriyi yükler
-        backupLocal();                               // bulut kazanır; yereli yine de sakla
         applyParts(incoming);
         pushNow();                                   // bulutta olmayan bölümleri tamamla
         return;

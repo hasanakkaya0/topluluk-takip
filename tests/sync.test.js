@@ -15,14 +15,14 @@ const seed = () => ({
   sponsors: [], speakers: [], meetings: [], expenses: []
 });
 
-test('senkron: yapılandırılmamışsa açılış ekranı kalkar, uygulama yerelde çalışır', () => {
+test('no config means a clear error screen, not a local app', () => {
   const a = boot(seed());
   withSync(a, false);
   assert.equal(a.$('splash'), null);
+  const scr = a.w.document.querySelector('.auth-bg');
+  assert.ok(scr, 'tam ekran mesaj olmalı');
+  assert.match(scr.textContent, /Uygulama ayarı eksik/);
   assert.equal(a.get('Sync.state().status'), 'off');
-  assert.match(a.$('syncBox').textContent, /Senkron kurulmadı/);
-  a.w.eval("data.tasks.push({id:'t9',title:'Yerel iş',status:'todo'}); save();");
-  assert.equal(a.get('data').tasks.length, 2);
   assert.deepEqual(a.errors, []);
 });
 
@@ -151,15 +151,6 @@ test('giriş: kullanıcı adlı hesapta şifre sıfırlama e-postası gönderilm
 });
 
 // ---------- yetki ----------
-test('yetki: senkron kapalıyken her şey açık', () => {
-  const a = boot(seed());
-  withSync(a, false);
-  assert.equal(a.get('isChair()'), true);
-  assert.equal(a.w.document.body.classList.contains('not-chair'), false);
-  a.w.eval("openEvent('e1')");
-  assert.ok(a.$('evDetail').querySelector('[data-edel]'), 'silme düğmesi olmalı');
-});
-
 test('yetki: kurucu hesap rol belgesi ne derse desin başkandır', () => {
   const a = boot(seed());
   const fake = withSync(a);

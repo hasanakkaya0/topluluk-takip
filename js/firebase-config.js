@@ -2,8 +2,7 @@
    Bu değerler GİZLİ DEĞİL; herkese açık depoda durmaları sorun değil. Veriyi koruyan tek şey
    Firestore güvenlik kurallarıdır (firebase/firestore.rules): yalnızca listedeki hesaplar okuyup yazabilir.
 
-   Alanlar doluyken giriş zorunludur. Boşaltılırsa uygulama eskisi gibi yalnızca bu tarayıcıda
-   (localStorage) çalışır ve giriş ekranı çıkmaz. */
+   Giriş zorunludur. Alanlar boşsa uygulama açılmaz, "Uygulama ayarı eksik" der. */
 // Kurucu hesap. Roller artık uygulamadan yönetiliyor (Ayarlar › Ekip) ve Firestore'daki
 // topluluk/roles belgesinde duruyor; aşağıdaki hesap ise her zaman başkandır. Rol belgesi silinse
 // ya da yanlış doldurulsa bile bu hesap kilitli kalmaz. Aynı uid firestore.rules içinde de yazılı.

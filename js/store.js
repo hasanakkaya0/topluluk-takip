@@ -1,4 +1,5 @@
-// Veri katmanı. Şimdilik localStorage; ileride Firebase'e geçerken SADECE bu dosya değişir.
+// Veri şekli ve varsayılanlar. Veri tarayıcıda saklanmaz: buluttan gelir (js/sync*.js), çevrimdışı
+// önbelleği Firestore tutar. Store.load() boş veri verir; Store.save(data) senkronun kancasıdır.
 // Arayüz yalnızca Store.load() / Store.save(data) / Store.normalize(d) / Store.defaultConfig() çağırır.
 //
 // Veri şekli:
@@ -25,7 +26,7 @@
 //   meetings[]  {id, title, typeId, date, time (SS:DD, isteğe bağlı), eventId, presentIds[], agenda[{id,text}], notes, decisions[{id,text}]}  (aksiyonlar: tasks[].meetingId)
 //   config      içeriden özelleştirilen listeler (Ayarlar > Listeler). Durum listelerinde kind: open | won | lost
 const Store = (() => {
-  const KEY = 'topluluk-takip-v1';
+  const KEY = 'topluluk-takip-v1';   // eski yerel kayıt anahtarı; artık yazılmıyor
   const L = (id, name, kind) => (kind ? { id, name, kind } : { id, name });
   const defaultConfig = () => ({
     // Paranın durduğu hesaplar. Topluluk ile vakıf/Teknokent hesabı ayrı tutulur; aralarındaki
@@ -108,10 +109,7 @@ const Store = (() => {
   };
   return {
     KEY, defaultConfig, normalize,
-    load() {
-      try { return normalize(JSON.parse(localStorage.getItem(KEY))); }
-      catch (e) { return normalize(null); }
-    },
-    save(data) { localStorage.setItem(KEY, JSON.stringify(data)); }
+    load() { return normalize(null); },
+    save(data) { /* senkron bu işlevi sarar ve buluta yazar */ }
   };
 })();

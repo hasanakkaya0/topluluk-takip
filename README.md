@@ -3,8 +3,8 @@
 # Topluluk Takip ("Community Tracker")
 
 A task, event and meeting tracker for a university student society's executive board. It runs **entirely in the
-browser**: no server, no build step, no framework. Data lives in `localStorage`; when sync is configured it is also
-mirrored to a private Firestore project so the whole board sees the same data on every device.
+browser**: no server, no build step, no framework. Data lives in a private Firestore project (one document per
+record, with Firestore's offline cache), so the whole board sees the same data on every device.
 
 > **Private by design.** This repository contains code only — no names, no contacts, no sponsor or expense data.
 > The deployed page requires a sign-in, and Firestore security rules allow access only to a hand-written list of
@@ -36,10 +36,8 @@ mirrored to a private Firestore project so the whole board sees the same data on
 
 ## Running it
 
-Open `index.html`. That is the whole setup; it works offline and from the file system.
-
-Sync is optional and off until `js/firebase-config.js` is filled in. Until then the app keeps everything in
-`localStorage` and never shows a login screen.
+Serve the folder (GitHub Pages in production) with `js/firebase-config.js` filled in. Sign-in is required; without
+a config the app shows "Uygulama ayarı eksik" and does not open. There is no browser-only mode.
 
 ## Tests
 
