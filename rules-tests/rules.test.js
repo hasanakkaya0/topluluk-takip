@@ -243,3 +243,26 @@ test('a full batch of records with their log entries passes the rules', async ()
   }
   await assertSucceeds(b.commit());
 });
+
+// Faz 1C: geri getirme uygulamada kaydın deletedAt'sız yeniden yazılmasıdır (merge'siz set).
+test('trash: restoring follows the delete rights, as the app writes it', async () => {
+  await perms();
+  const back = (uid, p, fields) => doc(uid, p).set(Object.assign({}, fields, { updatedAt: serverTimestamp(), updatedBy: uid, writerId: 'cihaz' }));
+  await seed('sponsors/s1', { id: 's1', company: 'Acme', deletedAt: 1, updatedBy: 'CHAIR', writerId: 'c', updatedAt: 1 });
+  await assertSucceeds(back('MEMBER', 'sponsors/s1', { id: 's1', company: 'Acme' }), 'sponsoru herkes getirir');
+  await seed('tasks/t5', { id: 't5', title: 'İş', assignees: ['p1'], createdBy: 'p0', deletedAt: 1, updatedBy: 'CHAIR', writerId: 'c', updatedAt: 1 });
+  await assertFails(back('MEMBER', 'tasks/t5', { id: 't5', title: 'İş', assignees: ['p1'], createdBy: 'p0' }), 'görevi üye getiremez');
+  await assertSucceeds(back('CHAIR', 'tasks/t5', { id: 't5', title: 'İş', assignees: ['p1'], createdBy: 'p0' }));
+  await assertSucceeds(doc('MEMBER', 'log/r1').set(logOf('MEMBER', { kind: 'restore', col: 'sponsors', id: 's1', before: null })));
+});
+
+test('trash and recent changes: only the chair queries the log', async () => {
+  await seed('log/l1', logOf('MEMBER'));
+  const q = uid => db(uid).collection('log').where('col', '==', 'tasks').where('id', '==', 't1').get();
+  await assertSucceeds(q('CHAIR'));
+  await assertFails(q('MEMBER'));
+  await assertSucceeds(db('CHAIR').collection('log').orderBy('at', 'desc').limit(50).get());
+  await assertSucceeds(db('CHAIR').collection('log').where('at', '<', new Date()).limit(400).get());
+  await assertSucceeds(db('CHAIR').collection('topluluk').get());
+  await assertSucceeds(db('CHAIR').collection('gecmis').get());
+});
