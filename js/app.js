@@ -96,7 +96,6 @@ const hasPerson = id => data.people.some(p => p.id === id);
 // Bir işi birkaç kişi birlikte yapabilir. Eski kayıtta tek id yazıyor olabilir (bulutta kalmış
 // veri), ikisini de okuruz. Kişisi silinmiş id'leri de ayıklarız.
 const whoIds = t => (Array.isArray(t.assignees) ? t.assignees : (t.assignee ? [t.assignee] : [])).filter(hasPerson);
-const owner = t => (whoIds(t)[0] || '_none');
 const isOwner = (t, id) => (id === '_none' ? !whoIds(t).length : whoIds(t).includes(id));
 const whoNames = t => whoIds(t).map(personName);
 // Kişi rengi: isim kutularını boyar, kimin işi olduğu listede bir bakışta görülür. Seçilmemişse
@@ -278,7 +277,7 @@ function renderHead() {
   const open = data.tasks.filter(t => t.status !== 'done');
   const late = open.filter(isLate).length;
   const week = open.filter(t => t.due && dayDiff(t.due) >= 0 && dayDiff(t.due) <= 7).length;
-  const none = open.filter(t => owner(t) === '_none').length;
+  const none = open.filter(t => isOwner(t, '_none')).length;
   $('dhStat').innerHTML = `açık <b>${open.length}</b> · gecikmiş <b${late ? ' class="bad"' : ''}>${late}</b> · bu hafta <b>${week}</b>` +
     (none ? ` · atanmamış <b class="warn">${none}</b>` : '');
 }
@@ -296,7 +295,7 @@ function renderSummary() {
   }
   if (sumPerson && sumPerson !== '_none' && !hasPerson(sumPerson)) sumPerson = '';
   const open = data.tasks.filter(t => t.status !== 'done');
-  const unassigned = open.filter(t => owner(t) === '_none');
+  const unassigned = open.filter(t => isOwner(t, '_none'));
 
   const chip = (id, label, n, cls) =>
     `<button class="chip${cls || ''}" aria-pressed="${sumPerson === id}" data-sperson="${id}">${label}<span class="n">${n}</span></button>`;
@@ -307,7 +306,7 @@ function renderSummary() {
       return chip(p.id, esc(p.name), n, n ? '' : ' zero');
     }).join('');
 
-  const shown = open.filter(t => !sumPerson || owner(t) === sumPerson);
+  const shown = open.filter(t => !sumPerson || isOwner(t, sumPerson));
   const MAXROW = 5;                       // Özet özetler: fazlası Görevler sekmesinde
   const oneEvent = new Set(data.tasks.map(t => t.eventId || '')).size <= 1;
   const groups = [
@@ -408,7 +407,7 @@ function renderSummary() {
       <span class="count">${liveEvents.length}</span></header>
     <ul class="clms">${liveEvents.map(ev => {
       const ts = data.tasks.filter(t => t.eventId === ev.id), op = ts.filter(t => t.status !== 'done');
-      const un = op.filter(t => owner(t) === '_none').length, lt = op.filter(isLate).length;
+      const un = op.filter(t => isOwner(t, '_none')).length, lt = op.filter(isLate).length;
       const pct = ts.length ? Math.round((ts.length - op.length) / ts.length * 100) : 0;
       return `<li><button class="clm" data-open-event="${ev.id}">
         <span class="ct">${esc(ev.title)}</span>

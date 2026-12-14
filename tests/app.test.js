@@ -1139,3 +1139,17 @@ test('sponsor listesi: hiç bağ yoksa etkinlik çipi sırası çıkmaz', () => 
   assert.match(a.$('spBox').textContent, /Henüz bağlanmamış/);
   assert.deepEqual(a.errors, []);
 });
+
+test('özet: iki kişiye atanmış iş ikisinin listesinde de görünür', () => {
+  const a = boot({
+    people: [{ id: 'p1', name: 'Ayşe' }, { id: 'p2', name: 'Mert' }],
+    events: [],
+    tasks: [{ id: 'tx', title: 'Ortak afiş', assignees: ['p1', 'p2'], due: iso(2), status: 'todo', eventId: '' }]
+  });
+  a.w.eval("view='summary'; sumPerson='p2'; sumPersonSet=true; render()");
+  const box = a.$('summaryBox');
+  assert.match(box.textContent, /Ortak afiş/);
+  const chip = box.querySelector('[data-sperson="p2"] .n');
+  assert.equal(+chip.textContent, box.querySelectorAll('ul.tasks > li').length);
+  assert.deepEqual(a.errors, []);
+});
