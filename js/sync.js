@@ -28,6 +28,7 @@
   const PUSH_WAIT_MS = 2000;     // yazma sıklığını düşürmek için bekleme
   const MAX_PART = 900000;       // bir bölüm için üst sınır (Firestore belge sınırının altında)
 
+  const HIST = 'gecmis';      // her gönderimde bölümün yeni hâli buraya da yazılır (yalnız eklenir)
   const ROLE_DOC = 'roles';   // uid -> rol haritası; güvenlik kuralları da bunu okur
   let auth = null, db = null, user = null;
   let status = 'off', lastError = '', lastAt = 0;
@@ -271,6 +272,7 @@
       const s = partText(k);
       sent[k] = s;
       batch.set(db.collection(COL).doc(k), { data: s, writerId: myId, updatedAt: firebase.firestore.FieldValue.serverTimestamp() });
+      batch.set(db.collection(HIST).doc(), { bolum: k, data: s, uid: user.uid, writerId: myId, at: firebase.firestore.FieldValue.serverTimestamp() });
     });
     status = 'sending'; paint();
     batch.commit().then(() => {
@@ -320,7 +322,92 @@
         <button type="button" class="btn-ghost" id="syOut">Çıkış yap</button>
       </div>`;
   }
+  /* ---------------- geçmiş (yalnız başkan) ----------------
+     Kötü bir yazmayı geri almak için: bölümün eski bir hâli seçilir, şifre sorulur, o hâl
+     normal bir değişiklik gibi kaydedilir (Geri al ile o da geri alınabilir). Başkan toplu
+     silme frenine takılmaz, o yüzden küçük bir eski hâle dönmek de mümkün. */
+  const PART_NAMES = { people: 'Ekip', tasks: 'Görevler', events: 'Etkinlikler', sponsors: 'Sponsorlar',
+    speakers: 'Konuşmacılar', meetings: 'Toplantılar', expenses: 'Harcamalar', config: 'Listeler' };
+  const histCache = {};   // id -> {bolum, data}
+  const chairNow = () => (typeof isChair === 'function' ? isChair() : window.TT_ROLE === 'chair');
+  const toDate = v => (v && typeof v.toDate === 'function' ? v.toDate() : new Date(v));
+  function history(bolum, n = 10) {
+    if (!db || !user) return Promise.resolve([]);
+    return db.collection(HIST).where('bolum', '==', bolum).orderBy('at', 'desc').limit(n).get().then(snap => snap.docs.map(d => {
+      const v = d.data();
+      histCache[d.id] = { bolum: v.bolum, data: v.data };
+      return { id: d.id, bolum: v.bolum, at: toDate(v.at), uid: v.uid, size: v.data.length };
+    }));
+  }
+  function restore(id) {
+    if (!db || !user || !chairNow()) return Promise.resolve(false);
+    const got = histCache[id] ? Promise.resolve(histCache[id])
+      : db.collection(HIST).doc(id).get().then(d => (d.exists ? d.data() : null));
+    return got.then(e => {
+      const v = e && safeParse(e.data);
+      if (v === undefined || !PART_NAMES[e.bolum]) return false;
+      return verify('Geçmişteki bir hâle dönmek için şifreni yaz.').then(ok => {
+        if (!ok || !confirm(`${PART_NAMES[e.bolum]} bu hâline dönsün mü? Şu anki hâli Geri al ile geri getirebilirsin.`)) return false;
+        data[e.bolum] = v;
+        data = Store.normalize(data);
+        save();
+        return true;
+      });
+    });
+  }
+  function pruneHistory(days = 30) {
+    if (!db || !user || !chairNow()) return Promise.resolve(0);
+    const cutoff = new Date(Date.now() - days * 864e5);
+    return db.collection(HIST).where('at', '<', cutoff).get().then(snap => {
+      const refs = snap.docs.map(d => d.ref), jobs = [];
+      for (let i = 0; i < refs.length; i += 500) {
+        const b = db.batch();
+        refs.slice(i, i + 500).forEach(r => b.delete(r));
+        jobs.push(b.commit());
+      }
+      return Promise.all(jobs).then(() => refs.length);
+    });
+  }
+  const whoOf = uid => {
+    const p = (typeof data !== 'undefined' ? data.people : []).find(x => x.uid && x.uid === uid);
+    return p ? p.name : uid === (user && user.uid) ? 'sen' : 'bilinmeyen hesap';
+  };
+  const whenOf = d => d.toLocaleString('tr-TR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+  function paintHist() {
+    const box = document.getElementById('histBox');
+    if (!box) return;
+    if (!ready() || !user) { box.innerHTML = '<p class="set-hint">Geçmiş yalnız senkron açıkken tutulur.</p>'; return; }
+    if (box.querySelector('[data-hpart]')) return;   // liste açıkken silinmesin
+    box.innerHTML = `<p class="set-hint">Her değişiklikte bölümün yeni hâli burada saklanır. Yanlış bir silme ya da
+        değişiklik olursa bölümü eski bir hâline döndürebilirsin.</p>
+      <div class="set-row"><select data-hpart aria-label="Bölüm">${PARTS.map(k => `<option value="${k}">${PART_NAMES[k]}</option>`).join('')}</select>
+        <button type="button" class="btn-ghost" data-hload>Geçmişi göster</button></div>
+      <ul class="set-list" data-hlist></ul>
+      <div class="set-row"><button type="button" class="btn-ghost sm" data-hprune>30 günden eski kayıtları temizle</button></div>`;
+  }
+  function showHist(box) {
+    const list = box.querySelector('[data-hlist]');
+    list.innerHTML = '<li class="set-hint">Yükleniyor…</li>';
+    return history(box.querySelector('[data-hpart]').value).then(rows => {
+      list.innerHTML = rows.map(r => `<li class="prow"><div class="pinfo"><b>${esc(whenOf(r.at))}</b>
+          <small>${esc(whoOf(r.uid))} · ${(r.size / 1024).toFixed(1)} KB</small></div>
+          <button type="button" class="btn-ghost sm" data-hrestore="${esc(r.id)}">Bu hâle dön</button></li>`).join('')
+        || '<li class="set-hint">Bu bölüm için kayıt yok.</li>';
+    }, e => { list.innerHTML = `<li class="set-hint err">${esc(friendlyErr(e))}</li>`; });
+  }
+  const histBoxEl = document.getElementById('histBox');
+  if (histBoxEl) histBoxEl.addEventListener('click', e => {
+    const t = e.target.closest('button');
+    if (!t) return;
+    if (t.hasAttribute('data-hload')) showHist(histBoxEl);
+    else if (t.dataset.hrestore) restore(t.dataset.hrestore);
+    else if (t.hasAttribute('data-hprune') && confirm('30 günden eski geçmiş kayıtları silinsin mi?')) {
+      pruneHistory(30).then(n => { alert(`${n} eski kayıt silindi.`); showHist(histBoxEl); });
+    }
+  });
+
   function paint() {
+    paintHist();
     const box = document.getElementById('syncBox');
     if (!box) return;
     box.innerHTML = html();
@@ -409,6 +496,6 @@
     setTimeout(() => q('pwOld').focus(), 50);
   }
 
-  window.Sync = { init, html, paint, verify, changePass, push: pushNow, changedParts, mergePart, PARTS, state: () => ({ status, lastError, lastAt, user: user && user.email }) };
+  window.Sync = { init, html, paint, verify, changePass, push: pushNow, changedParts, mergePart, history, restore, pruneHistory, PARTS, state: () => ({ status, lastError, lastAt, user: user && user.email }) };
   init();
 })();

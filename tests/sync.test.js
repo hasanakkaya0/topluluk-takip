@@ -25,19 +25,55 @@ function fakeFirebase(w) {
     signInWithEmailAndPassword(mail, pass) { fake.signIn = [mail, pass]; return Promise.resolve(); },
     sendPasswordResetEmail(mail) { fake.reset = mail; return Promise.resolve(); }
   };
+  // Geçmiş koleksiyonu (gecmis) ayrı tutulur: fake.hist = [{id, val}]. Sunucu saati fake.clock'tan
+  // gelir; her yazmada bir saniye ilerler.
+  const hist = [];
+  let autoId = 0;
+  fake.hist = hist;
+  fake.clock = Date.parse('2026-12-01T10:00:00Z');
+  const stamp = () => { const t = (fake.clock += 1000); return { toDate: () => new Date(t), valueOf: () => t }; };
+  const histQuery = (filters, order, lim) => ({
+    where: (f, op, v) => histQuery([...filters, [f, op, v]], order, lim),
+    orderBy: (f, dir) => histQuery(filters, [f, dir], lim),
+    limit: n => histQuery(filters, order, n),
+    get() {
+      let r = hist.filter(h => filters.every(([f, op, v]) => (op === '==' ? h.val[f] === v : op === '<' ? h.val[f] < v : true)));
+      if (order) r = [...r].sort((x, y) => (order[1] === 'desc' ? -1 : 1) * (x.val[order[0]] - y.val[order[0]]));
+      r = r.slice(0, lim);
+      const out = r.map(h => ({ id: h.id, ref: { _col: 'gecmis', _id: h.id }, data: () => h.val }));
+      return Promise.resolve({ size: out.length, docs: out, forEach: f => out.forEach(f) });
+    }
+  });
   const db = {
-    collection() {
-      return {
+    collection(name) {
+      const c = {
         onSnapshot(cb, err) { fake.snapCb = cb; fake.errCb = err; return () => { fake.snapCb = null; }; },
-        doc: id => ({ _id: id })
+        doc: id => {
+          const ref = { _col: name, _id: id || 'g' + (++autoId) };
+          ref.get = () => {
+            const h = hist.find(x => x.id === ref._id);
+            return Promise.resolve({ exists: !!h, data: () => h && h.val });
+          };
+          return ref;
+        }
       };
+      return name === 'gecmis' ? Object.assign(histQuery([], null, Infinity), c) : c;
     },
     batch() {
       const w2 = [];
-      return { set: (ref, val) => w2.push([ref._id, val]), commit() {
-        if (fake.failNext) { const e = fake.failNext; fake.failNext = null; return Promise.reject(e); }
-        w2.forEach(([id, v]) => docs.set(id, v)); return Promise.resolve();
-      } };
+      return {
+        set: (ref, val) => w2.push(['set', ref, val]),
+        delete: ref => w2.push(['delete', ref]),
+        commit() {
+          if (fake.failNext) { const e = fake.failNext; fake.failNext = null; return Promise.reject(e); }
+          w2.forEach(([op, ref, v]) => {
+            if (ref._col !== 'gecmis') { docs.set(ref._id, v); return; }
+            if (op === 'delete') { const i = hist.findIndex(h => h.id === ref._id); if (i > -1) hist.splice(i, 1); return; }
+            hist.push({ id: ref._id, val: { ...v, at: v.at === 'TS' ? stamp() : v.at } });
+          });
+          return Promise.resolve();
+        }
+      };
     }
   };
   const firestore = () => db;
@@ -248,7 +284,7 @@ test('yetki: komite üyesinde Ayarlar bölümleri ve kalıcı silmeler kapalı',
   assert.equal(a.w.document.body.classList.contains('not-board'), true);
   // Ekip başkana, Listeler ve Kayıt yönetim kuruluna özel; Görünüm herkeste
   assert.deepEqual([...a.w.document.querySelectorAll('#dlgSettings .set-sec.chair-only h3')].map(h => h.textContent),
-    ['Ekip', 'Listeler', 'Ekip gözüyle bak', 'Kayıt']);
+    ['Ekip', 'Listeler', 'Geçmiş', 'Ekip gözüyle bak', 'Kayıt']);
   assert.equal(a.w.document.querySelector('#dlgSettings .set-sec:not(.chair-only) h3').textContent, 'Görünüm');
   // etkinlik silme düğmesi hiç çizilmiyor
   a.w.eval("openEvent('e1')");
@@ -530,4 +566,77 @@ test('brake: denied push explains itself and keeps local data', async () => {
   assert.deepEqual(a.get('data').tasks, [], 'yerel değişiklik olduğu gibi durmalı');
   assert.equal(a.$('btnUndo').hidden, false);
   assert.match(fake.docs.get('tasks').data, /Afiş bas/, 'bulut değişmemeli');
+});
+
+// ---- bulutta geçmiş ----
+const passOk = async (a, fake) => {           // şifre penceresini doğru şifreyle onayla
+  await tick();
+  a.$('passInput').value = fake.realPass;
+  a.$('passForm').dispatchEvent(new a.w.Event('submit', { cancelable: true }));
+};
+
+test('history: every push also appends a history entry per section', async () => {
+  const { fake, local, a } = await synced();
+  assert.deepEqual(fake.hist.map(h => h.val.bolum).sort(),
+    ['config', 'events', 'expenses', 'meetings', 'people', 'speakers', 'sponsors', 'tasks']);
+  local("data.tasks[0].title='Geçmişe yazıldı'");
+  a.w.eval('Sync.push()'); await tick();
+  const last = fake.hist[fake.hist.length - 1].val;
+  assert.equal(last.bolum, 'tasks');
+  assert.equal(last.uid, 'BASKAN');
+  assert.match(last.data, /Geçmişe yazıldı/);
+  assert.equal(fake.hist.length, 9);
+});
+
+test('history: the chair sees the latest entries newest first', async () => {
+  const { fake, local, a } = await synced();
+  local("data.tasks[0].title='İkinci hâl'");
+  a.w.eval('Sync.push()'); await tick();
+  const list = await a.w.Sync.history('tasks');
+  assert.equal(list.length, 2);
+  assert.ok(list[0].at > list[1].at, 'en yeni en üstte');
+  assert.equal(list[0].size, fake.hist[fake.hist.length - 1].val.data.length);
+  // kart: bölüm seç, göster
+  const box = a.$('histBox');
+  box.querySelector('[data-hpart]').value = 'tasks';
+  box.querySelector('[data-hload]').click();
+  await tick(); await tick();
+  assert.equal(a.$('histBox').querySelectorAll('[data-hrestore]').length, 2);
+  assert.match(a.$('histBox').textContent, /KB/);
+});
+
+test('history: members do not see the history card', async () => {
+  const a = boot(seed());
+  const fake = withSync(a);
+  signInMember(a, fake);
+  fake.roles({ UYE: 'member' });
+  fake.emit();
+  assert.ok(a.$('histBox').closest('.set-sec').classList.contains('chair-only'));
+  assert.equal(a.w.document.body.classList.contains('not-chair'), true);
+});
+
+test('restore works even when it shrinks the section', async () => {
+  const { fake, local, a, cloud } = await synced();
+  local("for (let i = 0; i < 10; i++) data.tasks.push({id:'n'+i,title:'Yeni '+i,status:'todo',assignees:[]})");
+  a.w.eval('Sync.push()'); await tick();
+  const old = (await a.w.Sync.history('tasks'))[1];   // ilk, tek görevli hâl
+  const done = a.w.Sync.restore(old.id);
+  await passOk(a, fake);
+  assert.equal(await done, true);
+  assert.deepEqual(a.get('data').tasks.map(t => t.id), ['t1']);
+  a.w.eval('Sync.push()'); await tick();
+  assert.deepEqual(cloud('tasks').map(t => t.id), ['t1']);
+  assert.equal(a.$('btnUndo').hidden, false, 'geri dönüş de geri alınabilmeli');
+});
+
+test('history: prune deletes entries older than 30 days', async () => {
+  const { fake, local, a } = await synced();
+  const old = Date.now() - 40 * 864e5;            // ilk 8 girdi 40 gün önce yazılmış olsun
+  fake.hist.forEach(h => { h.val.at = { toDate: () => new Date(old), valueOf: () => old }; });
+  fake.clock = Date.now();
+  local("data.tasks[0].title='Yeni'");
+  a.w.eval('Sync.push()'); await tick();
+  const n = await a.w.Sync.pruneHistory(30);
+  assert.equal(n, 8);
+  assert.deepEqual(fake.hist.map(h => h.val.bolum), ['tasks']);
 });

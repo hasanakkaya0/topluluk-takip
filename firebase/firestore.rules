@@ -70,6 +70,21 @@ service cloud.firestore {
         || isChair();
     }
 
+    // History: every push also appends the section's new text here, so a bad write can be undone.
+    // Anyone on the team adds entries in their own name; nobody edits them; only the chair reads,
+    // restores from and clears them.
+    match /gecmis/{id} {
+      allow create: if isMember()
+        && request.resource.data.keys().hasOnly(['bolum', 'data', 'uid', 'writerId', 'at'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.bolum in ['people', 'tasks', 'events', 'sponsors', 'speakers', 'meetings', 'expenses', 'config']
+        && request.resource.data.data is string
+        && request.resource.data.data.size() < 900000
+        && request.resource.data.writerId is string
+        && request.resource.data.writerId.size() < 100;
+      allow read, delete: if isChair();
+    }
+
     // Nothing else is reachable, by anyone.
     match /{other=**} {
       allow read, write: if false;

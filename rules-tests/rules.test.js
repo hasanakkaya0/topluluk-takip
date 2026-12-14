@@ -79,3 +79,23 @@ test('fren: small sections are not braked', async () => {
   await seed('topluluk/tasks', part(big(1000)));
   await assertSucceeds(doc('MEMBER', 'topluluk/tasks').set(part('[]')));
 });
+
+// ---- bulutta geçmiş: herkes kendi adına ekler, yalnız başkan okur ve siler ----
+const entry = (uid, extra = {}) => ({ bolum: 'tasks', data: '[]', uid, writerId: 'cihaz', at: 1, ...extra });
+
+test('geçmiş: üye kendi adına ekler, başkası adına ekleyemez', async () => {
+  await assertSucceeds(doc('MEMBER', 'gecmis/g1').set(entry('MEMBER')));
+  await assertFails(doc('MEMBER', 'gecmis/g2').set(entry('CHAIR')));
+  await assertFails(doc(null, 'gecmis/g3').set(entry('')));
+  await assertFails(doc('MEMBER', 'gecmis/g4').set(entry('MEMBER', { bolum: 'roles' })));
+  await assertFails(doc('MEMBER', 'gecmis/g5').set(entry('MEMBER', { x: 1 })));
+});
+
+test('geçmiş: üye okuyamaz ve silemez, başkan okur ve siler; kimse değiştiremez', async () => {
+  await seed('gecmis/g1', entry('MEMBER'));
+  await assertFails(doc('MEMBER', 'gecmis/g1').get());
+  await assertFails(doc('MEMBER', 'gecmis/g1').delete());
+  await assertFails(doc('CHAIR', 'gecmis/g1').update({ data: '[1]' }));
+  await assertSucceeds(doc('CHAIR', 'gecmis/g1').get());
+  await assertSucceeds(doc('CHAIR', 'gecmis/g1').delete());
+});
