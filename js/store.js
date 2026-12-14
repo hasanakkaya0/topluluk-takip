@@ -107,7 +107,7 @@ const Store = (() => {
     return out;
   };
   return {
-    defaultConfig, normalize,
+    KEY, defaultConfig, normalize,
     load() {
       try { return normalize(JSON.parse(localStorage.getItem(KEY))); }
       catch (e) { return normalize(null); }

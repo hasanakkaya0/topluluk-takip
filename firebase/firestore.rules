@@ -44,8 +44,8 @@ service cloud.firestore {
     }
 
     // The data itself, one document per section, so two people editing different sections do
-    // not overwrite each other. 'people' and 'config' configure the app for everyone, so they
-    // are chair- and board-only respectively.
+    // not overwrite each other. 'people' and 'config' configure the app for everyone, so only
+    // the chair may write them.
     match /topluluk/{section} {
       allow read: if isMember();
       allow create, update: if isMember()

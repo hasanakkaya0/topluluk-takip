@@ -149,7 +149,7 @@
   const safeParse = s => { try { return JSON.parse(s); } catch (e) { return undefined; } };
   function backupLocal() {
     try {
-      const cur = localStorage.getItem('topluluk-takip-v1');
+      const cur = localStorage.getItem(Store.KEY);
       if (cur && cur !== '{}') localStorage.setItem(BACKUP_KEY, cur);
     } catch (e) { /* yoksay */ }
   }
