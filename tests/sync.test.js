@@ -628,3 +628,18 @@ test('v2: a reload with a warm cache still loads the data', async () => {
   assert.equal(a.get('Sync.mode()'), 'v2');
   assert.equal(a.get('data.tasks.length'), 1);
 });
+
+// Canlıda yakalandı: bu cihazın en son yazdığı bölüm (Ekip) açılışta "kendi yazdığımız" sayılıp
+// yüklenmedi; ekran boştu ve ilk kayıtta boş liste buluta gidebilirdi.
+test('a section this device wrote last still loads on open', async () => {
+  const a = boot();
+  const fake = withSync(a, true, f => seedCloud(a, f, seed()));
+  const myId = a.w.localStorage.getItem('topluluk-takip-cihaz');
+  fake.put('people', [{ id: 'p1', name: 'Ayşe Yılmaz' }], myId);
+  signIn(a, fake);
+  fake.emit({ fromCache: true });
+  fake.emit();
+  await tick();
+  assert.equal(a.get('data.people.length'), 1);
+  assert.deepEqual(a.get('Sync.changedParts()'), [], 'gönderilmeyi bekleyen bölüm olmamalı');
+});

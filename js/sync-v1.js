@@ -87,20 +87,21 @@ window.SyncV1 = (function () {
     // includeMetadataChanges: önbellekteki ilk görüntü atlanıyor; sunucu aynı veriyi onaylayınca
     // da haber gelsin, yoksa ekran boş kalır.
     unsub = db.collection(COL).onSnapshot({ includeMetadataChanges: true }, snap => {
+      // Yeni cihazda ilk görüntü çoğu zaman boş önbellekten gelir: onu "bulut boş" sanıp
+      // bellekteki boş veriyi yazmak her şeyi silerdi. Sunucudan gelen ilk görüntü beklenir.
+      if (firstSnap && snap.metadata && snap.metadata.fromCache) return;
       const incoming = {};
       snap.forEach(doc => {
         if (doc.id === ROLE_DOC) return;               // rolü çekirdek ayrıca dinliyor
         if (PARTS.indexOf(doc.id) < 0) return;
         const d = doc.data() || {};
         if (typeof d.data !== 'string' || d.data === lastSeen[doc.id]) return;
-        if (d.writerId === core.myId) { lastSeen[doc.id] = d.data; return; } // kendi yazdığımız geri geldi
+        // Kendi yazdığımız geri geldi: bellekte zaten var. Açılışta değil — bellek o zaman boştur,
+        // bu cihazın en son yazdığı bölüm de yüklenmeli.
+        if (!firstSnap && d.writerId === core.myId) { lastSeen[doc.id] = d.data; return; }
         incoming[doc.id] = d.data;
       });
       if (firstSnap) {
-        // Yeni cihazda ilk görüntü çoğu zaman boş önbellekten gelir: onu "bulut boş" sanıp
-        // bellekteki boş veriyi yazmak her şeyi silerdi. Sunucudan gelen ilk görüntü beklenir.
-        // Bellekteki veri artık hep buluttan geldiği için yüklenecek yerel veri de yoktur.
-        if (snap.metadata && snap.metadata.fromCache) return;
         firstSnap = false;
         applyParts(incoming);
         core.touch(); core.set('ok');
