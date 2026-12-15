@@ -21,6 +21,13 @@ function fakeFirebase(w) {
     signOut() { fake.cb(null); return Promise.resolve(); },
     signInWithEmailAndPassword(mail, pass) { fake.signIn = [mail, pass]; return Promise.resolve(); },
     sendPasswordResetEmail(mail) { fake.reset = mail; return Promise.resolve(); },
+    // Yeni hesap: gerçek Firebase gibi giriş dinleyicisi de hemen haber alır
+    createUserWithEmailAndPassword(mail, pass) {
+      const user = userObj(fake, mail, 'YENI');
+      fake.created = [mail, pass];
+      if (fake.cb) fake.cb(user);
+      return Promise.resolve({ user });
+    },
     useEmulator(url) { fake.emu = Object.assign(fake.emu || {}, { auth: url }); }
   };
   // Sorgular (where / orderBy / limit / get) her koleksiyonda çalışır. Zaman damgaları {toMillis}
@@ -67,6 +74,7 @@ function fakeFirebase(w) {
   const ref = (name, id) => {
     const r = { _col: name, _id: id || 'g' + (++autoId) };
     r.get = () => Promise.resolve(docSnap(name, r._id));
+    r.set = (v, opts) => { apply(['set', r, v, opts]); if (fake.autoEmit) Promise.resolve().then(fake.emit); return Promise.resolve(); };
     r.onSnapshot = (...a) => {
       const l = Object.assign({ name, id: r._id }, args(a));
       docL.push(l);
@@ -85,7 +93,12 @@ function fakeFirebase(w) {
     if (op === 'delete') { m.delete(r._id); return; }
     if (op === 'set' && !(opts && opts.merge) && !Object.values(v).includes(DEL)) { m.set(r._id, v); return; }
     const out = { ...(m.get(r._id) || {}) };
-    Object.keys(v).forEach(k => { if (v[k] === DEL) delete out[k]; else out[k] = v[k]; });
+    const plain = x => x && typeof x === 'object' && !Array.isArray(x);
+    Object.keys(v).forEach(k => {
+      if (v[k] === DEL) delete out[k];
+      else if (op === 'set' && plain(v[k]) && plain(out[k])) out[k] = { ...out[k], ...v[k] };   // birleştirerek yazma: iç harita da birleşir
+      else out[k] = v[k];
+    });
     m.set(r._id, out);
   };
   const db = {
@@ -154,7 +167,9 @@ const userObj = (fake, email, uid) => ({
     fake.cred = cred;
     return cred.pass === fake.realPass ? Promise.resolve() : Promise.reject({ code: 'auth/wrong-password' });
   },
-  updatePassword(p) { fake.newPass = p; return Promise.resolve(); }
+  updatePassword(p) { fake.newPass = p; return Promise.resolve(); },
+  delete() { fake.deletedUser = uid; return Promise.resolve(); },
+  verifyBeforeUpdateEmail(mail) { fake.verifyMail = mail; return Promise.resolve(); }
 });
 const signIn = (a, fake) => {
   fake.realPass = fake.realPass || 'ilkSifre123';

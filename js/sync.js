@@ -67,16 +67,41 @@
     el.innerHTML = `<form class="auth" novalidate>
       <div class="auth-brand"><img src="assets/logo.svg" alt="" width="34" height="34"><b>Topluluk Takip</b></div>
       <p class="auth-sub">Devam etmek için giriş yap.</p>
-      <label class="fld"><span>Kullanıcı adı</span><input type="text" id="auE" autocomplete="username"
+      <label class="fld"><span>Kullanıcı adı ya da e-posta</span><input type="text" id="auE" autocomplete="username"
         autocapitalize="off" autocorrect="off" spellcheck="false" required></label>
       <label class="fld"><span>Şifre</span><input type="password" id="auP" autocomplete="current-password" required></label>
       <p class="auth-err" id="auErr" role="alert"></p>
       <button type="submit" class="btn" id="auGo">Giriş yap</button>
       <button type="button" class="btn-ghost sm" id="auReset">Şifremi unuttum</button>
+      <button type="button" class="btn-ghost sm" id="auJoin">Davet kodum var</button>
+    </form>
+    <form class="auth" id="joinForm" hidden novalidate>
+      <div class="auth-brand"><img src="assets/logo.svg" alt="" width="34" height="34"><b>Topluluk Takip</b></div>
+      <p class="auth-sub">Başkandan aldığın davet koduyla hesabını aç.</p>
+      <label class="fld"><span>Davet kodu</span><input type="text" id="jnC" autocomplete="off" autocapitalize="characters"
+        spellcheck="false" placeholder="ABCD-2345" required></label>
+      <label class="fld"><span>E-posta</span><input type="email" id="jnE" autocomplete="email" required></label>
+      <label class="fld"><span>Şifre (en az 8 karakter)</span><input type="password" id="jnP" autocomplete="new-password" required></label>
+      <p class="auth-err" id="jnErr" role="alert"></p>
+      <button type="submit" class="btn" id="jnGo">Hesabımı aç</button>
+      <button type="button" class="btn-ghost sm" id="jnBack">Girişe dön</button>
     </form>`;
     document.body.appendChild(el);
     const q = s => el.querySelector(s);
     const err = (t, ok) => { q('#auErr').textContent = t || ''; q('#auErr').classList.toggle('ok', !!ok); };
+    const login = q('form'), joinF = q('#joinForm');
+    q('#auJoin').onclick = () => { login.hidden = true; joinF.hidden = false; q('#jnC').focus(); };
+    q('#jnBack').onclick = () => { joinF.hidden = true; login.hidden = false; q('#auE').focus(); };
+    joinF.onsubmit = ev => {
+      ev.preventDefault();
+      const code = normCode(q('#jnC').value), mail = q('#jnE').value.trim(), pass = q('#jnP').value;
+      const jerr = t => { q('#jnErr').textContent = t || ''; };
+      if (code.length !== CODE_LEN) { jerr('Davet kodu 8 harf ve rakamdan oluşur.'); return; }
+      if (mail.indexOf('@') < 0) { jerr('Geçerli bir e-posta yaz.'); return; }
+      if (pass.length < PW_MIN) { jerr(`Şifre en az ${PW_MIN} karakter olmalı.`); return; }
+      q('#jnGo').disabled = true; jerr('');
+      joinWithCode(mail, pass, code).then(() => location.reload(), x => { q('#jnGo').disabled = false; jerr(friendlyErr(x)); });
+    };
     q('#auReset').onclick = () => {
       const v = q('#auE').value.trim();
       if (!v) { err('Önce kullanıcı adını yaz.'); q('#auE').focus(); return; }
@@ -84,7 +109,7 @@
       if (v.indexOf('@') < 0) { err('Şifreni yönetimden sıfırlamasını iste.'); return; }
       auth.sendPasswordResetEmail(v).then(() => err('Sıfırlama bağlantısı e-postana gönderildi.', true), x => err(friendlyErr(x)));
     };
-    q('form').onsubmit = ev => {
+    login.onsubmit = ev => {
       ev.preventDefault();
       const v = q('#auE').value.trim(), pass = q('#auP').value;
       if (!v || !pass) { err('Kullanıcı adı ve şifreyi yaz.'); return; }
@@ -130,11 +155,59 @@
     if (code.includes('invalid-email')) return 'Kullanıcı adında boşluk ya da geçersiz karakter var.';
     if (code.includes('too-many-requests')) return 'Çok fazla deneme oldu, biraz sonra tekrar dene.';
     if (code.includes('network')) return 'İnternete ulaşılamadı.';
+    if (code === 'tt/bad-invite') return 'Davet kodu geçersiz, kullanılmış ya da süresi dolmuş. Başkandan yenisini iste.';
+    if (code.includes('email-already-in-use')) return 'Bu e-postayla zaten bir hesap var: giriş ekranından gir.';
     if (code.includes('permission-denied')) return 'Bu hesabın erişim izni yok. Hesabı ekleyen kişiye haber ver.';
     if (code.includes('weak-password')) return 'Yeni şifre çok kısa, en az 8 karakter olsun.';
     if (code.includes('requires-recent-login')) return 'Oturum eskidi: çıkıp yeniden gir, sonra tekrar dene.';
     return (e && e.message) || 'Bilinmeyen hata.';
   }
+
+  /* ---------------- davet kodu (Faz 5) ----------------
+     Başkan Ekip'teki bir kişi için tek kullanımlık, 7 gün geçerli bir kod üretir (davetler/{kod}).
+     Kişi kendi e-postasıyla hesap açar ve tek yazmada kendini rol haritasına ve Ekip'teki kişisine
+     bağlar; sunucu kuralları kodun rolünü, kişisini ve komitesini birebir ister. */
+  const CODE_ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', CODE_LEN = 8, INVITE_DAYS = 7;
+  const normCode = v => String(v || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  const showCode = c => c.slice(0, 4) + '-' + c.slice(4);
+  function newCode() {
+    const r = new Uint32Array(CODE_LEN);
+    crypto.getRandomValues(r);
+    return Array.from(r, n => CODE_ABC[n % CODE_ABC.length]).join('');
+  }
+  function invite(p) {
+    if (!ready() || !user || window.TT_ROLE !== 'chair') return Promise.reject(new Error('Davet kodunu başkan üretir.'));
+    const code = newCode();
+    return db.collection('davetler').doc(code).set({ pid: p.id, role: p.role || 'member', com: p.committeeId || '',
+      exp: new Date(Date.now() + INVITE_DAYS * 864e5), by: user.uid, used: false }).then(() => showCode(code));
+  }
+  let joining = false;   // hesap açılırken giriş dinleyicisi beklesin: kişi bağlanmadan veri okunmaz
+  function joinWithCode(mail, pass, code) {
+    joining = true;
+    const done = () => { joining = false; };
+    return auth.createUserWithEmailAndPassword(mail, pass).then(cred => {
+      const u = cred.user, ref = db.collection('davetler').doc(code);
+      return ref.get().then(s => {
+        const inv = s.exists ? s.data() : null;
+        const exp = inv && inv.exp && (inv.exp.toMillis ? inv.exp.toMillis() : +new Date(inv.exp));
+        if (!inv || inv.used || !(exp > Date.now())) throw { code: 'tt/bad-invite' };
+        const b = db.batch();
+        b.set(db.collection(COL).doc(ROLE_DOC),
+          { byUid: { [u.uid]: { role: inv.role, pid: inv.pid, com: inv.com || '', via: code } } }, { merge: true });
+        b.update(ref, { used: true, usedBy: u.uid });
+        b.update(db.collection('people').doc(inv.pid),
+          { uid: u.uid, updatedBy: u.uid, updatedAt: firebase.firestore.FieldValue.serverTimestamp(), writerId: myId });
+        return b.commit();
+      }).catch(e => {
+        // Kod tutmadıysa açılan boş hesap kalmasın
+        const bad = e && (e.code === 'tt/bad-invite' || String(e.code || '').includes('permission-denied')) ? { code: 'tt/bad-invite' } : e;
+        return u.delete().then(() => { throw bad; }, () => { throw bad; });
+      });
+    }).then(done, e => { done(); throw e; });
+  }
+  // Kullanıcı adlı (uydurma alan adlı) hesaba gerçek e-posta bağlar: Firebase doğrulama postası
+  // yollar, kişi onaylayınca giriş adresi değişir; hesap (uid), rolü ve verisi aynı kalır.
+  function linkMail(mail) { return user.verifyBeforeUpdateEmail(mail); }
 
   /* ---------------- rol ---------------- */
   function setRole(r) {
@@ -232,13 +305,18 @@
       ${window.TT_ROLE === 'member' ? '<p class="set-hint">Komite üyesisin: atandığın ve kendi açtığın görevleri düzenlersin; başkanın verdiği işin tarihini değiştirmek için talep açarsın. Listeler, Ekip ve silmeler başkanda.</p>' : ''}
       <p class="set-hint">Değişiklikler kendiliğinden gidip geliyor; onay sorulmuyor. Ekipten biri bir şey
         değiştirdiğinde sende de anında görünür.</p>
-      <p class="set-hint">Şifreni sana ilk veren kişi de dahil kimse bilmesin: aşağıdan kendi belirlediğin
-        bir şifreye geç. Unutursan hesabını açan kişiden sıfırlamasını istemen gerekir.</p>
+      ${fakeMail() ? `<p class="set-hint">Şifreni sana ilk veren kişi de dahil kimse bilmesin: aşağıdan kendi belirlediğin
+        bir şifreye geç. Hesabına e-postanı bağlarsan şifreni unuttuğunda kendin sıfırlarsın; girişi o e-postayla yaparsın.</p>
+      <div class="set-row"><input type="email" id="syMail" placeholder="e-posta adresin" aria-label="E-posta">
+        <button type="button" class="btn-ghost" id="syMailGo">E-postamı bağla</button></div>
+      <p class="set-hint" id="syMailMsg" role="status"></p>`
+      : '<p class="set-hint">Şifreni unutursan giriş ekranındaki “Şifremi unuttum” ile e-postana sıfırlama bağlantısı gelir.</p>'}
       <div class="set-row">
         <button type="button" class="btn-ghost" id="syPw">Şifremi değiştir</button>
         <button type="button" class="btn-ghost" id="syOut">Çıkış yap</button>
       </div>`;
   }
+  const fakeMail = () => !!(user && String(user.email || '').endsWith('@' + USER_DOMAIN));
   function paint() {
     const box = document.getElementById('syncBox');
     if (!box) return;
@@ -247,6 +325,14 @@
     if (out) out.onclick = () => { stopListening(); auth.signOut(); };
     const pw = document.getElementById('syPw');
     if (pw) pw.onclick = changePass;
+    const mg = document.getElementById('syMailGo');
+    if (mg) mg.onclick = () => {
+      const v = document.getElementById('syMail').value.trim(), msg = document.getElementById('syMailMsg');
+      if (v.indexOf('@') < 0) { msg.textContent = 'Geçerli bir e-posta yaz.'; return; }
+      mg.disabled = true;
+      linkMail(v).then(() => { msg.textContent = `${v} adresine doğrulama postası gitti. Onayladıktan sonra girişi bu e-postayla yaparsın.`; },
+        x => { mg.disabled = false; msg.textContent = friendlyErr(x); });
+    };
   }
 
   /* ---------------- başlangıç ---------------- */
@@ -269,6 +355,7 @@
       splashTimer = setTimeout(() => { if (firstCheck) showConnectError(); }, SPLASH_MAX_MS);
       auth.onAuthStateChanged(u => {
         if (firstCheck) { clearTimeout(splashTimer); firstCheck = false; }
+        if (joining) return;   // davetle hesap açılıyor; bitince sayfa yeniden yüklenir
         user = u || null;
         window.TT_UID = user ? user.uid : '';
         setRole(user && user.uid === window.TT_ROOT ? 'chair' : 'member');
@@ -337,6 +424,6 @@
     setTimeout(() => q('pwOld').focus(), 50);
   }
 
-  window.Sync = { init, html, paint, verify, changePass, engine: () => engine, push: () => engine && engine.push(), mode: () => (engine ? engine.name : ''), core, state: () => ({ status, lastError, lastAt, user: user && user.email }) };
+  window.Sync = { init, html, paint, verify, changePass, invite, engine: () => engine, push: () => engine && engine.push(), mode: () => (engine ? engine.name : ''), core, state: () => ({ status, lastError, lastAt, user: user && user.email }) };
   init();
 })();

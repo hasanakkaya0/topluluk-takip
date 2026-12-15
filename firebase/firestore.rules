@@ -55,6 +55,47 @@ service cloud.firestore {
       allow write: if isChair()
         && request.resource.data.keys().hasOnly(['byUid'])
         && request.resource.data.byUid.size() < 200;
+      // A new account joining with an invite adds itself, and only itself (see INVITES).
+      allow update: if joining()
+        && request.resource.data.keys().hasOnly(['byUid'])
+        && request.resource.data.byUid.diff(resource.data.byUid).affectedKeys().hasOnly([request.auth.uid]);
+    }
+
+    // INVITES (davetler/{code}). The chair makes a single-use code for one person on the team
+    // list, valid for at most a week. Whoever holds it signs up with their own e-mail and, in one
+    // batch: adds itself to the roles map with exactly the role, person and committee of the code
+    // (plus via = the code), marks the code used, and writes its uid on that person. Nothing else.
+    function rolesPath() { return /databases/$(database)/documents/topluluk/roles; }
+    function invPath(code) { return /databases/$(database)/documents/davetler/$(code); }
+    function joinEntry() { return getAfter(rolesPath()).data.byUid.get(request.auth.uid, null); }
+    function joining() {
+      let e = joinEntry();
+      return request.auth != null && !isMember()
+        && e is map && e.keys().hasOnly(['role', 'pid', 'com', 'via'])
+        && e.get('via', '') is string && e.get('via', '') != ''
+        && exists(invPath(e.via))
+        && get(invPath(e.via)).data.used == false
+        && request.time < get(invPath(e.via)).data.exp
+        && e.role == get(invPath(e.via)).data.role
+        && e.pid == get(invPath(e.via)).data.pid
+        && e.com == get(invPath(e.via)).data.com
+        && getAfter(invPath(e.via)).data.get('usedBy', '') == request.auth.uid
+        && getAfter(/databases/$(database)/documents/people/$(e.pid)).data.get('uid', '') == request.auth.uid;
+    }
+    match /davetler/{code} {
+      allow get: if request.auth != null;
+      allow list, delete: if isChair();
+      allow create: if isChair() && code.size() >= 8
+        && request.resource.data.keys().hasOnly(['pid', 'role', 'com', 'exp', 'by', 'used'])
+        && request.resource.data.role in ['chair', 'board', 'member']
+        && request.resource.data.pid is string && request.resource.data.com is string
+        && request.resource.data.by == request.auth.uid
+        && request.resource.data.used == false
+        && request.resource.data.exp is timestamp
+        && request.resource.data.exp < request.time + duration.value(8, 'd');
+      allow update: if joining() && joinEntry().via == code
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['used', 'usedBy'])
+        && request.resource.data.used == true;
     }
 
     // OLD LAYOUT (one document per section, moved to one document per record in December 2026).
@@ -96,6 +137,14 @@ service cloud.firestore {
         && (col != 'people' || isChair())
         && (col != 'events' || isChair() || deletedAtUnchanged());
       allow delete: if isRecordCol(col) && isChair();
+    }
+
+    // A person on the team list gets the uid of the account that joined with its invite, once.
+    match /people/{pid} {
+      allow update: if joining() && joinEntry().pid == pid
+        && resource.data.get('uid', '') == ''
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['uid', 'updatedBy', 'updatedAt', 'writerId'])
+        && stampedBy(pid);
     }
 
     // TASKS. Who may change a task (the chair always may):

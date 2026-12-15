@@ -656,6 +656,8 @@ function render() {
         <input type="color" data-pcolor value="${personColor(p.id)}" aria-label="Renk" title="Bu kişinin rengi: adının yazdığı kutular bu renkte görünür">
         <input type="text" data-puid value="${esc(p.uid || '')}" placeholder="hesap kodu" aria-label="Hesap kodu"
           title="Kişinin Firebase hesap kodu (uid). Boşken bu kişi giriş yapamaz.">
+        ${p.uid ? (me ? '' : `<button type="button" class="btn-ghost sm" data-poff="${p.id}" title="Hesabın Ekip'le bağını koparır; kişinin işleri kalır">Erişimi kapat</button>`)
+          : `<button type="button" class="btn-ghost sm" data-pinv="${p.id}" title="Tek kullanımlık, 7 gün geçerli kod: kişi kendi e-postasıyla hesabını açar">Davet kodu</button>`}
         <button type="button" class="btn-ghost sm danger" data-pdel="${p.id}">Sil</button>`
         : `${committeeName(p) ? `<span class="pill nodate">${esc(committeeName(p))}</span>` : ''}
           <span class="pill ev">${roleName(p.role)}</span>`}</li>`;
@@ -777,8 +779,27 @@ $('peopleList').addEventListener('change', e => {
   save();
 });
 $('peopleList').onclick = e => {
+  if (!isChair()) return;
+  const inv = e.target.dataset.pinv, offId = e.target.dataset.poff;
+  if (inv) {
+    const p = data.people.find(x => x.id === inv);
+    if (!p || !window.Sync || !Sync.invite) return;
+    e.target.disabled = true;
+    Sync.invite(p).then(code => {
+      e.target.disabled = false;
+      say(`${p.name} için davet kodu: ${code}\n\nTek kullanımlık, 7 gün geçerli. Kişi giriş ekranında “Davet kodum var”a basar; ` +
+        `e-postası, kendi şifresi ve bu kodla hesabını açar. Rolü ve komitesi şu an Ekip'te seçili olan olur.`);
+    }, x => { e.target.disabled = false; say('Kod üretilemedi: ' + ((x && x.message) || 'bağlantını kontrol et.')); });
+    return;
+  }
+  if (offId) {
+    const p = data.people.find(x => x.id === offId);
+    if (p) ask(`${p.name} için erişim kapatılsın mı? Hesabı Ekip'ten kopar, uygulamada hiçbir şey göremez. Görevleri ve kayıtları yerinde kalır.`,
+      () => { p.uid = ''; save(); }, { ok: 'Erişimi kapat', danger: true });
+    return;
+  }
   const id = e.target.dataset.pdel;
-  if (!id || !isChair()) return;
+  if (!id) return;
   ask('Kişi silinsin mi? Görevleri "Atanmadı" olur.', () => {
     data.people = data.people.filter(p => p.id !== id);
     data.tasks.forEach(t => { t.assignees = whoIds(t).filter(x => x !== id); });
