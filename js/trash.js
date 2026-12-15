@@ -7,7 +7,7 @@
    Son değişiklikler yalnız başkanda; okuma maliyeti olmasın diye düğmeye basınca yüklenir.
    ===================================================================== */
 const TRASH_KIND = { tasks: 'Görev', events: 'Etkinlik', sponsors: 'Sponsor', speakers: 'Konuşmacı',
-  meetings: 'Toplantı', expenses: 'Harcama', people: 'Kişi', config: 'Listeler' };
+  meetings: 'Toplantı', expenses: 'Harcama', incomes: 'Gelir', people: 'Kişi', config: 'Listeler' };
 const FIELD_NAME = { title: 'başlık', due: 'tarih', status: 'durum', assignees: 'kişiler', note: 'not',
   dateRequest: 'tarih talebi', dueWas: 'tarih değişikliği', eventId: 'etkinlik', date: 'tarih', company: 'şirket',
   name: 'ad', unit: 'birim fiyat', qty: 'adet', vat: 'KDV' };
@@ -17,7 +17,7 @@ const whoName = uid => { const p = data.people.find(x => x.uid && x.uid === uid)
 // Geri getirme yetkisi silme yetkisiyle aynı (sunucu kuralları da böyle).
 function canRestore(col) {
   if (col === 'tasks' || col === 'events' || col === 'people') return isChair();
-  if (col === 'expenses') return canEditExpense();
+  if (col === 'expenses' || col === 'incomes') return canEditExpense();
   return true;
 }
 

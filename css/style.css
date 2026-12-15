@@ -703,7 +703,8 @@ li.task.hit{animation:hitflash 1.6s ease-out}
   text-transform:uppercase;color:var(--ink-faint);border:1px solid var(--rule);border-radius:99px;padding:2px 8px;vertical-align:middle}
 
 /* ---- harcamalar ---- */
-li.task.exp{align-items:center}
+li.task.exp,li.task.inc{align-items:center}
+li.task.inc select{flex:none;width:auto;max-width:190px}
 .etot{flex:none;font-size:var(--t-lg);font-weight:750;font-variant-numeric:tabular-nums;white-space:nowrap;letter-spacing:-.01em}
 .esum{display:flex;flex-wrap:wrap;gap:8px 18px;justify-content:flex-end;align-items:baseline;
   padding:12px 16px;border-top:1px solid var(--rule);font-size:var(--t-md);color:var(--ink-soft)}

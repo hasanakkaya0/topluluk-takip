@@ -29,6 +29,7 @@ const USAGE = {
 const DEAL_KEYS = { sponsorTypes: 'typeId', sponsorAreas: 'areaId' };
 const dealUses = (field, id) => data.sponsors.filter(sp => (sp.deals || []).some(d => d[field] === id));
 const usedBy = (key, id) => (key === 'accounts' ? data.expenses.filter(r => r.payer === 'a:' + id)
+    .concat((data.incomes || []).filter(r => r.account === id))
   : key === 'sponsorAreas' ? dealUses('areaId', id)
   : key === 'sponsorTypes' ? data.sponsors.filter(sp => sp.typeId === id).concat(dealUses('typeId', id))
   : key === 'sponsorContribs'
@@ -36,7 +37,7 @@ const usedBy = (key, id) => (key === 'accounts' ? data.expenses.filter(r => r.pa
   : USAGE[key] ? data[USAGE[key][0]].filter(r => r[USAGE[key][1]] === id) : []); // şablon listeleri hiçbir kayıtta tutulmaz
 const clearUsage = (key, id, r) => {
   if (!USAGE[key] && !DEAL_KEYS[key] && key !== 'sponsorContribs') return;
-  if (key === 'accounts') r.payer = '';
+  if (key === 'accounts') { if ('payer' in r) r.payer = ''; else r.account = ''; }
   else if (DEAL_KEYS[key]) {
     const f = DEAL_KEYS[key];
     if (r[f] === id) r[f] = '';

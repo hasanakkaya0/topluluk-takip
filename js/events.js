@@ -38,6 +38,11 @@ const REC = {
       ['date', 'Tarih', 'date'], ['payer', 'Ödeyen', 'payer'], ['invoice', 'Faturalı', 'check'],
       ['claimFrom', 'Geri istenecek', 'account'], ['claimState', 'Geri alma durumu', 'claim'],
       ['note', 'Not', 'area']]
+  },
+  incomes: {
+    one: 'Gelir', title: r => r.title, defaults: { state: 'gelecek' },
+    fields: [['title', 'Ne geliri (ör. bilet, bağış)', 'text', true], ['amount', 'Tutar (₺)', 'num'],
+      ['account', 'Hangi hesaba', 'acct'], ['state', 'Durum', 'istate'], ['date', 'Tarih', 'date'], ['note', 'Not', 'area']]
   }
 };
 
@@ -62,6 +67,12 @@ const payerName = v => {
 // Faturalı işte tercih: topluluk hesabından ödenir, sonra Teknokent'ten geri istenip
 // topluluk hesabına aktarılır. Kişi cebinden ödediğinde de aynı zincir işler.
 const CLAIM = { '': 'İstenmedi', istendi: 'İstendi, bekliyor', alindi: 'Geri alındı' };
+// Gelir: hangi hesaba yatacağı (Ayarlar › Hesaplar) ve durumu. "Geldi" işareti başkan + Finans YK'da.
+const INC_STATE = { gelecek: 'Gelecek', geldi: 'Geldi' };
+const accOpts = v => `<option value="">Hesap seçilmedi</option>${cfgList('accounts')
+  .map(o => `<option value="${o.id}"${v === o.id ? ' selected' : ''}>${esc(o.name)}</option>`).join('')}`;
+const stateOpts = v => Object.entries(INC_STATE)
+  .map(([k, l]) => `<option value="${k}"${(v || 'gelecek') === k ? ' selected' : ''}>${l}</option>`).join('');
 const claimPill = x => {
   if (!x.claimFrom) return '';
   const who = payerName(x.claimFrom);
@@ -70,6 +81,27 @@ const claimPill = x => {
 };
 const claimOpen = x => x.claimFrom && x.claimState !== 'alindi';
 const expOf = ev => (data.expenses || []).filter(x => x.eventId === ev.id);
+const incOf = ev => (data.incomes || []).filter(x => x.eventId === ev.id && !x.dealId);
+// Etkinliğe bağlı, anlaşılmış sponsorluklar kendiliğinden gelirdir. Hesabı ve durumu
+// 'deal-<bağ>' kimlikli bir gelir kaydında tutulur (aynı anda iki kişi işaretlese de tek kayıt).
+const sponsorIncomes = ev => data.sponsors.filter(sp => kindOf('sponsorStatuses', sp.statusId) === 'won')
+  .flatMap(sp => (sp.deals || []).filter(d => d.eventId === ev.id).map(d => {
+    const rec = (data.incomes || []).find(x => x.id === 'deal-' + d.id) || {};
+    const amount = Number(d.amount) || 0;
+    return { sp, deal: d, rec, amount, inKind: amount <= 0, account: rec.account || '', state: rec.state || 'gelecek' };
+  }));
+// Para gelirleri: gelen / beklenen, hesap başına. Ayni destek toplama girmez.
+function incSum(ev) {
+  const out = { got: 0, due: 0, byAcc: {} };
+  const add = (acc, amount, state) => {
+    const b = out.byAcc[acc] || (out.byAcc[acc] = { got: 0, due: 0 });
+    const k = state === 'geldi' ? 'got' : 'due';
+    out[k] += amount; b[k] += amount;
+  };
+  incOf(ev).forEach(x => add(x.account || '', Number(x.amount) || 0, x.state));
+  sponsorIncomes(ev).filter(s => !s.inKind).forEach(s => add(s.account, s.amount, s.state));
+  return out;
+}
 const expCalc = x => {
   const net = (Number(x.qty) || 0) * (Number(x.unit) || 0), vat = net * (Number(x.vat) || 0) / 100;
   return { net, vat, total: net + vat };
@@ -194,10 +226,11 @@ function renderEventDetail() {
   const fld = (label, inner) => `<label class="fld"><span>${label}</span>${inner}</label>`;
   const tile = (label, val, sub, cls) => `<div class="hstat ${cls || ''}"><span>${label}</span><b>${val}</b>${sub || ''}</div>`;
   const counts = { tasks: h.total, sponsors: sponsorsOf(ev.id).length,
-    speakers: data.speakers.filter(r => r.eventId === ev.id).length, expenses: expOf(ev).length,
+    speakers: data.speakers.filter(r => r.eventId === ev.id).length,
+    expenses: expOf(ev).length + incOf(ev).length + sponsorIncomes(ev).length,
     program: (ev.program || []).length, links: (ev.links || []).length };
   const tabs = [['tasks', 'Görevler'], ['sponsors', 'Sponsorlar'], ['speakers', 'Konuşmacılar'],
-    ['program', 'Akış'], ['expenses', 'Harcamalar'], ['links', 'Linkler & Notlar']];
+    ['program', 'Akış'], ['expenses', 'Gelir & gider'], ['links', 'Linkler & Notlar']];
   const body = evTab === 'sponsors' ? renderSponsors(ev) : evTab === 'speakers' ? renderSpeakers(ev)
     : evTab === 'program' ? renderProgram(ev) : evTab === 'expenses' ? renderExpenses(ev)
     : evTab === 'links' ? renderLinks(ev) : renderEvTasks(ev);
@@ -429,8 +462,37 @@ function renderProgram(ev) {
       <button class="btn sm">Ekle</button></form></section>`;
 }
 
+// ---------- gelirler ----------
+function renderIncomes(ev) {
+  const fin = canEditExpense(), s = incSum(ev), spent = expSum(expOf(ev)).total;
+  const pill = st => `<span class="pill ${st === 'geldi' ? 'st-won' : 'soon'}">${INC_STATE[st] || INC_STATE.gelecek}</span>`;
+  const sp = sponsorIncomes(ev).map(x => `<li class="task inc" data-deal="${x.deal.id}">
+      <div class="tx"><span class="tt">${esc(x.sp.company || '—')}</span>
+        <div class="meta"><span class="sub">sponsorluk</span>${x.inKind ? '<span class="pill nodate">ayni destek</span>' : ''}</div></div>
+      ${x.inKind ? '' : `<select data-inc="account" aria-label="Hesap"${x.rec.id && !fin ? ' disabled' : ''}>${accOpts(x.account)}</select>
+      <select data-inc="state" aria-label="Durum"${fin ? '' : ' disabled'}>${stateOpts(x.state)}</select>`}
+      <b class="etot">${x.inKind ? '—' : money(x.amount)}</b></li>`).join('');
+  const own = incOf(ev).slice().sort((a, b) => (b.date || '').localeCompare(a.date || '')).map(x => `<li class="task rec inc" data-kind="incomes" data-iid="${x.id}" data-rid="${x.id}">
+      <div class="tx"><span class="tt">${esc(x.title || '—')}</span>
+        <div class="meta">${x.date ? `<span class="sub">${fmt(x.date)}</span><span class="dot">·</span>` : ''}
+          <span class="sub">${esc(nameOf('accounts', x.account) || 'hesap seçilmedi')}</span>${pill(x.state)}</div>
+        ${x.note ? `<div class="note">${esc(x.note)}</div>` : ''}</div>
+      <b class="etot">${money(x.amount)}</b>
+      ${fin ? '<div class="tact"><button data-rec-edit title="Düzenle">✎</button><button class="del" data-rec-del title="Sil">✕</button></div>' : ''}</li>`).join('');
+  const accs = Object.entries(s.byAcc).filter(([, b]) => b.got || b.due).map(([k, b]) =>
+    `<span>${esc(nameOf('accounts', k) || 'Hesap seçilmedi')}: <b>${money(b.got)}</b>${b.due ? ` + ${money(b.due)} bekleniyor` : ''}</span>`).join('');
+  return `<section class="panel t-blue"><header><h2>Gelirler</h2><span class="count">${sp ? sponsorIncomes(ev).length + incOf(ev).length : incOf(ev).length}</span>
+      <button class="btn sm" data-rec-add="incomes">+ Gelir ekle</button></header>
+    ${sp || own ? `<ul class="tasks">${sp}${own}</ul>` : `<div class="empty"><b>Gelir yok.</b><span>Anlaşılan sponsorluklar buraya kendiliğinden gelir; bilet, bağış gibi gelirleri elle ekle.</span></div>`}
+    <div class="esum">${accs}<span>Gelen <b>${money(s.got)}</b></span><span>Beklenen <b>${money(s.due)}</b></span>
+      <span class="big">Kalan <b>${money(s.got + s.due - spent)}</b></span></div></section>`;
+}
+
 // ---------- harcamalar ----------
 function renderExpenses(ev) {
+  return renderIncomes(ev) + renderExpenseList(ev);
+}
+function renderExpenseList(ev) {
   const list = expOf(ev).slice().sort((a, b) =>
     (b.date || '').localeCompare(a.date || '') || String(a.title || '').localeCompare(String(b.title || ''), 'tr'));
   const s = expSum(list), wait = expSum(list.filter(claimOpen)).total;
@@ -493,6 +555,8 @@ function openRec(kind, id, scope) {
     let input;
     if (type === 'account') input = `<select ${attr}="${k}"><option value="">Geri istenmeyecek</option>${cfgList('accounts')
       .map(o => `<option value="a:${o.id}"${v === 'a:' + o.id ? ' selected' : ''}>${esc(o.name)}</option>`).join('')}</select>`;
+    else if (type === 'acct') input = `<select ${attr}="${k}">${accOpts(v)}</select>`;
+    else if (type === 'istate') input = `<select ${attr}="${k}"${canEditExpense() ? '' : ' disabled'}>${stateOpts(v)}</select>`;
     else if (type === 'claim') input = `<select ${attr}="${k}">${Object.entries(CLAIM)
       .map(([ck, cl]) => `<option value="${ck}"${v === ck ? ' selected' : ''}>${cl}</option>`).join('')}</select>`;
     else if (type === 'payer') input = `<select ${attr}="${k}"><option value="">—</option>
@@ -616,6 +680,7 @@ mainEl.addEventListener('click', e => {
     data.sponsors.forEach(sp => { sp.deals = (sp.deals || []).filter(d => d.eventId !== id); }); // şirket kalır, bağı gider
     data.speakers = data.speakers.filter(r => r.eventId !== id);
     data.expenses = (data.expenses || []).filter(r => r.eventId !== id);
+    data.incomes = (data.incomes || []).filter(r => r.eventId !== id);
     data.meetings.forEach(m => { if (m.eventId === id) m.eventId = ''; });
     view = 'events'; save(); return;
   }
@@ -641,9 +706,11 @@ mainEl.addEventListener('click', e => {
   if (pl) { openPledge(pl.dataset.pledge); return; }
   const add = q('[data-rec-add]');
   if (add) { openRec(add.dataset.recAdd, null, add.dataset.recScope); return; }
-  const host = q('.evtab'), kind = host && host.dataset.kind;
+  const host = q('.evtab');
+  let kind = host && host.dataset.kind;
   const row = q('li.rec');
-  if (row && kind === 'expenses' && !canEditExpense()) return;   // eklenmiş harcama: başkan + Finans YK
+  if (row && row.dataset.kind) kind = row.dataset.kind;           // aynı sekmede gelir ve harcama
+  if (row && (kind === 'expenses' || kind === 'incomes') && !canEditExpense()) return;   // başkan + Finans YK
   if (row && q('[data-rec-edit]')) { openRec(kind, row.dataset.rid); return; }
   if (row && q('[data-rec-del]')) {
     if (confirm('Kayıt silinsin mi?')) {
@@ -671,6 +738,13 @@ mainEl.addEventListener('change', e => {
     const f = t.dataset.evf; let v = t.type === 'checkbox' ? t.checked : t.value;
     if (f === 'title') { v = String(v).trim(); if (!v) { render(); return; } }
     ev[f] = v; saveFrom(t); return;
+  }
+  const incRow = t.dataset.inc && t.closest('li[data-deal]');
+  if (incRow && ev) {
+    const id = 'deal-' + incRow.dataset.deal, list = data.incomes || (data.incomes = []);
+    let r = list.find(x => x.id === id);
+    if (!r) { r = { id, eventId: ev.id, dealId: incRow.dataset.deal, title: 'Sponsorluk', account: '', state: 'gelecek' }; list.push(r); }
+    r[t.dataset.inc] = t.value; saveFrom(t); return;
   }
   const row = t.closest('li.rec');
   if (row && host) {

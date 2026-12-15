@@ -189,6 +189,19 @@ test('expenses: anyone adds; only the chair and finance board change or delete',
   await assertSucceeds(edit('CHAIR', 'expenses/x1', { deletedAt: deleteField() }));
 });
 
+test('incomes: anyone adds an expected one; only the chair and finance board mark it arrived or change it', async () => {
+  await perms();
+  const mk = (uid, id, extra) => doc(uid, `incomes/${id}`).set(rec(uid, id, { amount: 100, account: 'topluluk', ...extra }));
+  await assertSucceeds(mk('OTHER', 'i1', { state: 'gelecek' }));
+  await assertFails(mk('OTHER', 'i2', { state: 'geldi' }), 'üye geldi diye ekleyemez');
+  await assertSucceeds(mk('FIN', 'i3', { state: 'geldi' }));
+  await assertFails(edit('OTHER', 'incomes/i1', { state: 'geldi' }));
+  await assertFails(edit('BOARD', 'incomes/i1', { account: 'teknokent' }), 'başka komitenin YK’sı');
+  await assertSucceeds(edit('FIN', 'incomes/i1', { state: 'geldi' }));
+  await assertFails(edit('MEMBER', 'incomes/i1', { deletedAt: serverTimestamp() }));
+  await assertSucceeds(edit('CHAIR', 'incomes/i1', { deletedAt: serverTimestamp() }));
+});
+
 test('other records stay open to every member', async () => {
   await perms();
   await seed('sponsors/s1', { id: 's1', company: 'Acme', updatedBy: 'CHAIR', writerId: 'c', updatedAt: 1 });

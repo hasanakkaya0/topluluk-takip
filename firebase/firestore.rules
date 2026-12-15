@@ -73,7 +73,7 @@ service cloud.firestore {
     // gets deletedAt and stays. The team list is the chair's; deleting or restoring an event is
     // the chair's; removing a document for good is the chair's.
     function isRecordCol(c) {
-      return c in ['people', 'tasks', 'events', 'sponsors', 'speakers', 'meetings', 'expenses'];
+      return c in ['people', 'tasks', 'events', 'sponsors', 'speakers', 'meetings', 'expenses', 'incomes'];
     }
     function stampedBy(id) {
       let d = request.resource.data;
@@ -90,8 +90,8 @@ service cloud.firestore {
     function canWriteRecords() { return isMember(); }
     match /{col}/{id} {
       allow read: if isRecordCol(col) && isMember();
-      // tasks and expenses have their own rules below
-      allow create, update: if isRecordCol(col) && !(col in ['tasks', 'expenses']) && canWriteRecords()
+      // tasks, expenses and incomes have their own rules below
+      allow create, update: if isRecordCol(col) && !(col in ['tasks', 'expenses', 'incomes']) && canWriteRecords()
         && stampedBy(id)
         && (col != 'people' || isChair())
         && (col != 'events' || isChair() || deletedAtUnchanged());
@@ -139,6 +139,12 @@ service cloud.firestore {
     function isFinanceBoard() { return isChair() || (roleOf() == 'board' && myCom() == 'finans'); }
     match /expenses/{id} {
       allow create: if canWriteRecords() && stampedBy(id) && (isChair() || deletedAtUnchanged());
+      allow update: if canWriteRecords() && stampedBy(id) && isFinanceBoard();
+    }
+    // INCOMES. Same as expenses; besides, only the chair and finance board mark one as arrived.
+    match /incomes/{id} {
+      allow create: if canWriteRecords() && stampedBy(id) && (isChair() || deletedAtUnchanged())
+        && (isFinanceBoard() || request.resource.data.get('state', '') != 'geldi');
       allow update: if canWriteRecords() && stampedBy(id) && isFinanceBoard();
     }
 

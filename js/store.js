@@ -23,6 +23,8 @@
 //   expenses[]  {id, eventId, title, qty (adet), unit (birim fiyat, KDV hariç), vat (KDV yüzdesi), date,
 //                payer ('a:<hesap>' ya da 'p:<kişi>'), invoice (faturalı mı),
 //                claimFrom (hangi hesaptan geri istenecek, 'a:<hesap>'), claimState ('' | 'istendi' | 'alindi'), note}
+//   incomes[]   {id, eventId, title, amount, account (hesap id), state ('gelecek' | 'geldi'), date, note,
+//                dealId (yalnız sponsorluk geliri: kimliği 'deal-<bağ>', tutarı sponsorluktan gelir)}
 //   meetings[]  {id, title, typeId, date, time (SS:DD, isteğe bağlı), eventId, presentIds[], agenda[{id,text}], notes, decisions[{id,text}]}  (aksiyonlar: tasks[].meetingId)
 //   config      içeriden özelleştirilen listeler (Ayarlar > Listeler). Durum listelerinde kind: open | won | lost
 const Store = (() => {
@@ -100,7 +102,7 @@ const Store = (() => {
     return out;
   };
   const normalize = d => {
-    const out = Object.assign({ people: [], tasks: [], events: [], sponsors: [], speakers: [], meetings: [], expenses: [] }, d && typeof d === 'object' ? d : {});
+    const out = Object.assign({ people: [], tasks: [], events: [], sponsors: [], speakers: [], meetings: [], expenses: [], incomes: [] }, d && typeof d === 'object' ? d : {});
     migrate(out);
     const def = defaultConfig(), saved = out.config && typeof out.config === 'object' ? out.config : {};
     out.config = {};
