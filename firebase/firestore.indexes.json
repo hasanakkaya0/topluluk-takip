@@ -1,13 +1,4 @@
 {
-  "indexes": [
-    {
-      "collectionGroup": "gecmis",
-      "queryScope": "COLLECTION",
-      "fields": [
-        { "fieldPath": "bolum", "order": "ASCENDING" },
-        { "fieldPath": "at", "order": "DESCENDING" }
-      ]
-    }
-  ],
+  "indexes": [],
   "fieldOverrides": []
 }
