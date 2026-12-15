@@ -24,8 +24,7 @@ test('gelir: anlaşılan sponsorluk kendiliğinden gelir olur, teklif aşamasın
   const t = flat(a);
   assert.match(t, /Acme/);
   assert.doesNotMatch(t, /Beta/);
-  assert.match(t, /Gama/, 'ayni sponsorluk da listede');
-  assert.match(t, /ayni/);
+  assert.doesNotMatch(t, /Gama/, 'ayni destek para değil: gelirde görünmez');
   assert.match(t, /Bilet/);
   assert.deepEqual(a.errors, []);
 });

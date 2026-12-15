@@ -82,14 +82,14 @@ const claimPill = x => {
 const claimOpen = x => x.claimFrom && x.claimState !== 'alindi';
 const expOf = ev => (data.expenses || []).filter(x => x.eventId === ev.id);
 const incOf = ev => (data.incomes || []).filter(x => x.eventId === ev.id && !x.dealId);
-// Etkinliğe bağlı, anlaşılmış sponsorluklar kendiliğinden gelirdir. Hesabı ve durumu
+// Etkinliğe bağlı, anlaşılmış ve tutarı olan sponsorluklar kendiliğinden gelirdir (ayni destek para değil, girmez). Hesabı ve durumu
 // 'deal-<bağ>' kimlikli bir gelir kaydında tutulur (aynı anda iki kişi işaretlese de tek kayıt).
 const sponsorIncomes = ev => data.sponsors.filter(sp => kindOf('sponsorStatuses', sp.statusId) === 'won')
   .flatMap(sp => (sp.deals || []).filter(d => d.eventId === ev.id).map(d => {
     const rec = (data.incomes || []).find(x => x.id === 'deal-' + d.id) || {};
     const amount = Number(d.amount) || 0;
-    return { sp, deal: d, rec, amount, inKind: amount <= 0, account: rec.account || '', state: rec.state || 'gelecek' };
-  }));
+    return { sp, deal: d, rec, amount, account: rec.account || '', state: rec.state || 'gelecek' };
+  })).filter(x => x.amount > 0);
 // Para gelirleri: gelen / beklenen, hesap başına. Ayni destek toplama girmez.
 function incSum(ev) {
   const out = { got: 0, due: 0, byAcc: {} };
@@ -99,7 +99,7 @@ function incSum(ev) {
     out[k] += amount; b[k] += amount;
   };
   incOf(ev).forEach(x => add(x.account || '', Number(x.amount) || 0, x.state));
-  sponsorIncomes(ev).filter(s => !s.inKind).forEach(s => add(s.account, s.amount, s.state));
+  sponsorIncomes(ev).forEach(s => add(s.account, s.amount, s.state));
   return out;
 }
 const expCalc = x => {
@@ -471,10 +471,10 @@ function renderIncomes(ev) {
   const pill = st => `<span class="pill ${st === 'geldi' ? 'st-won' : 'soon'}">${INC_STATE[st] || INC_STATE.gelecek}</span>`;
   const sp = sponsorIncomes(ev).map(x => `<li class="task inc" data-deal="${x.deal.id}">
       <div class="tx"><span class="tt">${esc(x.sp.company || '—')}</span>
-        <div class="meta"><span class="sub">sponsorluk</span>${x.inKind ? '<span class="pill nodate">ayni destek</span>' : ''}</div></div>
-      ${x.inKind ? '' : `<select data-inc="account" aria-label="Hesap"${x.rec.id && !fin ? ' disabled' : ''}>${accOpts(x.account)}</select>
-      <select data-inc="state" aria-label="Durum"${fin ? '' : ' disabled'}>${stateOpts(x.state)}</select>`}
-      <b class="etot">${x.inKind ? '—' : money(x.amount)}</b></li>`).join('');
+        <div class="meta"><span class="sub">sponsorluk</span></div></div>
+      <select data-inc="account" aria-label="Hesap"${x.rec.id && !fin ? ' disabled' : ''}>${accOpts(x.account)}</select>
+      <select data-inc="state" aria-label="Durum"${fin ? '' : ' disabled'}>${stateOpts(x.state)}</select>
+      <b class="etot">${money(x.amount)}</b></li>`).join('');
   const own = incOf(ev).slice().sort((a, b) => (b.date || '').localeCompare(a.date || '')).map(x => `<li class="task rec inc" data-kind="incomes" data-iid="${x.id}" data-rid="${x.id}">
       <div class="tx"><span class="tt">${esc(x.title || '—')}</span>
         <div class="meta">${x.date ? `<span class="sub">${fmt(x.date)}</span><span class="dot">·</span>` : ''}
