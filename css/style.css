@@ -978,3 +978,7 @@ li.task[style*="--stripe"]::before{content:"";position:absolute;left:3px;top:6px
 .task.flash{animation:tflash 1.6s ease-out}
 @keyframes tflash{0%,30%{background:color-mix(in srgb,var(--accent) 22%,transparent)}100%{background:transparent}}
 #tGroupOpts{margin-right:auto}
+
+/* ---- onay penceresi (ask.js) ---- */
+dialog.ask #askText{margin:0;white-space:pre-line;line-height:1.5;font-size:var(--t-md)}
+dialog.ask .btn.danger{background:var(--rose);border-color:var(--rose);color:#fff}

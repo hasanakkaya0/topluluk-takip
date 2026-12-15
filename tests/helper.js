@@ -7,7 +7,7 @@ const read = f => fs.readFileSync(path.join(root, f), 'utf8');
 
 // seed: başlangıç verisi. Uygulama tarayıcı deposundan okumaz (veri buluttan gelir); testte
 // betikler yüklendikten sonra doğrudan belleğe konur.
-function boot(seed) {
+function boot(seed, opts = {}) {
   const html = read('index.html').replace(/<script src="[^"]+"><\/script>/g, '');
   const dom = new JSDOM(html, { runScripts: 'outside-only', url: 'http://localhost/' });
   const w = dom.window;
@@ -21,8 +21,11 @@ function boot(seed) {
   w.addEventListener('error', e => errors.push(e.message));
   // let/const üst düzey tanımlarını eval'lar arasında paylaşmak için var'a çevir
   w.eval(read('vendor/morphdom.min.js'));
-  for (const f of ['js/paint.js', 'js/datefield.js', 'js/appearance.js', 'js/store.js', 'js/diff.js', 'js/templates.js', 'js/app.js', 'js/events.js', 'js/meetings.js', 'js/lists.js', 'js/quick.js', 'js/extra.js', 'js/trash.js', 'js/boot.js'])
+  for (const f of ['js/paint.js', 'js/datefield.js', 'js/ask.js', 'js/appearance.js', 'js/store.js', 'js/diff.js', 'js/templates.js', 'js/app.js', 'js/events.js', 'js/meetings.js', 'js/lists.js', 'js/quick.js', 'js/extra.js', 'js/trash.js', 'js/boot.js'])
     w.eval(read(f).replace(/^(let|const) /gm, 'var '));
+  // Testlerde onay penceresi tarayıcınınki gibi hemen cevaplanır (w.confirm/w.alert ile yönetilir).
+  // Pencerenin kendisini sınayan test { realAsk: true } verir.
+  if (!opts.realAsk) w.eval('ask = (t, yes) => { if (confirm(t) && yes) yes(); }; say = t => alert(t);');
   if (seed) { w.__seed = JSON.stringify(seed); w.eval('data = Store.normalize(JSON.parse(__seed)); lastSnap = JSON.stringify(data); render();'); }
   const $ = id => w.document.getElementById(id);
   const fire = (el, type) => el.dispatchEvent(new w.Event(type, { bubbles: true, cancelable: true }));

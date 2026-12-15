@@ -762,9 +762,9 @@ main.addEventListener('click', e => {
   else if (act === 'datereq') openDateReq(taskOf(btn));
   else if (act === 'unwho') { const t = taskOf(btn); t.assignees = whoIds(t).filter(id => id !== btn.dataset.who); save(); }
   else if (act === 'undep') { const t = taskOf(btn); t.blockedBy = depIds(t).filter(id => id !== btn.dataset.dep); save(); }
-  else if (act === 'del' && confirm('Bu görev silinsin mi?')) {
-    data.tasks = data.tasks.filter(t => t.id !== btn.closest('li.task').dataset.id);
-    save();
+  else if (act === 'del') {
+    const id = btn.closest('li.task').dataset.id;
+    ask('Bu görev silinsin mi?', () => { data.tasks = data.tasks.filter(t => t.id !== id); save(); }, { ok: 'Sil', danger: true });
   }
 });
 
@@ -793,11 +793,11 @@ $('peopleList').addEventListener('change', e => {
 $('peopleList').onclick = e => {
   const id = e.target.dataset.pdel;
   if (!id || !isChair()) return;
-  if (confirm('Kişi silinsin mi? Görevleri "Atanmadı" olur.')) {
+  ask('Kişi silinsin mi? Görevleri "Atanmadı" olur.', () => {
     data.people = data.people.filter(p => p.id !== id);
     data.tasks.forEach(t => { t.assignees = whoIds(t).filter(x => x !== id); });
     save();
-  }
+  }, { ok: 'Sil', danger: true });
 };
 
 // Şifre sorarak onaylanan tehlikeli işlemler. Senkron kapalıyken şifre sorulmaz (hesap yok).
@@ -806,12 +806,15 @@ const confirmWithPassword = (why, run) => {
   ok.then(y => { if (y) run(); });
 };
 $('btnResetLists2').onclick = () => {
-  if (!isChair() || !confirm('Tüm listeler varsayılana dönsün mü? Eklediğin ve değiştirdiğin seçenekler gider.')) return;
-  confirmWithPassword('Listeler varsayılana dönecek.', () => { data.config = Store.defaultConfig(); save(); });
+  if (!isChair()) return;
+  ask('Tüm listeler varsayılana dönsün mü? Eklediğin ve değiştirdiğin seçenekler gider.', () =>
+    confirmWithPassword('Listeler varsayılana dönecek.', () => { data.config = Store.defaultConfig(); save(); }));
 };
 $('btnResetAll').onclick = () => {
-  if (!isChair() || !confirm('BÜTÜN veriler silinecek: kişiler, görevler, etkinlikler, sponsorlar, konuşmacılar, toplantılar ve harcamalar. Geri alınamaz. Emin misin?')) return;
-  confirmWithPassword('Bütün veriler silinecek. Bu işlem geri alınamaz.', () => { data = Store.normalize(null); save(); });
+  if (!isChair()) return;
+  ask('BÜTÜN veriler silinecek: kişiler, görevler, etkinlikler, sponsorlar, konuşmacılar, toplantılar, harcamalar ve gelirler. Geri alınamaz. Emin misin?', () =>
+    confirmWithPassword('Bütün veriler silinecek. Bu işlem geri alınamaz.', () => { data = Store.normalize(null); save(); }),
+  { ok: 'Hepsini sil', danger: true });
 };
 
 // Yedek: bütün verinin dosya kopyası. Göçten önce de kendiliğinden iner.
@@ -827,8 +830,8 @@ $('fileImport').onchange = async e => {
   try {
     const d = JSON.parse(await e.target.files[0].text());
     if (!Array.isArray(d.people) || !Array.isArray(d.tasks)) throw new Error('format');
-    if (confirm('Mevcut veri bu yedekle değiştirilsin mi?')) { data = Store.normalize(d); save(); }
-  } catch (err) { alert('Geçersiz yedek dosyası.'); }
+    ask('Mevcut veri bu yedekle değiştirilsin mi?', () => { data = Store.normalize(d); save(); }, { ok: 'Değiştir', danger: true });
+  } catch (err) { say('Geçersiz yedek dosyası.'); }
   e.target.value = '';
 };
 

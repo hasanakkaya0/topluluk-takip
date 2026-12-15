@@ -51,7 +51,7 @@ $('trashBox').addEventListener('click', e => {
   } else if (b.dataset.trashPurge && isChair()) {
     const [col, id] = b.dataset.trashPurge.split('/');
     const item = E.trash().find(x => x.col === col && x.id === id);
-    if (item && confirm(`"${recTitle(item.rec)}" kalıcı silinsin mi? Geri alınamaz.`)) E.purge([item]).then(renderTrash);
+    if (item) ask(`"${recTitle(item.rec)}" kalıcı silinsin mi? Geri alınamaz.`, () => E.purge([item]).then(renderTrash), { ok: 'Kalıcı sil', danger: true });
   } else if (b.id === 'trashAll' && isChair()) {
     Sync.verify('Çöp kutusundakilerin hepsi kalıcı silinecek. Geri alınamaz, yedekte de kalmaz.').then(ok => {
       if (ok) E.purge(E.trash()).then(renderTrash);

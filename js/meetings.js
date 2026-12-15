@@ -110,10 +110,11 @@ mainEl.addEventListener('click', e => {
       presentIds: [], agenda: [], notes: '', decisions: [] };
     data.meetings.push(n); mtSel = n.id; save(); return;
   }
-  if (q('[data-mrm]') && confirm('Toplantı silinsin mi? Aksiyonlar görev olarak kalır.')) {
-    data.meetings = data.meetings.filter(x => x.id !== m.id);
-    view = 'meetings'; save();
-  }
+  if (q('[data-mrm]'))
+    ask('Toplantı silinsin mi? Aksiyonlar görev olarak kalır.', () => {
+      data.meetings = data.meetings.filter(x => x.id !== m.id);
+      view = 'meetings'; save();
+    }, { ok: 'Sil', danger: true });
 });
 mainEl.addEventListener('change', e => {
   if (view !== 'meeting') return;

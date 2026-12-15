@@ -152,10 +152,9 @@ $('spBox').addEventListener('click', e => {
   const row = e.target.closest('li.rec');
   if (!row) return;
   if (e.target.closest('[data-rec-edit]')) { openRec('sponsors', row.dataset.rid); return; }
-  if (e.target.closest('[data-rec-del]') && confirm('Sponsor silinsin mi? Etkinliklerdeki bağları da gider.')) {
-    dropWithTasks('sponsors', row.dataset.rid);
-    save();
-  }
+  if (e.target.closest('[data-rec-del]'))
+    ask('Sponsor silinsin mi? Etkinliklerdeki bağları da gider.', () => { dropWithTasks('sponsors', row.dataset.rid); save(); },
+      { ok: 'Sil', danger: true });
 });
 $('spBox').addEventListener('change', e => {
   if (view !== 'sponsors') return;

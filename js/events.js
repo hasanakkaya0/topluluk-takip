@@ -156,7 +156,10 @@ function offerFollowTasks(kind, r, wasWon) {
   if (!R.statusKey) return; // harcama gibi durumsuz kayıtlar
   if (wasWon || r.tplDone || kindOf(R.statusKey, r.statusId) !== 'won' || !items.length) return;
   r.tplDone = true;
-  if (!confirm(`${R.one} olumlu sonuçlandı. “${R.title(r)}” için ${items.length} şablon görevi eklensin mi?\n(Şablonu Ayarlar › Listeler’den düzenlersin.)`)) return;
+  ask(`${R.one} olumlu sonuçlandı. “${R.title(r)}” için ${items.length} şablon görevi eklensin mi?\n(Şablonu Ayarlar › Listeler’den düzenlersin.)`,
+    () => { addFollowTasks(kind, r, R, items); save(); }, { ok: 'Ekle' });
+}
+function addFollowTasks(kind, r, R, items) {
   const ph = cfgList('phases').some(p => p.id === 'hazirlik') ? 'hazirlik' : '';
   // Sahipsiz ve tarihsiz dökülmesin: kaydın sorumlusuna atanır, etkinlik gününe tarihlenir.
   const evId = kind === 'sponsors' ? (view === 'event' ? evSel : '') : r.eventId;
@@ -666,15 +669,18 @@ mainEl.addEventListener('click', e => {
   const arc = isChair() && q('[data-earchive]');
   if (arc) {
     const ev = evOf(arc.dataset.earchive);
-    if (!confirm(ev.archived ? 'Etkinlik arşivden çıkarılsın mı?'
-      : 'Etkinlik arşive kaldırılsın mı? Listelerde ve Özet sayfasında görünmez olacak.')) return;
-    ev.archived = !ev.archived;
-    if (ev.archived) { evFilter = 'arsiv'; view = 'events'; }
-    save(); return;
+    ask(ev.archived ? 'Etkinlik arşivden çıkarılsın mı?'
+      : 'Etkinlik arşive kaldırılsın mı? Listelerde ve Özet sayfasında görünmez olacak.', () => {
+      ev.archived = !ev.archived;
+      if (ev.archived) { evFilter = 'arsiv'; view = 'events'; }
+      save();
+    }, { ok: ev.archived ? 'Arşivden çıkar' : 'Arşive kaldır' });
+    return;
   }
   const del = isChair() && q('[data-edel]');
-  if (del && confirm('Etkinlik; görevleri, konuşmacıları ve harcamalarıyla birlikte silinsin mi? Sponsor şirketleri kalır, yalnızca bu etkinlikle bağları kopar.')) {
+  if (del) {
     const id = del.dataset.edel;
+    ask('Etkinlik; görevleri, konuşmacıları, harcamaları ve gelirleriyle birlikte silinsin mi? Sponsor şirketleri kalır, yalnızca bu etkinlikle bağları kopar.', () => {
     data.events = data.events.filter(x => x.id !== id);
     data.tasks = data.tasks.filter(t => t.eventId !== id);
     data.sponsors.forEach(sp => { sp.deals = (sp.deals || []).filter(d => d.eventId !== id); }); // şirket kalır, bağı gider
@@ -682,7 +688,9 @@ mainEl.addEventListener('click', e => {
     data.expenses = (data.expenses || []).filter(r => r.eventId !== id);
     data.incomes = (data.incomes || []).filter(r => r.eventId !== id);
     data.meetings.forEach(m => { if (m.eventId === id) m.eventId = ''; });
-    view = 'events'; save(); return;
+    view = 'events'; save();
+    }, { ok: 'Sil', danger: true });
+    return;
   }
   const pd = q('[data-pgdel]');
   if (pd) {
@@ -697,10 +705,13 @@ mainEl.addEventListener('click', e => {
     save(); return;
   }
   const ul = q('[data-unlink]');
-  if (ul && confirm('Bu sponsorun etkinlikle bağı kaldırılsın mı? Şirket kaydı Sponsorlar sekmesinde kalır.')) {
-    const r = data.sponsors.find(x => x.id === ul.dataset.unlink);
-    if (r) r.deals = (r.deals || []).filter(d => d.eventId !== evSel);
-    save(); return;
+  if (ul) {
+    ask('Bu sponsorun etkinlikle bağı kaldırılsın mı? Şirket kaydı Sponsorlar sekmesinde kalır.', () => {
+      const r = data.sponsors.find(x => x.id === ul.dataset.unlink);
+      if (r) r.deals = (r.deals || []).filter(d => d.eventId !== evSel);
+      save();
+    }, { ok: 'Bağı kaldır', danger: true });
+    return;
   }
   const pl = q('[data-pledge]');
   if (pl) { openPledge(pl.dataset.pledge); return; }
@@ -713,11 +724,8 @@ mainEl.addEventListener('click', e => {
   if (row && (kind === 'expenses' || kind === 'incomes') && !canEditExpense()) return;   // başkan + Finans YK
   if (row && q('[data-rec-edit]')) { openRec(kind, row.dataset.rid); return; }
   if (row && q('[data-rec-del]')) {
-    if (confirm('Kayıt silinsin mi?')) {
-      const rid = row.dataset.rid;
-      dropWithTasks(kind, rid);
-      save();
-    }
+    const rid = row.dataset.rid;
+    ask('Kayıt silinsin mi?', () => { dropWithTasks(kind, rid); save(); }, { ok: 'Sil', danger: true });
     return;
   }
   const rf = q('[data-recf]');
@@ -775,7 +783,7 @@ mainEl.addEventListener('submit', e => {
   } else if (f.id === 'linkForm') {
     e.preventDefault();
     const url = cleanUrl(el.url.value);
-    if (!url) { alert('Geçerli bir web adresi yaz (https://…).'); return; }
+    if (!url) { say('Geçerli bir web adresi yaz (https://…).'); return; }
     (ev.links = ev.links || []).push({ id: uid(), title: el.title.value.trim(), url });
     save();
   }
@@ -786,8 +794,9 @@ function dropWithTasks(kind, rid) {
   data[kind] = data[kind].filter(r => r.id !== rid);
   if (kind === 'sponsors') data.speakers.forEach(k => { if (k.sponsorId === rid) k.sponsorId = ''; });
   const own = data.tasks.filter(t => t.srcId === rid);
-  if (own.length && canDeleteTask() && confirm(`Bu kayıttan açılmış ${own.length} görev var. Onlar da silinsin mi?`))
-    data.tasks = data.tasks.filter(t => t.srcId !== rid);
+  if (own.length && canDeleteTask())
+    ask(`Bu kayıttan açılmış ${own.length} görev var. Onlar da silinsin mi?`,
+      () => { data.tasks = data.tasks.filter(t => t.srcId !== rid); save(); }, { ok: 'Görevleri de sil', danger: true });
 }
 
 // ---------- haklar ve sorumluluklar ----------

@@ -310,6 +310,12 @@ setTimeout(function () { var s = document.getElementById('splash'); if (s && !wi
   </form>
 </dialog>
 
+<dialog id="dlgAsk" class="ask">
+  <div class="body"><p id="askText"></p></div>
+  <footer><span class="sp"></span><button type="button" class="btn-ghost" id="askNo">Vazgeç</button>
+    <button type="button" class="btn" id="askOk">Evet</button></footer>
+</dialog>
+
 <dialog id="dlgKeys">
   <header><h2>Klavye kısayolları</h2><button type="button" class="x" id="keysX" aria-label="Kapat">×</button></header>
   <div class="body">
@@ -329,6 +335,7 @@ setTimeout(function () { var s = document.getElementById('splash'); if (s && !wi
 <script src="vendor/morphdom.min.js?v=202612151521"></script>
 <script src="js/paint.js?v=202612151521"></script>
 <script src="js/datefield.js?v=202612151521"></script>
+<script src="js/ask.js?v=202612151521"></script>
 <script src="js/store.js?v=202612151521"></script>
 <script src="js/diff.js?v=202612151521"></script>
 <script src="js/templates.js?v=202612151521"></script>

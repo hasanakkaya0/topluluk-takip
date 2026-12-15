@@ -38,6 +38,8 @@ test('the delete button next to a date box being edited works on the first click
   await row.locator('[data-topen]').click();
   await row.locator('.dtext').fill('2');
   await row.locator('[data-act="del"]').click();
+  await expect(page.locator('#dlgAsk')).toBeVisible();
+  await page.locator('#askOk').click();
   await expect.poll(() => page.evaluate(() => data.tasks.map(t => t.id))).toEqual(['t2']);
 });
 

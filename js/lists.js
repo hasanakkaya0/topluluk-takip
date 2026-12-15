@@ -89,7 +89,7 @@ $('listsBox').addEventListener('click', e => {
   if (b.hasAttribute('data-lreset')) {
     if (!isChair()) return;
     const k = b.closest('[data-list]').dataset.list;
-    if (confirm('Bu liste varsayılana dönsün mü? Eklediğin ve değiştirdiğin seçenekler gider.')) { data.config[k] = Store.defaultConfig()[k]; save(); }
+    ask('Bu liste varsayılana dönsün mü? Eklediğin ve değiştirdiğin seçenekler gider.', () => { data.config[k] = Store.defaultConfig()[k]; save(); });
     return;
   }
   const [key, list] = listOf(b), li = b.closest('li');
@@ -101,11 +101,15 @@ $('listsBox').addEventListener('click', e => {
     [list[i], list[j]] = [list[j], list[i]];
     save();
   } else if (b.hasAttribute('data-ldel')) {
-    const used = usedBy(key, list[i].id);
-    if (used.length && !confirm(`“${list[i].name}” ${used.length} kayıtta kullanılıyor. Silersen o kayıtlarda boş kalır. Silinsin mi?`)) return;
-    used.forEach(r => clearUsage(key, list[i].id, r));
-    list.splice(i, 1);
-    save();
+    const item = list[i], used = usedBy(key, item.id);
+    const drop = () => {
+      used.forEach(r => clearUsage(key, item.id, r));
+      const at = list.indexOf(item);
+      if (at >= 0) list.splice(at, 1);
+      save();
+    };
+    if (used.length) ask(`“${item.name}” ${used.length} kayıtta kullanılıyor. Silersen o kayıtlarda boş kalır. Silinsin mi?`, drop, { ok: 'Sil', danger: true });
+    else drop();
   }
 });
 $('listsBox').addEventListener('submit', e => {
@@ -116,5 +120,5 @@ $('listsBox').addEventListener('submit', e => {
   save();
 });
 $('btnResetLists').onclick = () => {
-  if (confirm('Tüm listeler varsayılana dönsün mü? Eklediğin ve değiştirdiğin seçenekler gider.')) { data.config = Store.defaultConfig(); save(); }
+  ask('Tüm listeler varsayılana dönsün mü? Eklediğin ve değiştirdiğin seçenekler gider.', () => { data.config = Store.defaultConfig(); save(); });
 };
