@@ -193,7 +193,9 @@ function taskItem(t, showEvent, slim, hideDue) {
     : `<span class="pill blk" title="Bu işin bitmesi bekleniyor">⛓ ${esc(b.title)} bekleniyor</span>`).join('');
   const req = t.dateRequest && t.dateRequest.date
     ? `<span class="pill soon" title="${esc(personName(t.dateRequest.by))}: ${esc(t.dateRequest.reason || '')}">tarih talebi bekliyor: ${fmt(t.dateRequest.date)}</span>` : '';
-  const metaHead = `${t.status === 'doing' ? '<span class="pill doing">yapılıyor</span>' : ''}${hideDue ? '' : duePill(t)}${req}${
+  // hideDue === 'col': Görevler listesinde sade satırın tarihi ayrı, hizalı bir sütunda durur.
+  const dueCol = hideDue === 'col' && slim && openTask !== t.id;
+  const metaHead = `${t.status === 'doing' ? '<span class="pill doing">yapılıyor</span>' : ''}${hideDue && !(hideDue === 'col' && !dueCol) ? '' : duePill(t)}${req}${
     evT ? `<span class="pill ev">${esc(evT)}</span>` : ''}`;
   const meta = metaHead + blkPills(false);
   const fl = t.id === flashTask ? ' flash' : '';
@@ -208,7 +210,7 @@ function taskItem(t, showEvent, slim, hideDue) {
       <button type="button" class="tx" data-topen title="Düzenlemek için aç">
         <span class="tt">${esc(t.title)}</span>${meta ? `<span class="meta">${meta}</span>` : ''}
         ${t.note ? `<span class="note">${esc(t.note.split('\n')[0])}</span>` : ''}</button>
-      ${who}</li>`;
+      ${dueCol ? `<span class="tdue">${duePill(t)}</span>` : ''}${who}</li>`;
   }
   const tx = `<div class="tx"><span class="tt">${esc(t.title)}</span>
       <div class="meta">${whoPills(rmOk) + metaHead + blkPills(ed)}</div>
@@ -543,7 +545,7 @@ function renderAll() {
     if (!closed && tgClosed(g.key)) tgToggled.add(taskGroup + ':' + g.key);
     return `<li class="tgroup${g.bad ? ' bad' : ''}${g.warn ? ' warn' : ''}" data-tgroup="${g.key}"><button type="button" aria-expanded="${!closed}">
       <span class="tgarrow" aria-hidden="true">▸</span><span class="tgname">${esc(g.name)}</span><span class="n">${g.list.length}</span></button></li>` +
-      (closed ? '' : g.list.map(t => taskItem(t, taskGroup !== 'event', true)).join(''));
+      (closed ? '' : g.list.map(t => taskItem(t, taskGroup !== 'event', true, 'col')).join(''));
   }).join('') : '<li class="empty"><b>Görev yok.</b><span>Yukarıdan ekleyebilirsin.</span></li>';
   if (flashTask) {
     const li = $('list').querySelector(`li.task[data-id="${flashTask}"]`);

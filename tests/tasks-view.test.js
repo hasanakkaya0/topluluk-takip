@@ -94,3 +94,11 @@ test('tasks: the task being edited stays in sight when its new date moves it int
   txt.value = '+40'; a.fire(txt, 'change');
   assert.ok(a.$('list').querySelector('li.task[data-id="today"]'), '"Daha sonra" açıldı');
 });
+
+test('tasks: in the list the date sits in its own column, apart from the title', () => {
+  const a = boot(seed());
+  a.show('all');
+  const li = a.$('list').querySelector('li.task[data-id="today"]');
+  assert.ok(li.querySelector('.tdue .pill'), 'tarih kendi sütununda');
+  assert.ok(!li.querySelector('.tx').textContent.includes('bugün'), 'başlığın yanında tekrar yok');
+});

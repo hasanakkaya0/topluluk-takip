@@ -296,7 +296,12 @@ li.task:hover .tact,li.task:focus-within .tact{opacity:1}
   li.task{display:grid;grid-template-columns:18px minmax(0,1fr);gap:4px 9px}
   li.task .who,li.task .tact{grid-column:2;justify-self:start}
 }
-@media(min-width:1360px){#list.tasks{grid-template-columns:repeat(2,minmax(0,1fr));column-gap:14px}}
+/* Görevler listesi tek sütun (Hasan, 15 Aralık): geniş alanda başlık | tarih | kişi hizalı sütunlarda */
+#list li.task.slim .tdue{flex:none}
+@container (min-width:760px){
+  #list li.task.slim{display:grid;grid-template-columns:18px minmax(0,1fr) 170px 190px;gap:0 12px}
+  #list li.task.slim .whot,#list li.task.slim select.who{justify-self:end;max-width:190px;overflow:hidden;text-overflow:ellipsis}
+}
 
 /* ---------- özet ---------- */
 .chips{display:flex;gap:4px;flex-wrap:wrap}
