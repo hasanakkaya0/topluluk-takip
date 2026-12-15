@@ -13,6 +13,7 @@ async function open(page, recs) {
   });
   page.on('dialog', d => d.accept());
   await page.goto('/index.html');
+  await page.waitForFunction(() => window.__fake && typeof window.__fake.cb === 'function');   // uygulama girişi dinlemeye başladı
   await page.evaluate(recs => {
     const f = window.__fake, root = window.TT_ROOT;   // kurucu hesap: rol belgesi olmadan da başkan
     (recs.people || []).forEach(p => { if (p.uid === 'BASKAN') p.uid = root; });
