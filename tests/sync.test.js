@@ -1,11 +1,9 @@
 // Ekip senkronu (Firebase Auth + Firestore). Gerçek Firebase yerine sahte bir katman kullanılır.
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const fs = require('fs');
-const path = require('path');
 const { boot, iso } = require('./helper');
 
-const { withSync, userObj, signIn, signInMember } = require('./fake-firebase');
+const { withSync, signIn, signInMember } = require('./fake-firebase');
 // Buluta tohum veriyi koyar (başka bir cihaz yazmış gibi); ayarlar varsayılanlarla.
 // Bulutta veri zaten normalize edilmiş hâlde durur (uygulama öyle yazar).
 const seedCloud = (a, f, s) => {
@@ -326,12 +324,6 @@ test('şifre: komite üyesi de kendi şifresini değiştirebilir', async () => {
   assert.equal(fake.newPass, 'uyeSifresi99');
   assert.deepEqual(a.errors, []);
 });
-
-const passOk = async (a, fake) => {           // şifre penceresini doğru şifreyle onayla
-  await tick();
-  a.$('passInput').value = fake.realPass;
-  a.$('passForm').dispatchEvent(new a.w.Event('submit', { cancelable: true }));
-};
 
 test('dev switch: ?emu=1 on localhost talks to the local emulators', () => {
   const a = boot(seed());

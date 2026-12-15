@@ -604,7 +604,7 @@ function openRec(kind, id, scope) {
 $('recForm').onsubmit = e => {
   e.preventDefault();
   if (!recCtx) return;
-  const { kind, id, scope } = recCtx, vals = {};
+  const { kind, id } = recCtx, vals = {};
   const read = (el, into, key) => {
     into[key] = el.hasAttribute('data-multi') ? [...el.querySelectorAll('input:checked')].map(i => i.value)
       : el.type === 'checkbox' ? el.checked : el.value.trim();

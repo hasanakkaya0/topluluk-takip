@@ -74,7 +74,7 @@ $('listsBox').addEventListener('toggle', e => {
 }, true);
 const listOf = el => { const k = el.closest('[data-list]').dataset.list; return [k, cfgList(k)]; };
 $('listsBox').addEventListener('change', e => {
-  const [key, list] = listOf(e.target), item = list.find(x => x.id === e.target.closest('li').dataset.lid);
+  const [, list] = listOf(e.target), item = list.find(x => x.id === e.target.closest('li').dataset.lid);
   if (e.target.hasAttribute('data-lname')) {
     const v = e.target.value.trim();
     if (!v) { renderLists(); return; }

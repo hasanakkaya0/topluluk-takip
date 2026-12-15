@@ -340,20 +340,6 @@ function renderSummary() {
       <span class="ul${d <= 1 ? ' soon' : ''}">${d === 0 ? 'bugün' : d === 1 ? 'yarın' : d + ' gün'}</span></button></li>`;
   }).join('');
 
-  const loads = [
-    ...(unassigned.length ? [{ id: '_none', name: 'Atanmamış', title: 'Sahibi olmayan işler', ts: unassigned }] : []),
-    ...data.people.map(p => ({ id: p.id, name: p.name, title: p.title, ts: open.filter(t => isOwner(t, p.id)) }))
-  ].filter(x => x.ts.length).sort((x, y) => y.ts.length - x.ts.length);
-  const max = Math.max(1, ...loads.map(x => x.ts.length));
-  const idle = data.people.length - loads.filter(x => x.id !== '_none').length;
-  const loadHtml = loads.map(x => {
-    const l = x.ts.filter(isLate).length;
-    return `<button class="lrow" aria-pressed="${sumPerson === x.id}" data-sperson="${x.id}">
-      <span class="av">${esc(x.name.charAt(0).toUpperCase())}</span>
-      <span class="pname"><b>${esc(x.name)}</b><small>${esc(x.title || '')}</small>
-        <span class="lbar"><i style="width:${Math.round(x.ts.length / max * 100)}%"></i></span></span>
-      <span class="pstat">${l ? `<em class="badge">${l} gecikmiş</em>` : ''}<span>${x.ts.length} açık</span></span></button>`;
-  }).join('');
 
   // Takip tarihi yaklaşan / geçen sponsor ve konuşmacılar (süreçteki kayıtlar)
   const fu = [

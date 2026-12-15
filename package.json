@@ -7,16 +7,20 @@
     "test": "node --test tests/",
     "release": "npm test && node scripts/release.js",
     "test:rules": "firebase emulators:exec --only firestore --project demo-topluluk \"node --test rules-tests/\"",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "lint": "eslint ."
   },
   "engines": {
     "node": ">=18"
   },
   "devDependencies": {
+    "@eslint/js": "^9.39.5",
     "@firebase/rules-unit-testing": "^6.0.0",
     "@playwright/test": "^1.66.0",
+    "eslint": "^9.39.5",
     "firebase": "^13.5.0",
     "firebase-tools": "^15.39.0",
+    "globals": "^17.15.0",
     "jsdom": "^25.0.1",
     "morphdom": "^2.7.8"
   }

@@ -26,7 +26,7 @@ function parseDateText(s, now) {
   const dn = DAY_NAMES.findIndex(([short, long]) => t === short || t === long);
   if (dn > -1) { let k = (dn - today.getDay() + 7) % 7; if (!k) k = 7; return plus(k); }
   let d, mo, y;
-  if ((m = /^(\d{1,2})[.\/\-\s]+(\d{1,2})(?:[.\/\-\s]+(\d{2}|\d{4}))?$/.exec(t))) [, d, mo, y] = m;
+  if ((m = /^(\d{1,2})[./\-\s]+(\d{1,2})(?:[./\-\s]+(\d{2}|\d{4}))?$/.exec(t))) [, d, mo, y] = m;
   else if ((m = /^(\d{2})(\d{2})(\d{2}|\d{4})?$/.exec(t))) [, d, mo, y] = m;
   else return null;
   y = !y ? today.getFullYear() : y.length === 2 ? 2000 + +y : +y;
