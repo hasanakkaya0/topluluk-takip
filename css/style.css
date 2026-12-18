@@ -982,3 +982,10 @@ li.task[style*="--stripe"]::before{content:"";position:absolute;left:3px;top:6px
 /* ---- onay penceresi (ask.js) ---- */
 dialog.ask #askText{margin:0;white-space:pre-line;line-height:1.5;font-size:var(--t-md)}
 dialog.ask .btn.danger{background:var(--rose);border-color:var(--rose);color:#fff}
+/* Gelir ve harcama satırı dar alanda: başlık tam satır, altında hesap · durum · tutar */
+@container (max-width:640px){
+  li.task.inc,li.task.rec.inc,li.task.rec.exp{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px}
+  li.task.inc .tx,li.task.exp .tx{flex:1 1 100%}
+  li.task.inc select{flex:1 1 0;min-width:0;max-width:none}
+  li.task.inc .etot,li.task.exp .etot{margin-left:auto}
+}
