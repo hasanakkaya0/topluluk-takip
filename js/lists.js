@@ -119,6 +119,4 @@ $('listsBox').addEventListener('submit', e => {
   list.push(Object.assign({ id: uid(), name: input.value.trim() }, hasKind ? { kind: 'open' } : {}));
   save();
 });
-$('btnResetLists').onclick = () => {
-  ask('Tüm listeler varsayılana dönsün mü? Eklediğin ve değiştirdiğin seçenekler gider.', () => { data.config = Store.defaultConfig(); save(); });
-};
+$('btnResetLists').onclick = resetLists;

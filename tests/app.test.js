@@ -539,7 +539,7 @@ test('linkler: https eklenir, tehlikeli adres reddedilir, silinir; etkinlik notu
   assert.equal(a.get('data.events[0].links.length'), 0);
 });
 
-test('listeler: ad değişir, öğe eklenir, sıra değişir, kullanılan öğe silinince kayıtlarda boşalır, varsayılana dönülür', () => {
+test('listeler: ad değişir, öğe eklenir, sıra değişir, kullanılan öğe silinince kayıtlarda boşalır, varsayılana dönülür', async () => {
   const a = boot(seed());
   const row = (key, id) => a.w.document.querySelector(`[data-list="${key}"] [data-lid="${id}"]`);
   const inp = row('sponsorTypes', 'altin').querySelector('[data-lname]');
@@ -561,6 +561,7 @@ test('listeler: ad değişir, öğe eklenir, sıra değişir, kullanılan öğe 
   assert.equal(a.get('data.sponsors[0].typeId'), ''); // kullanılan öğe silinince kayıtta boşalır
   assert.equal(a.get('data.config.sponsorTypes.some(x=>x.id==="bronz")'), false);
   a.$('btnResetLists').click();
+  await new Promise(r => setImmediate(r));   // şifre onayı (bulut yokken hemen evet) sözle gelir
   assert.equal(a.get('nameOf("sponsorTypes","altin")'), 'Altın');
   assert.equal(a.get('data.config.eventTypes.length'), 4);
   assert.deepEqual(a.errors, []);
@@ -1152,4 +1153,15 @@ test('özet: iki kişiye atanmış iş ikisinin listesinde de görünür', () =>
   const chip = box.querySelector('[data-sperson="p2"] .n');
   assert.equal(+chip.textContent, box.querySelectorAll('ul.tasks > li').length);
   assert.deepEqual(a.errors, []);
+});
+
+test('listeler: Listeler bölümündeki "varsayılana dön" de şifre sorar', () => {
+  const a = boot(seed());
+  let why = null;
+  a.w.eval('window.Sync = { verify: w => { window.__why = w; return Promise.resolve(false); } }');
+  a.get(`data.config.eventTypes.push({id:'ozel',name:'Özel'})`);
+  a.$('btnResetLists').click();
+  why = a.get('window.__why');
+  assert.match(String(why), /Listeler varsayılana dönecek/);
+  assert.equal(a.get('data.config.eventTypes.some(x => x.id === "ozel")'), true, 'şifre girilmeden sıfırlanmaz');
 });

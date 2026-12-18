@@ -812,11 +812,13 @@ const confirmWithPassword = (why, run) => {
   const ok = window.Sync && window.Sync.verify ? window.Sync.verify(why) : Promise.resolve(true);
   ok.then(y => { if (y) run(); });
 };
-$('btnResetLists2').onclick = () => {
+// Ayarlar'da iki yerde (Listeler ve Tehlikeli işlemler) aynı düğme: ikisi de şifre sorar.
+const resetLists = () => {
   if (!isChair()) return;
   ask('Tüm listeler varsayılana dönsün mü? Eklediğin ve değiştirdiğin seçenekler gider.', () =>
     confirmWithPassword('Listeler varsayılana dönecek.', () => { data.config = Store.defaultConfig(); save(); }));
 };
+$('btnResetLists2').onclick = resetLists;
 $('btnResetAll').onclick = () => {
   if (!isChair()) return;
   ask('BÜTÜN veriler silinecek: kişiler, görevler, etkinlikler, sponsorlar, konuşmacılar, toplantılar, harcamalar ve gelirler. Geri alınamaz. Emin misin?', () =>
