@@ -175,6 +175,15 @@
     crypto.getRandomValues(r);
     return Array.from(r, n => CODE_ABC[n % CODE_ABC.length]).join('');
   }
+  const expMs = e => e && (e.toMillis ? e.toMillis() : +new Date(e));
+  // Bekleyen (kullanılmamış, süresi dolmamış) kodlar, yalnız başkan okur.
+  function invites() {
+    if (!db || !user) return Promise.resolve([]);
+    return db.collection('davetler').where('used', '==', false).get().then(q => q.docs
+      .map(d => ({ code: d.id, show: showCode(d.id), pid: d.data().pid, exp: expMs(d.data().exp) }))
+      .filter(x => x.exp > Date.now()));
+  }
+  const cancelInvite = code => db.collection('davetler').doc(code).delete();
   function invite(p) {
     if (!ready() || !user || window.TT_ROLE !== 'chair') return Promise.reject(new Error('Davet kodunu başkan üretir.'));
     const code = newCode();
@@ -189,7 +198,7 @@
       const u = cred.user, ref = db.collection('davetler').doc(code);
       return ref.get().then(s => {
         const inv = s.exists ? s.data() : null;
-        const exp = inv && inv.exp && (inv.exp.toMillis ? inv.exp.toMillis() : +new Date(inv.exp));
+        const exp = inv && expMs(inv.exp);
         if (!inv || inv.used || !(exp > Date.now())) throw { code: 'tt/bad-invite' };
         const b = db.batch();
         b.set(db.collection(COL).doc(ROLE_DOC),
@@ -424,6 +433,6 @@
     setTimeout(() => q('pwOld').focus(), 50);
   }
 
-  window.Sync = { init, html, paint, verify, changePass, invite, engine: () => engine, push: () => engine && engine.push(), mode: () => (engine ? engine.name : ''), core, state: () => ({ status, lastError, lastAt, user: user && user.email }) };
+  window.Sync = { init, html, paint, verify, changePass, invite, invites, cancelInvite, engine: () => engine, push: () => engine && engine.push(), mode: () => (engine ? engine.name : ''), core, state: () => ({ status, lastError, lastAt, user: user && user.email }) };
   init();
 })();

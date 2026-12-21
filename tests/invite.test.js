@@ -118,3 +118,31 @@ test('hesap: gerçek e-postalı hesapta bağlama kutusu yok, sıfırlama yolu ya
   assert.equal(a.$('syMail'), null);
   assert.match(a.$('syncBox').textContent, /Şifremi unuttum/);
 });
+
+test('bekleyen davet: kişinin satırında kod ve kalan gün görünür, iptal edilince kod silinir', async () => {
+  const { a, fake } = await chair();
+  a.$('peopleList').querySelector('[data-pinv="p1"]').click();
+  await tick(); await tick();
+  const [[code]] = [...fake.col('davetler')];
+  const row = a.$('peopleList').querySelector('[data-pid="p1"]');
+  assert.match(row.textContent, new RegExp(code.slice(0, 4) + '-' + code.slice(4)));
+  assert.match(row.textContent, /7 gün/);
+  assert.equal(row.querySelector('[data-pinv]'), null, 'bekleyen kod varken yeni kod düğmesi yok');
+  row.querySelector(`[data-pcancel="${code}"]`).click();
+  await tick(); await tick();
+  assert.equal(fake.col('davetler').has(code), false, 'kod silindi');
+  assert.ok(a.$('peopleList').querySelector('[data-pinv="p1"]'), 'yeniden kod üretilebilir');
+});
+
+test('bekleyen davet: süresi dolmuş ya da kullanılmış kod gösterilmez', async () => {
+  const a = boot(seed());
+  const fake = withSync(a, true, f => {
+    cloud(a, f);
+    f.col('davetler').set('ESKIKOD2', { pid: 'p1', role: 'board', com: '', exp: new Date(Date.now() - 1000), by: 'BASKAN', used: false });
+    f.col('davetler').set('KULLAN22', { pid: 'p1', role: 'board', com: '', exp: new Date(Date.now() + 864e5), by: 'BASKAN', used: true });
+  });
+  signIn(a, fake); fake.emit(); await tick(); await tick(); await tick();
+  const row = a.$('peopleList').querySelector('[data-pid="p1"]');
+  assert.ok(row.querySelector('[data-pinv="p1"]'), 'davet düğmesi duruyor');
+  assert.equal(row.querySelector('[data-pcancel]'), null);
+});

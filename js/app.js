@@ -644,6 +644,7 @@ function render() {
   if (lastView !== null && lastView !== view) pageEnter($('view' + VIEW_ID[view]));
   lastView = view;
   if (typeof renderLists === 'function') renderLists();
+  if (isChair() && window.TT_UID && pendingInv === null) loadInvites();
   $('peopleList').html = data.people.map(p => {
     const me = window.TT_UID && p.uid === window.TT_UID;
     return `<li class="prow" data-pid="${p.id}">
@@ -657,12 +658,23 @@ function render() {
         <input type="text" data-puid value="${esc(p.uid || '')}" placeholder="hesap kodu" aria-label="Hesap kodu"
           title="Kişinin Firebase hesap kodu (uid). Boşken bu kişi giriş yapamaz.">
         ${p.uid ? (me ? '' : `<button type="button" class="btn-ghost sm" data-poff="${p.id}" title="Hesabın Ekip'le bağını koparır; kişinin işleri kalır">Erişimi kapat</button>`)
+          : pendingInv && pendingInv[p.id] ? invPill(pendingInv[p.id])
           : `<button type="button" class="btn-ghost sm" data-pinv="${p.id}" title="Tek kullanımlık, 7 gün geçerli kod: kişi kendi e-postasıyla hesabını açar">Davet kodu</button>`}
         <button type="button" class="btn-ghost sm danger" data-pdel="${p.id}">Sil</button>`
         : `${committeeName(p) ? `<span class="pill nodate">${esc(committeeName(p))}</span>` : ''}
           <span class="pill ev">${roleName(p.role)}</span>`}</li>`;
   }).join('') || '<li class="set-hint">Henüz kimse eklenmedi.</li>';
 }
+
+// Bekleyen davet kodları (yalnız başkan): pid → {code, show, exp}. null = henüz yüklenmedi.
+let pendingInv = null;
+function loadInvites() {
+  if (!window.Sync || !Sync.invites) return;
+  pendingInv = pendingInv || {};
+  Sync.invites().then(list => { pendingInv = {}; list.forEach(x => { pendingInv[x.pid] = x; }); render(); }, () => {});
+}
+const invPill = x => `<span class="pill nodate" title="Kişi giriş ekranında “Davet kodum var”a basıp bu kodu girer">Bekleyen kod ${x.show} · ${Math.max(1, Math.ceil((x.exp - Date.now()) / 864e5))} gün</span>
+  <button type="button" class="btn-ghost sm" data-pcancel="${x.code}" title="Kod geçersiz olur; istersen yenisini üretirsin">İptal</button>`;
 
 // ---------- olaylar ----------
 for (const v in VIEWS) { const tb = $('tab' + VIEW_ID[v]); if (tb) tb.onclick = () => { view = v; render(); }; }
@@ -780,13 +792,19 @@ $('peopleList').addEventListener('change', e => {
 });
 $('peopleList').onclick = e => {
   if (!isChair()) return;
-  const inv = e.target.dataset.pinv, offId = e.target.dataset.poff;
+  const inv = e.target.dataset.pinv, offId = e.target.dataset.poff, cancel = e.target.dataset.pcancel;
+  if (cancel) {
+    ask('Bu davet kodu iptal edilsin mi? Kodla artık hesap açılamaz.', () => Sync.cancelInvite(cancel).then(loadInvites,
+      x => say('Kod iptal edilemedi: ' + ((x && x.message) || 'bağlantını kontrol et.'))), { ok: 'İptal et', danger: true });
+    return;
+  }
   if (inv) {
     const p = data.people.find(x => x.id === inv);
     if (!p || !window.Sync || !Sync.invite) return;
     e.target.disabled = true;
     Sync.invite(p).then(code => {
       e.target.disabled = false;
+      loadInvites();
       say(`${p.name} için davet kodu: ${code}\n\nTek kullanımlık, 7 gün geçerli. Kişi giriş ekranında “Davet kodum var”a basar; ` +
         `e-postası, kendi şifresi ve bu kodla hesabını açar. Rolü ve komitesi şu an Ekip'te seçili olan olur.`);
     }, x => { e.target.disabled = false; say('Kod üretilemedi: ' + ((x && x.message) || 'bağlantını kontrol et.')); });

@@ -129,7 +129,8 @@ setTimeout(function () { var s = document.getElementById('splash'); if (s && !wi
   <section id="viewCal" hidden>
     <div class="grid2 calwrap">
       <div class="panel t-lilac">
-        <header><h2>Takvim</h2><span class="count"><select id="calPerson"></select></span></header>
+        <header><h2>Takvim</h2><span class="count"><select id="calPerson"></select>
+          <button type="button" id="btnIcs" class="btn-ghost sm" title="Etkinlik ve toplantıları .ics dosyası olarak indirir; telefonun ya da Google'ın takvimine içe aktarılır">Takvime aktar</button></span></header>
         <div id="calGrid" class="mo-grid"></div>
         <div id="calAgenda"></div>
       </div>
@@ -346,6 +347,7 @@ setTimeout(function () { var s = document.getElementById('splash'); if (s && !wi
 <script src="js/quick.js?v=202612180306"></script>
 <script src="js/extra.js?v=202612180306"></script>
 <script src="js/trash.js?v=202612180306"></script>
+<script src="js/ics.js?v=202612180306"></script>
 <script src="js/boot.js?v=202612180306"></script>
 <!-- Senkron (isteğe bağlı): js/firebase-config.js boşsa sync.js açılış ekranını hemen kaldırır ve sessizce devre dışı kalır. -->
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>

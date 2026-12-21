@@ -75,6 +75,7 @@ function fakeFirebase(w) {
     const r = { _col: name, _id: id || 'g' + (++autoId) };
     r.get = () => Promise.resolve(docSnap(name, r._id));
     r.set = (v, opts) => { apply(['set', r, v, opts]); if (fake.autoEmit) Promise.resolve().then(fake.emit); return Promise.resolve(); };
+    r.delete = () => { apply(['delete', r]); return Promise.resolve(); };
     r.onSnapshot = (...a) => {
       const l = Object.assign({ name, id: r._id }, args(a));
       docL.push(l);
