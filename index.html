@@ -104,11 +104,13 @@ setTimeout(function () { var s = document.getElementById('splash'); if (s && !wi
         <button type="submit" class="btn">Etkinlik ekle</button>
       </form>
     </div>
-    <div class="chips" id="evChips" style="margin-bottom:14px"></div>
+    <div class="evbar"><div class="chips" id="evChips"></div>
+      <button type="button" id="btnReport" class="btn-ghost sm" title="Seçilen dönemin etkinlikleri, toplantıları, bütçesi ve yönetim kurulu: yazdırılabilir faaliyet raporu">Dönem raporu</button></div>
     <div id="eventList"></div>
   </section>
 
   <section id="viewEvent" hidden><div id="evDetail"></div></section>
+  <section id="viewReport" hidden><div id="rpCtl"></div><div id="rpBody"></div></section>
 
   <section id="viewMeetings" hidden>
     <div class="panel t-lilac" style="margin-bottom:18px">
@@ -348,6 +350,7 @@ setTimeout(function () { var s = document.getElementById('splash'); if (s && !wi
 <script src="js/extra.js?v=202612212336"></script>
 <script src="js/trash.js?v=202612212336"></script>
 <script src="js/ics.js?v=202612212336"></script>
+<script src="js/report.js?v=202612212336"></script>
 <script src="js/boot.js?v=202612212336"></script>
 <!-- Senkron (isteğe bağlı): js/firebase-config.js boşsa sync.js açılış ekranını hemen kaldırır ve sessizce devre dışı kalır. -->
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>

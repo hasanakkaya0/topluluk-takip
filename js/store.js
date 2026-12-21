@@ -10,7 +10,8 @@
 //                srcId (şablondan açıldıysa kaynağı olan sponsor/konuşmacı kaydı)}
 //   events[]    {id, title, date, endDate (çok günlü etkinlikte bitiş), tentative (tarih kesin değilse),
 //                program[{id, time, endTime (boş bırakılabilir), title, speakerId, note}] gün akışı,
-//                type, status, note, links[{id,title,url}], archived (arşivdeyse true)}
+//                type, status, note, links[{id,title,url}], archived (arşivdeyse true),
+//                attendance (katılımcı sayısı), closeGood / closeBad / closeNext (kapanış notları)}
 //   sponsors[]  Sponsor = şirket. Etkinliğe ait DEĞİLDİR; dönem boyunca yaşar, etkinliklere bağlanır.
 //               {id, company, statusId, ownerId, contact, contactInfo, lastDate, nextDate, note, offer,
 //                typeId / areaId / contribIds[] → DÖNEM sponsorluğu (boşsa dönem sponsoru değil),

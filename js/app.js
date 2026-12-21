@@ -631,7 +631,7 @@ function pageEnter(sec) {
   sec._enterT = setTimeout(() => sec.classList.remove('enter'), 2400);
 }
 function render() {
-  const tabView = view === 'event' ? 'events' : view === 'meeting' ? 'meetings' : view; // etkinlik detayında "Etkinlikler" sekmesi seçili kalır
+  const tabView = view === 'event' || view === 'report' ? 'events' : view === 'meeting' ? 'meetings' : view; // etkinlik detayında "Etkinlikler" sekmesi seçili kalır
   for (const v in VIEWS) {
     $('view' + VIEW_ID[v]).hidden = view !== v;
     const tb = $('tab' + VIEW_ID[v]);

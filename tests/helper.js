@@ -21,7 +21,7 @@ function boot(seed, opts = {}) {
   w.addEventListener('error', e => errors.push(e.message));
   // let/const üst düzey tanımlarını eval'lar arasında paylaşmak için var'a çevir
   w.eval(read('vendor/morphdom.min.js'));
-  for (const f of ['js/paint.js', 'js/datefield.js', 'js/ask.js', 'js/appearance.js', 'js/store.js', 'js/diff.js', 'js/templates.js', 'js/app.js', 'js/events.js', 'js/meetings.js', 'js/lists.js', 'js/quick.js', 'js/extra.js', 'js/trash.js', 'js/ics.js', 'js/boot.js'])
+  for (const f of ['js/paint.js', 'js/datefield.js', 'js/ask.js', 'js/appearance.js', 'js/store.js', 'js/diff.js', 'js/templates.js', 'js/app.js', 'js/events.js', 'js/meetings.js', 'js/lists.js', 'js/quick.js', 'js/extra.js', 'js/trash.js', 'js/ics.js', 'js/report.js', 'js/boot.js'])
     w.eval(read(f).replace(/^(let|const) /gm, 'var '));
   // Testlerde onay penceresi tarayıcınınki gibi hemen cevaplanır (w.confirm/w.alert ile yönetilir).
   // Pencerenin kendisini sınayan test { realAsk: true } verir.

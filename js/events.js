@@ -257,6 +257,7 @@ function renderEventDetail() {
       ${tile('Konuşmacı', `${h.skWon}/${h.skCount}`, `<small>${h.companies} şirket · ${h.skSponsored} sponsorlu</small>`)}
       ${tile('Harcama', money(h.spend), '<small>KDV dahil toplam</small>')}
     </div>
+    ${ev.date && dayDiff(evEnd(ev)) < 0 ? closingPanel(ev, fld) : ''}
     <nav class="seg subseg" aria-label="Etkinlik bölümleri">${tabs.map(([k, l]) =>
       `<button data-evtab="${k}" aria-selected="${evTab === k}">${l}${counts[k] ? ` <span class="n">${counts[k]}</span>` : ''}</button>`).join('')}</nav>
     <div class="evtab" data-kind="${evTab}">${body}</div>
@@ -267,6 +268,16 @@ function renderEventDetail() {
         : 'Biten etkinliği arşivlemeyi ve silmeyi yalnızca başkan yapabilir.'}</span>
       ${isChair() ? `<button class="btn-ghost" data-earchive="${ev.id}">${ev.archived ? 'Arşivden çıkar' : 'Arşivle'}</button>` : ''}
       ${isChair() ? `<button class="btn-ghost danger" data-edel="${ev.id}">Etkinliği sil</button>` : ''}</div>`;
+}
+
+// Etkinlik bitince: katılımcı sayısı dönem raporuna gider; notları seneye aynı etkinliği açan görür.
+function closingPanel(ev, fld) {
+  const area = (k, l, ph) => fld(l, `<textarea data-evf="${k}" rows="3" placeholder="${ph}">${esc(ev[k] || '')}</textarea>`);
+  return `<section class="panel t-mint evclose"><header><h2>Kapanış</h2><span class="count">katılımcı sayısı dönem raporuna girer</span></header>
+    <div class="fgrid">${fld('Katılımcı sayısı', `<input type="number" min="0" inputmode="numeric" data-evf="attendance" value="${esc(ev.attendance || '')}">`)}</div>
+    <div class="fgrid cl3">${area('closeGood', 'İyi giden', 'Salon doluydu, kayıt formu işe yaradı…')}
+      ${area('closeBad', 'Geliştirilecek', 'Afiş geç çıktı, ikram yetmedi…')}
+      ${area('closeNext', 'Seneye için not', 'Sponsor görüşmelerine eylülde başla…')}</div></section>`;
 }
 
 function renderEvTasks(ev) {
