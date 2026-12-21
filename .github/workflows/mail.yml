@@ -1,0 +1,40 @@
+# Hatırlatma postası her sabah 10:00 (İstanbul = UTC+3 → 07:00 UTC); pazartesileri başkana haftalık yedek.
+# GitHub zamanlı işleri 5–30 dk geç başlatabilir. Elle çalıştırmak: Actions › Hatırlatma postası › Run workflow.
+# Gerekli secret'lar: FIREBASE_SA, GMAIL_USER, GMAIL_PASS. Variable MAIL_MODE = all olana dek yalnız başkana gider.
+name: Hatırlatma postası
+
+on:
+  schedule:
+    - cron: '0 7 * * *'
+  workflow_dispatch:
+    inputs:
+      backup:
+        description: Yedeği de bugün gönder
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency: mail
+
+jobs:
+  mail:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: scripts/mail/package-lock.json
+      - run: npm ci --omit=dev
+        working-directory: scripts/mail
+      - run: node scripts/mail/run.js
+        env:
+          FIREBASE_SA: ${{ secrets.FIREBASE_SA }}
+          GMAIL_USER: ${{ secrets.GMAIL_USER }}
+          GMAIL_PASS: ${{ secrets.GMAIL_PASS }}
+          MAIL_MODE: ${{ vars.MAIL_MODE }}
+          BACKUP: ${{ inputs.backup }}

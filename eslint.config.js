@@ -13,7 +13,7 @@ for (const f of appFiles) {
 }
 
 module.exports = [
-  { ignores: ['vendor/**', 'node_modules/**', 'notlar/**', 'test-results/**', '.superpowers/**'] },
+  { ignores: ['vendor/**', '**/node_modules/**', 'scripts/mail/out/**', 'notlar/**', 'test-results/**', '.superpowers/**'] },
   js.configs.recommended,
   {
     files: ['js/**/*.js'],
