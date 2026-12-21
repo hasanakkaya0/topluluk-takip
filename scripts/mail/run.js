@@ -66,7 +66,12 @@ async function main() {
   const send = sender(dry);
 
   let sent = 0, failed = 0;
-  const targets = everyone ? digests : digests.filter(m => chairs.includes(m.pid));
+  let targets = everyone ? digests : digests.filter(m => chairs.includes(m.pid));
+  // Elle çalıştırılan denemede başkanın o gün postası yoksa en dolu kişinin postası örnek olarak başkana gider.
+  if (!everyone && !targets.length && digests.length && process.env.GITHUB_EVENT_NAME === 'workflow_dispatch') {
+    const s = digests.slice().sort((a, b) => b.groups.length - a.groups.length)[0];
+    targets = chairs.map(pid => Object.assign({}, s, { pid, subject: 'Örnek posta (' + s.name + ') — ' + s.subject }));
+  }
   for (const m of targets) {
     if (!mails[m.pid]) continue;
     try { await send({ to: mails[m.pid], subject: m.subject, html: m.html, text: m.text }); sent++; } catch (e) { failed++; console.log('Gönderilemedi:', e.code || 'bilinmeyen hata'); }
