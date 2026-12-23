@@ -1,4 +1,6 @@
 // Gerçek tarayıcı testleri (Faz 2A): jsdom'un taklit edemediği tarih kutusu ve odak. Çalıştırma: npm run test:e2e
+// Testin "bugün"ü de tarayıcınınkiyle aynı olsun: CI UTC'de çalışır, 00:00-03:00 arası gün farkı çıkıyordu.
+process.env.TZ = 'Europe/Istanbul';
 const { defineConfig } = require('@playwright/test');
 module.exports = defineConfig({
   testDir: 'e2e',
