@@ -37,3 +37,11 @@ test('bilgi: say yalnız Tamam gösterir', () => {
   a.$('askOk').click();
   assert.ok(!a.$('dlgAsk').hasAttribute('open'));
 });
+
+test('onay: silme sorusunda odak Vazgeç’te durur; Enter’a basan yanlışlıkla silmez', () => {
+  const a = boot(seed(), { realAsk: true });
+  delTask(a);
+  assert.equal(a.w.document.activeElement.id, 'askNo');
+  a.w.eval("ask('Şablon görevleri eklensin mi?', () => {})");
+  assert.equal(a.w.document.activeElement.id, 'askOk', 'zararsız soruda onay düğmesi seçili kalır');
+});

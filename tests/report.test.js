@@ -26,7 +26,7 @@ const open = () => {
   const a = boot(seed());
   const won = a.w.eval("cfgList('sponsorStatuses').find(s => s.kind === 'won').id");
   a.w.eval(`data.sponsors.forEach(s => { s.statusId = '${won}'; }); render();`);
-  a.w.eval("rpFrom = '2027-02-01'; rpTo = '2027-06-30';");
+  a.w.eval("rpToday = () => '2027-06-15'; rpFrom = '2027-02-01'; rpTo = '2027-06-30';");
   a.show('report');
   return a;
 };
@@ -103,4 +103,28 @@ test('rapor: Yazdır düğmesi tarayıcının yazdırma penceresini açar', () =
   a.w.print = () => { printed++; };
   a.$('btnRpPrint').click();
   assert.equal(printed, 1);
+});
+
+test('rapor: gelecek etkinlik ve toplantı yapılmış sayılmaz, planlanan diye ayrı yazılır', () => {
+  const a = open();
+  a.w.eval("rpToday = () => '2027-03-16'; render();");
+  const s = text(a);
+  assert.match(s, /1 etkinlik/);
+  assert.match(s, /120 katılımcı/);
+  assert.match(s, /1 sponsor/);
+  assert.match(s, /2 toplantı/, '20 Mart toplantısı daha olmadı');
+  assert.match(s, /Planlanan etkinlikler.*2 Nis.*Python Atölyesi/);
+  assert.ok(!a.$('rpBody').querySelector('.rpev').textContent.includes('Python'), 'yapılanlar tablosunda yok');
+});
+
+test('rapor: iptal edilen etkinlik listelenmez; parası oynadıysa bütçede iptal diye kalır', () => {
+  const a = open();
+  a.w.eval("evOf('e1').status = 'iptal'; evOf('e2').status = 'iptal'; data.expenses = []; data.incomes = data.incomes.filter(i => i.id !== 'i1'); render();");
+  const s = text(a);
+  assert.match(s, /0 etkinlik/);
+  assert.match(s, /0 sponsor/);
+  assert.ok(!a.$('rpBody').querySelector('.rpev'), 'etkinlik tablosu yok');
+  const m = a.$('rpBody').querySelector('[data-rp-money]').textContent.replace(/\s+/g, ' ');
+  assert.match(m, /Kariyer Günü ?iptal edildi.*5\.000,00/);
+  assert.ok(!m.includes('Python Atölyesi'), 'parası olmayan iptal bütçede de yok');
 });

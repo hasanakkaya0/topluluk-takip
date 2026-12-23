@@ -81,6 +81,7 @@ const isLate = t => t.status !== 'done' && t.due && dayDiff(t.due) < 0;
 // Ayarlar > Listeler'den gelen seçenekler
 const cfgList = k => (data.config && data.config[k]) || [];
 const nameOf = (k, id) => (cfgList(k).find(x => x.id === id) || {}).name || '';
+const isCancelled = ev => kindOf('eventStatuses', ev.status) === 'lost';
 const kindOf = (k, id) => (cfgList(k).find(x => x.id === id) || {}).kind || 'open';
 const optsOf = (k, cur, blank) => (blank !== undefined ? `<option value="">${blank}</option>` : '') +
   cfgList(k).map(x => `<option value="${x.id}"${x.id === cur ? ' selected' : ''}>${esc(x.name)}</option>`).join('');

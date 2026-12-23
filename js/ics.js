@@ -1,6 +1,6 @@
 // Takvim dosyası (.ics): etkinlikler ve toplantılar telefonun / Google'ın takvimine eklenir.
 // UID kayıt id'sinden gelir; dosya yeniden içe aktarılınca aynı kayıt çoğalmaz, güncellenir.
-// app.js'ten gelenler: $, data.
+// İptal edilen etkinlik yazılmaz. app.js'ten gelenler: $, data, isCancelled.
 
 const icsText = s => String(s || '').replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n');
 const icsDay = (iso, add = 0) => {
@@ -19,7 +19,7 @@ function icsEvent(id, title, start, end, timed, extra) {
 function toIcs(d) {
   const live = r => r && r.date && !r.deletedAt;
   const out = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Topluluk Takip//TR', 'CALSCALE:GREGORIAN', 'X-WR-CALNAME:Topluluk Takip'];
-  (d.events || []).filter(live).forEach(e => out.push(...icsEvent(e.id, e.title, icsDay(e.date), icsDay(e.endDate && e.endDate > e.date ? e.endDate : e.date, 1), false,
+  (d.events || []).filter(e => live(e) && !isCancelled(e)).forEach(e => out.push(...icsEvent(e.id, e.title, icsDay(e.date), icsDay(e.endDate && e.endDate > e.date ? e.endDate : e.date, 1), false,
     [e.tentative ? 'STATUS:TENTATIVE' : 'STATUS:CONFIRMED', ...(e.note ? ['DESCRIPTION:' + icsText(e.note)] : [])])));
   (d.meetings || []).filter(live).forEach(m => {
     const t = /^\d\d:\d\d$/.test(m.time || '') ? m.time : '';

@@ -151,12 +151,13 @@ function fakeFirebase(w) {
 }
 
 const SYNC_FILES = ['sync.js', 'sync-v2.js'];
+// configured: true = ayarlı, false = ayar boş, 'offline' = ayarlı ama Firebase dosyası inmemiş
 function withSync(a, configured = true, before) {
   a.w.TT_ROOT = 'BASKAN';
   a.w.TT_FIREBASE = configured
     ? { apiKey: 'test', authDomain: 'x', projectId: 'x', storageBucket: 'x', messagingSenderId: 'x', appId: 'x' }
     : { apiKey: '' };
-  const fake = configured ? fakeFirebase(a.w) : null;
+  const fake = configured === true ? fakeFirebase(a.w) : null;
   if (fake && before) before(fake);
   SYNC_FILES.forEach(f => a.w.eval(read(f)));
   return fake;

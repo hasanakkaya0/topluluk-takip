@@ -64,3 +64,13 @@ test('posta: uygulama bağlantısı düğmede', () => {
   const { html } = of(buildDigest(data(), { today: TODAY, appUrl: 'https://ornek.test/app/' }), 'p1');
   assert.match(html, /href="https:\/\/ornek\.test\/app\/"/);
 });
+
+test('posta: iptal edilen etkinlik genel bakışa girmez (listesi değiştirilmiş durumlar dahil)', () => {
+  const x = data();
+  x.events.push({ id: 'e8', title: 'İptal olan', date: d(2), status: 'iptal' }, { id: 'e9', title: 'Ertelenen', date: d(2), status: 'ozel' });
+  const names = () => of(buildDigest(x, { today: TODAY }), 'p1').overview.items.map(i => i.title);
+  assert.ok(!names().includes('İptal olan'), 'ayar belgesi yokken de');
+  assert.ok(names().includes('Ertelenen'));
+  x.config = { eventStatuses: [{ id: 'iptal', name: 'İptal', kind: 'lost' }, { id: 'ozel', name: 'Ertelendi', kind: 'lost' }] };
+  assert.ok(!names().includes('Ertelenen'));
+});

@@ -243,12 +243,12 @@ main.wrap{padding-block:18px 32px;display:grid;gap:18px}
 .addrow.top{border-top:0;border-bottom:1px solid var(--rule)}
 .tfind{display:flex;gap:6px;padding:8px 16px;border-bottom:1px solid var(--rule);flex-wrap:wrap}
 .grow{flex:1 1 180px}
-input[type=text],input[type=search],input[type=date],input[type=time],input[type=number],select{
+input[type=text],input[type=password],input[type=search],input[type=date],input[type=time],input[type=number],select{
   background:var(--card-2);border:1px solid var(--rule);border-radius:8px;padding:7px 9px;font-size:var(--t-base);min-width:0;height:34px;max-width:100%}
 input[type=date],input[type=time]{font-size:var(--t-md);font-variant-numeric:tabular-nums}
 input::placeholder{color:var(--ink-faint)}
 input:focus,select:focus{border-color:var(--accent);outline:none}
-@media(max-width:700px){input[type=text],input[type=search],input[type=date],input[type=time],input[type=number],select{font-size:var(--t-form)}}
+@media(max-width:700px){input[type=text],input[type=password],input[type=search],input[type=date],input[type=time],input[type=number],select{font-size:var(--t-form)}}
 .btn{height:34px;padding:0 14px;border-radius:8px;background:var(--accent);color:var(--on-accent);font-size:var(--t-base);font-weight:600;border:1px solid var(--accent);white-space:nowrap}
 .btn-ghost{height:34px;padding:0 12px;border-radius:8px;border:1px solid var(--rule);background:var(--card-2);font-size:var(--t-md);font-weight:600;color:var(--ink-soft);white-space:nowrap}
 .btn-ghost:hover{border-color:var(--accent);color:var(--accent)}
@@ -448,7 +448,7 @@ html[data-dens="compact"] .mo-cell{min-height:78px}
 .evhead>header{gap:8px}
 .fgrid{display:grid;gap:10px 12px;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));padding:14px 16px}
 .fld{display:grid;gap:4px;font-size:var(--t-sm);font-weight:600;color:var(--ink-soft);min-width:0}
-.fld input[type=text],.fld input[type=date],.fld input[type=time],.fld input[type=number],.fld select,.fld textarea{width:100%;font-weight:400;color:var(--ink)}
+.fld input[type=text],.fld input[type=password],.fld input[type=date],.fld input[type=time],.fld input[type=number],.fld select,.fld textarea{width:100%;font-weight:400;color:var(--ink)}
 .fld.wide{grid-column:1/-1}
 .fld.chk2{display:flex;align-items:center;gap:8px;font-size:var(--t-base);font-weight:500;color:var(--ink)}
 /* Etiket satırı olmadığı için diğer alanlardan yukarıda kalıyordu: satırın altına hizalanır. */
@@ -859,7 +859,7 @@ select{text-overflow:ellipsis}
    da yükselir: 34px'lik kutuda 16px yazının altı kesiliyordu. Düğmeler de aynı boya gelsin ki
    aynı satırdaki kutularla hizalansın. */
 @media(max-width:700px){
-  input[type=text],input[type=search],input[type=date],input[type=time],select{font-size:var(--t-form);height:40px;padding:8px 10px}
+  input[type=text],input[type=password],input[type=search],input[type=date],input[type=time],select{font-size:var(--t-form);height:40px;padding:8px 10px}
   .btn,.btn-ghost{height:40px}
   .btn-ghost.sm,.btn.sm{height:34px}
   .lrw input[type=text],.lrw select,.lstadd input{height:36px}
@@ -981,13 +981,26 @@ li.task[style*="--stripe"]::before{content:"";position:absolute;left:3px;top:6px
 
 /* ---- onay penceresi (ask.js) ---- */
 dialog.ask #askText{margin:0;white-space:pre-line;line-height:1.5;font-size:var(--t-md)}
-dialog.ask .btn.danger{background:var(--rose);border-color:var(--rose);color:#fff}
+dialog.ask .btn.danger{background:var(--rose);border-color:var(--rose);color:var(--card)}
 /* Gelir ve harcama satırı dar alanda: başlık tam satır, altında hesap · durum · tutar */
 @container (max-width:640px){
   li.task.inc,li.task.rec.inc,li.task.rec.exp{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px}
   li.task.inc .tx,li.task.exp .tx{flex:1 1 100%}
   li.task.inc select{flex:1 1 0;min-width:0;max-width:none}
   li.task.inc .etot,li.task.exp .etot{margin-left:auto}
+}
+
+/* Dar alanda .panel li.task iki sütunlu ızgaraya geçer (18px | geri kalan). Kutusu işaret olmayan ya da
+   ikiden çok parçalı satırlarda parçalar 18px'e düşüp okunmuyordu: bunlar esnek satır kalır. */
+@container (max-width:640px){
+  #list li.task.slim{display:flex;padding-left:40px}
+  #list li.task.slim .chk{margin-left:-27px}
+  #list li.task.slim .tx{flex:1 1 100%}
+  li.task.pg{display:flex}
+  li.task.pg input[type=time]{width:auto;min-width:102px}
+  li.task.pg input[type=text]{flex:1 1 100%;max-width:none}
+  li.task.pg select.who{flex:1 1 120px}
+  li.task.lk{display:flex;flex-wrap:nowrap}
 }
 
 /* ---------- Faz 8: kapanış notu ve dönem raporu ---------- */
@@ -1020,7 +1033,16 @@ dialog.ask .btn.danger{background:var(--rose);border-color:var(--rose);color:#ff
 @media (max-width:700px){
   .rpdoc{padding:20px 16px}
   .rpstats{grid-template-columns:repeat(3,1fr)}
-  .rptab{display:block;overflow-x:auto}
+}
+/* Telefonda etkinlik tablosu satır satır karta döner; yazdırırken (telefondan da) tablo kalır. */
+@media screen and (max-width:700px){
+  .rptab td{overflow-wrap:break-word}
+  .rptab th,.rptab td{padding:6px 4px}
+  .rpev,.rpev tbody,.rpev tr,.rpev td{display:block}
+  .rpev thead{display:none}
+  .rpev tr{padding:8px 0;border-bottom:1px solid #ece9f6}
+  .rptab.rpev td{border:0;padding:1px 0;text-align:left}
+  .rpev td[data-l]::before{content:attr(data-l) ": ";color:#504b74}
 }
 @media print{
   @page{size:A4;margin:16mm 14mm}
@@ -1030,7 +1052,6 @@ dialog.ask .btn.danger{background:var(--rose);border-color:var(--rose);color:#ff
   .rpdoc{box-shadow:none;padding:0;margin:0;border-radius:0;font-size:10pt}
   .rpstat b{font-size:18px}
   .rpstats{grid-template-columns:repeat(5,1fr)}
-  .rptab{display:table}
   .rptab tr{break-inside:avoid}
 }
 .evclose .fgrid:not(.cl3){grid-template-columns:minmax(160px,220px)}

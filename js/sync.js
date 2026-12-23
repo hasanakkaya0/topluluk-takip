@@ -347,7 +347,8 @@
   /* ---------------- başlangıç ---------------- */
   function init() {
     if (auth) return;
-    if (!ready()) { status = 'off'; showConfigMissing(); paint(); return; }
+    // Ayar var ama Firebase dosyası inmediyse sorun bağlantıdadır (internet yok ya da ağ engelliyor).
+    if (!ready()) { status = 'off'; if (CFG && CFG.apiKey) showConnectError(); else showConfigMissing(); paint(); return; }
     try {
       firebase.initializeApp(CFG);
       auth = firebase.auth();

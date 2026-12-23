@@ -26,10 +26,16 @@ function when(t, today) {
 }
 const groupOf = n => (n < 0 ? 'late' : n === 0 ? 'today' : n === 1 ? 'tomorrow' : n <= 6 ? 'week' : null);
 
+// Uygulamadaki isCancelled ile aynı: durumun türü 'lost' (liste Ayarlar'dan değişebilir). Ayar yoksa varsayılan 'iptal'.
+function cancelled(d, e) {
+  const list = (d.config && d.config.eventStatuses) || [{ id: 'iptal', kind: 'lost' }];
+  return (list.find(x => x.id === e.status) || {}).kind === 'lost';
+}
+
 function overviewOf(d, today) {
   const inWeek = (a, b) => diff(a, today) <= 6 && diff(b || a, today) >= 0;
   const items = [
-    ...(d.events || []).filter(e => e.date && !e.deletedAt && !e.archived && inWeek(e.date, e.endDate))
+    ...(d.events || []).filter(e => e.date && !e.deletedAt && !e.archived && !cancelled(d, e) && inWeek(e.date, e.endDate))
       .map(e => ({ kind: 'event', title: e.title, date: e.date, endDate: e.endDate, tentative: !!e.tentative })),
     ...(d.meetings || []).filter(m => m.date && !m.deletedAt && inWeek(m.date))
       .map(m => ({ kind: 'meeting', title: m.title || 'Toplantı', date: m.date, time: m.time || '' }))
@@ -39,7 +45,7 @@ function overviewOf(d, today) {
     unassigned: ot.filter(t => !(t.assignees || []).length).length } };
 }
 
-// d = {people, tasks, events, meetings}; opts = {today: 'YYYY-MM-DD' (İstanbul), appUrl, logoUrl}
+// d = {people, tasks, events, meetings, config}; opts = {today: 'YYYY-MM-DD' (İstanbul), appUrl, logoUrl}
 // Dönen: posta gidecek kişiler [{pid, name, subject, html, text, groups, counts, overview}]
 function buildDigest(d, opts) {
   const today = opts.today, appUrl = opts.appUrl || DEFAULT_URL;

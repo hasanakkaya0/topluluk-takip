@@ -11,7 +11,7 @@ function ask(text, onYes, opts) {
   no.hidden = !!o.info;
   askYes = onYes || null;
   if (!d.open) d.showModal();
-  ok.focus();
+  (o.danger ? no : ok).focus();   // silme sorusunda Enter yanlışlıkla silmesin
 }
 const say = text => ask(text, null, { ok: 'Tamam', info: true });
 document.getElementById('askOk').onclick = () => {

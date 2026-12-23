@@ -31,6 +31,15 @@ test('no config means a clear error screen, not a local app', () => {
   assert.deepEqual(a.errors, []);
 });
 
+test('Firebase dosyası inmezse "ayar eksik" değil "Bağlanılamadı" denir', () => {
+  const a = boot(seed());
+  withSync(a, 'offline');
+  assert.equal(a.w.document.querySelector('.auth-bg'), null, 'ayar eksik ekranı çıkmaz');
+  assert.match(a.$('splash').textContent, /Bağlanılamadı/);
+  assert.ok(a.$('spRetry'), 'yeniden dene düğmesi var');
+  assert.deepEqual(a.errors, []);
+});
+
 test('senkron: giriş yapılmadan giriş ekranı çıkar, sayfa arkada görünmez', () => {
   const a = boot(seed());
   const fake = withSync(a);

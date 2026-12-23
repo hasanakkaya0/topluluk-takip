@@ -49,3 +49,10 @@ test('ics: Takvim ekranındaki düğme .ics dosyasını indirir', () => {
   assert.match(file.name, /^topluluk-takip-takvim\.ics$/);
   assert.equal(file.type, 'text/calendar;charset=utf-8');
 });
+
+test('ics: iptal edilen etkinlik takvim dosyasına girmez', () => {
+  const s = seed();
+  s.events.push({ id: 'e9', title: 'Vazgeçilen', date: '2027-03-20', status: 'iptal' });
+  const a = boot(s);
+  assert.equal(block(a.w.eval('toIcs(data)'), 'e9@topluluk-takip'), '');
+});
