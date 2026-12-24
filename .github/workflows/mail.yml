@@ -1,5 +1,5 @@
 # Hatırlatma postası her sabah 10:00 (İstanbul = UTC+3 → 07:00 UTC); pazartesileri başkana haftalık yedek.
-# GitHub zamanlı işleri 5–30 dk geç başlatabilir. Elle çalıştırmak: Actions › Hatırlatma postası › Run workflow.
+# GitHub zamanlı işleri saatlerce geç başlatabilir (22-23 Aralık 2026: 07:00 UTC yerine 14:40-14:50). Elle çalıştırmak: Actions › Hatırlatma postası › Run workflow.
 # Gerekli secret'lar: FIREBASE_SA, GMAIL_USER, GMAIL_PASS. Variable MAIL_MODE = all olana dek yalnız başkana gider.
 name: Hatırlatma postası
 
@@ -26,7 +26,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22   # firebase-admin 14 en az 22 ister
           cache: npm
           cache-dependency-path: scripts/mail/package-lock.json
       - run: npm ci --omit=dev

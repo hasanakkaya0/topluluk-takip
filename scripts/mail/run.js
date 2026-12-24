@@ -53,13 +53,15 @@ async function main() {
   const dry = process.env.DRY_RUN === '1';
   if (!process.env.FIRESTORE_EMULATOR_HOST && (!process.env.FIREBASE_SA || (!dry && !process.env.GMAIL_PASS)))
     return console.log('Kurulum bekleniyor: FIREBASE_SA / GMAIL_USER / GMAIL_PASS secret\'ları yok, posta gönderilmedi.');
-  const admin = require('firebase-admin');
+  const { initializeApp, cert } = require('firebase-admin/app');
+  const { getFirestore } = require('firebase-admin/firestore');
+  const { getAuth } = require('firebase-admin/auth');
   // Emülatörde (yerel prova) anahtar gerekmez.
-  admin.initializeApp(process.env.FIRESTORE_EMULATOR_HOST ? { projectId: process.env.GCLOUD_PROJECT || 'demo-topluluk' }
-    : { credential: admin.credential.cert(JSON.parse(process.env.FIREBASE_SA)) });
-  const { data, byUid } = await load(admin.firestore());
+  initializeApp(process.env.FIRESTORE_EMULATOR_HOST ? { projectId: process.env.GCLOUD_PROJECT || 'demo-topluluk' }
+    : { credential: cert(JSON.parse(process.env.FIREBASE_SA)) });
+  const { data, byUid } = await load(getFirestore());
   const today = istanbul();
-  const mails = await mailsOf(admin.auth(), data.people, byUid);
+  const mails = await mailsOf(getAuth(), data.people, byUid);
   const chairs = chairIds(data.people, byUid);
   const everyone = process.env.MAIL_MODE === 'all';
   const digests = buildDigest(data, { today, appUrl: APP_URL });
