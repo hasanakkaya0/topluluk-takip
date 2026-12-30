@@ -61,3 +61,10 @@ test('password boxes look like the other boxes', async ({ page }) => {
   });
   expect(css[0]).toEqual(css[1]);
 });
+
+test('the closing panel does not stick to the boxes above it', async ({ page }) => {
+  await open(page, Object.assign(recs(), { events: [{ id: 'e1', title: 'Geçmiş', date: iso(-5) }] }));
+  await page.evaluate(() => openEvent('e1', 'tasks'));
+  const gap = await page.evaluate(() => document.querySelector('.evclose').getBoundingClientRect().top - document.querySelector('.hstats').getBoundingClientRect().bottom);
+  expect(gap).toBeGreaterThan(10);
+});

@@ -1006,6 +1006,7 @@ dialog.ask .btn.danger{background:var(--rose);border-color:var(--rose);color:var
 
 /* ---------- Faz 8: kapanış notu ve dönem raporu ---------- */
 .evbar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+.hstats+.evclose{margin-top:18px}
 .evclose .fgrid.cl3{grid-template-columns:repeat(auto-fit,minmax(220px,1fr));padding-top:0}
 .evclose textarea{width:100%;min-height:70px;resize:vertical}
 .rpctl{flex-wrap:wrap;align-items:center;gap:8px}
