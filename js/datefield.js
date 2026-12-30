@@ -128,6 +128,9 @@ function openPop(btn) {
   dpMonth = new Date(base.getFullYear(), base.getMonth(), 1, 12);
   paintPop();
   const el = dpop(), r = btn.getBoundingClientRect();
+  // showModal ile açılan pencere en üst katmandadır, dışındaki her şey arkada ve tıklanamaz kalır:
+  // takvim hangi penceredeki kutu için açıldıysa onun içine taşınır.
+  (btn.closest('dialog') || document.body).appendChild(el);
   el.hidden = false;
   el.style.top = Math.min(r.bottom + 4, window.innerHeight - 330) + 'px';
   el.style.left = Math.max(8, Math.min(r.right - 280, window.innerWidth - 290)) + 'px';
@@ -146,4 +149,5 @@ document.addEventListener('click', e => {
   if (b.dataset.dday) { closePop(); chooseDate(target, b.dataset.dday); }
   else if ('dset' in b.dataset) { closePop(); chooseDate(target, b.dataset.dset ? parseDateText(b.dataset.dset) : ''); }
 });
-document.addEventListener('keydown', e => { if (e.key === 'Escape' && dpTarget) closePop(); });
+// Esc önce yalnız takvimi kapatır; arkasındaki pencere (yarım yazılmış kayıt) açık kalır.
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && dpTarget) { e.preventDefault(); closePop(); } });
