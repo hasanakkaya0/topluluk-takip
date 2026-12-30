@@ -32,6 +32,7 @@ function openQuick(kind) {
   qKind = kind || 'task';
   $('qKind').html = QKINDS.map(([k, l]) =>
     `<button type="button" data-qk="${k}" aria-selected="${qKind === k}">${l}</button>`).join('');
+  if (!$('dlgQuick').open) $('qBody').innerHTML = '';   // yeni açılışta temiz; tür değiştirince yazılan başlık kalır
   $('qBody').html = qFields();
   if (!$('dlgQuick').open) $('dlgQuick').showModal();
   const first = $('qBody').querySelector('input,select');

@@ -64,3 +64,21 @@ test('paint: when a date change moves the row, focus follows the same task, not 
   const now = a.w.document.activeElement;
   assert.equal(now, box(), 'odak yine t1\'in kutusunda');
 });
+
+test('paint: a box that now belongs to another row shows that row’s value, also inside a wrapper', () => {
+  const { w } = boot();
+  const box = w.document.createElement('div');
+  w.document.body.appendChild(box);
+  const row = (id, sel) => `<li data-id="${id}"><span><select data-act="x"><option value="">—</option><option value="a"${sel ? ' selected' : ''}>A</option></select>
+    <input type="text" data-act="y" value=""></span></li>`;
+  box.html = row('1') + row('2');
+  const [s1, s2] = box.querySelectorAll('select'), t1 = box.querySelector('input');
+  s1.value = 'a'; t1.value = 'yarım';
+  box.html = row('1') + row('2');
+  assert.deepEqual([s1.value, t1.value], ['a', 'yarım'], 'aynı satırda yarım kalan değer korunur');
+  t1.focus();
+  box.html = row('2');
+  assert.equal(box.querySelector('select').value, '');
+  assert.equal(box.querySelector('input').value, '', 'odakta bile olsa başka kayda taşınmaz');
+  assert.ok(s2);
+});

@@ -49,6 +49,7 @@ function renderMeeting() {
   const listPanel = (kind, title, tint, items, ph) => `<section class="panel ${tint}"><header><h2>${title}</h2><span class="count">${items.length}</span></header>
     <ul class="mlist">${items.map(x => li(kind, x)).join('') || `<li class="hint">${ph}</li>`}</ul>
     <form class="addrow mform" data-mkind="${kind}"><input name="text" type="text" class="grow" placeholder="Ekle…" required><button class="btn">Ekle</button></form></section>`;
+  window.freshFor($('mtDetail'), m.id);
   $('mtDetail').html = `
     <div class="crumb"><button class="btn-ghost back" data-mback><span aria-hidden="true">←</span> Toplantılar</button></div>
     <section class="panel t-lilac evhead"><header><h2>Toplantı bilgisi</h2><span class="count">${data.people.length ? `${present.size}/${data.people.length} katıldı` : ''}</span></header>

@@ -237,6 +237,7 @@ function renderEventDetail() {
   const body = evTab === 'sponsors' ? renderSponsors(ev) : evTab === 'speakers' ? renderSpeakers(ev)
     : evTab === 'program' ? renderProgram(ev) : evTab === 'expenses' ? renderExpenses(ev)
     : evTab === 'links' ? renderLinks(ev) : renderEvTasks(ev);
+  window.freshFor($('evDetail'), ev.id);
   $('evDetail').html = `
     <div class="crumb"><button class="btn-ghost back" data-back><span aria-hidden="true">←</span> Etkinlikler</button></div>
     <section class="panel t-lilac evhead"><header>
@@ -599,7 +600,8 @@ function openRec(kind, id, scope) {
     <select id="recPick"><option value="">— yeni şirket ekleyeceğim —</option>${pickable.map(sp =>
       `<option value="${sp.id}">${esc(sp.company)}${isSeason(sp) ? ' · dönem sponsoru' : ''}</option>`).join('')}</select></label>
     <p class="set-hint">Birini seçersen aşağıdaki şirket bilgileri o kayıttan gelir; yalnızca bu etkinlikteki sponsorluğu doldurursun.</p>` : '';
-  $('recBody').html = `<div class="fgrid">${picker}</div><div class="fgrid" id="recCo">${R.fields.map(f => field(f, val(f[0]), 'data-f')).join('')}</div>` +
+  // Pencere her açılışta sıfırdan: önceki kayıttan ya da vazgeçilen düzenlemeden hiçbir değer kalmasın.
+  $('recBody').innerHTML = `<div class="fgrid">${picker}</div><div class="fgrid" id="recCo">${R.fields.map(f => field(f, val(f[0]), 'data-f')).join('')}</div>` +
     (dealEv ? `<p class="set-hint">Bu etkinlikteki sponsorluk</p><div class="fgrid">${(R.dealFields || [])
       .map(f => field(f, deal[f[0]] === undefined ? (f[2] === 'num' ? 0 : '') : deal[f[0]], 'data-d')).join('')}</div>` : '');
   const pick = $('recPick');
@@ -818,7 +820,7 @@ const PSIDES = [['weOwe', 'Biz ne söz verdik', 'pledgeWe'], ['theyOwe', 'Onlar 
 const pledgeTpl = side => (PSIDES.find(x => x[0] === side) || [])[2];
 let pledgeId = null;
 const pledgeRec = () => data.sponsors.find(x => x.id === pledgeId);
-function openPledge(id) { pledgeId = id; if (renderPledge()) $('dlgPledge').showModal(); }
+function openPledge(id) { pledgeId = id; $('pledgeBody').innerHTML = ''; if (renderPledge()) $('dlgPledge').showModal(); }
 function renderPledge() {
   const r = pledgeRec();
   if (!r) { $('dlgPledge').close(); return false; }
