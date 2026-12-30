@@ -45,7 +45,8 @@ function overviewOf(d, today) {
     unassigned: ot.filter(t => !(t.assignees || []).length).length } };
 }
 
-// d = {people, tasks, events, meetings, config}; opts = {today: 'YYYY-MM-DD' (İstanbul), appUrl, logoUrl}
+// d = {people, tasks, events, meetings, config}; opts = {today: 'YYYY-MM-DD' (İstanbul), appUrl, logoUrl, notices}
+// notices: duyuru.json — [{date, subject, title, lines[]}]; günü gelen duyuru o günkü postanın başına konur ve herkese gider.
 // Dönen: posta gidecek kişiler [{pid, name, subject, html, text, groups, counts, overview}]
 function buildDigest(d, opts) {
   const today = opts.today, appUrl = opts.appUrl || DEFAULT_URL;
@@ -53,12 +54,13 @@ function buildDigest(d, opts) {
   const people = d.people || [], byId = id => people.find(p => p.id === id);
   const evTitle = id => ((d.events || []).find(e => e.id === id) || {}).title;
   const mtTitle = id => ((d.meetings || []).find(m => m.id === id) || {}).title;
+  const notice = (opts.notices || []).find(n => n.date === today) || null;
   const out = [];
   for (const p of people) {
     const mine = (d.tasks || []).filter(t => open(t) && t.due && (t.assignees || []).includes(p.id))
       .map(t => ({ t, g: groupOf(diff(t.due, today)) })).filter(x => x.g)
       .sort((a, b) => a.t.due.localeCompare(b.t.due) || String(a.t.title).localeCompare(String(b.t.title), 'tr'));
-    if (!mine.length && !overview.items.length) continue;
+    if (!mine.length && !overview.items.length && !notice) continue;
     const groups = GROUPS.map(g => ({ key: g.key, tasks: mine.filter(x => x.g === g.key).map(x => {
       const t = x.t, others = (t.assignees || []).filter(id => id !== p.id).map(id => (byId(id) || {}).name).filter(Boolean);
       return { id: t.id, title: t.title, note: first(t.note), with: others, when: when(t, today),
@@ -67,12 +69,12 @@ function buildDigest(d, opts) {
     const counts = Object.fromEntries(GROUPS.map(g => [g.key, mine.filter(x => x.g === g.key).length]));
     const nEv = overview.items.filter(x => x.kind === 'event').length, nMt = overview.items.length - nEv;
     const weekLine = [nEv && `${nEv} etkinlik`, nMt && `${nMt} toplantı`].filter(Boolean).join(', ');
-    const subject = mine.length
+    const subject = notice ? notice.subject : mine.length
       ? ((counts.today || counts.late)
         ? [counts.today && `Bugün ${counts.today} iş`, counts.late && `${counts.late} gecikmiş`].filter(Boolean).join(' · ')
         : counts.tomorrow ? `Yarın ${counts.tomorrow} iş` : `Bu hafta ${counts.week} iş`) + ' — Topluluk Takip'
       : `Bu hafta: ${weekLine} — Topluluk Takip`;
-    const m = { pid: p.id, name: p.name, subject, groups, counts, overview };
+    const m = { pid: p.id, name: p.name, subject, groups, counts, overview, notice };
     m.html = renderHtml(m, { today, appUrl, logoUrl: opts.logoUrl || appUrl + 'assets/mail-logo.png' });
     m.text = renderText(m, appUrl);
     out.push(m);
@@ -118,6 +120,9 @@ function renderHtml(m, { today, appUrl, logoUrl }) {
   const ov = m.overview, club = ov.club;
   const ovRows = ov.items.length ? head('Bu hafta kulüpte', C.brand) + ov.items.map(x => row('#c9c4ee', esc(x.title),
     x.tentative ? 'Tarihi kesin değil' : '', x.kind === 'event' ? 'Etkinlik' : 'Toplantı', esc(overviewWhen(x, today)), C.soft)).join('') : '';
+  const noticeRow = m.notice ? `<tr><td style="${F}padding:18px 26px;background:#f4f2fd;border-bottom:1px solid #ece9f8">
+  <div style="font-size:17px;font-weight:700;color:${C.brand};margin-bottom:6px">${esc(m.notice.title)}</div>
+  ${m.notice.lines.map(l => `<div style="font-size:14px;line-height:1.55;color:${C.ink};margin-top:6px">${esc(l)}</div>`).join('')}</td></tr>` : '';
   const clubLine = `Kulüpte ${club.open} açık iş · ${club.late} gecikmiş · ${club.unassigned} kimseye atanmamış`;
   return `<!DOCTYPE html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="light"><title>${esc(m.subject)}</title>
@@ -133,10 +138,10 @@ function renderHtml(m, { today, appUrl, logoUrl }) {
       <div style="font-size:13.5px;color:${C.soft}">${esc(summaryLine(m.counts))}</div></td>
     <td class="tc nums" style="vertical-align:middle;width:1%;white-space:nowrap"><table role="presentation" cellpadding="0" cellspacing="0"><tr>${num('late')}${num('today')}${num('tomorrow')}</tr></table></td>
   </tr></table></td></tr>
-<tr><td style="padding:4px 26px 6px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0">${taskRows}${ovRows}</table>
+${noticeRow}<tr><td style="padding:4px 26px 6px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0">${taskRows}${ovRows}</table>
   <div style="${F}font-size:12.5px;color:${C.soft};padding:14px 0 2px">${esc(clubLine)}</div></td></tr>
 <tr><td style="padding:16px 26px 22px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" class="cta"><tr>
-  <td style="${F}font-size:12px;color:${C.mute}">Her sabah 10:00'da gelir · o hafta ne sana ne kulübe bir şey yoksa gelmez</td>
+  <td style="${F}font-size:12px;color:${C.mute}">Günde en fazla bir kez gelir · o hafta ne sana ne kulübe bir şey yoksa gelmez</td>
   <td align="right" style="white-space:nowrap"><a href="${esc(appUrl)}" style="${F}display:inline-block;background:${C.brand};color:#ffffff;text-decoration:none;font-weight:650;font-size:14.5px;padding:11px 22px;border-radius:10px">Uygulamada aç</a></td>
 </tr></table></td></tr>
 </table></td></tr></table></body></html>`;
@@ -144,6 +149,7 @@ function renderHtml(m, { today, appUrl, logoUrl }) {
 
 function renderText(m, appUrl) {
   const lines = [`Günaydın ${firstName(m.name)},`, summaryLine(m.counts), ''];
+  if (m.notice) lines.push(m.notice.title, ...m.notice.lines, '');
   for (const g of m.groups) {
     lines.push(GROUPS.find(x => x.key === g.key).label.toLocaleUpperCase('tr'));
     g.tasks.forEach(t => lines.push(`- ${t.title} (${t.when}${t.where ? ', ' + t.where : ''})`));

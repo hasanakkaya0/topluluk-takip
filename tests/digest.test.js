@@ -74,3 +74,17 @@ test('posta: iptal edilen etkinlik genel bakışa girmez (listesi değiştirilmi
   x.config = { eventStatuses: [{ id: 'iptal', name: 'İptal', kind: 'lost' }, { id: 'ozel', name: 'Ertelendi', kind: 'lost' }] };
   assert.ok(!names().includes('Ertelenen'));
 });
+
+test('posta: günü gelen duyuru herkese, postanın başında gider; başka gün görünmez', () => {
+  const notices = [{ date: TODAY, subject: 'Mutlu yıllar', title: 'Merhaba <b>', lines: ['Birinci satır', 'İkinci satır'] }];
+  const quiet = data(); quiet.events = []; quiet.meetings = [];
+  const res = buildDigest(quiet, { today: TODAY, notices });
+  assert.deepEqual(res.map(m => m.pid), ['p1', 'p2', 'p3'], 'işi olmayana da');
+  const m = of(res, 'p1');
+  assert.equal(m.subject, 'Mutlu yıllar');
+  assert.ok(m.html.includes('Merhaba &lt;b&gt;') && m.html.indexOf('Birinci satır') < m.html.indexOf('Ödemeleri iste'));
+  assert.match(m.text, /İkinci satır/);
+  const other = buildDigest(quiet, { today: d(1), notices });
+  assert.equal(of(other, 'p3'), undefined);
+  assert.ok(!of(other, 'p1').html.includes('Birinci satır'));
+});

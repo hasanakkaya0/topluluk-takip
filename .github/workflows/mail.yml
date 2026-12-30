@@ -1,28 +1,78 @@
-# Hatırlatma postası her sabah 10:00 (İstanbul = UTC+3 → 07:00 UTC); pazartesileri başkana haftalık yedek.
-# GitHub zamanlı işleri saatlerce geç başlatabilir (22-23 Aralık 2026: 07:00 UTC yerine 14:40-14:50). Elle çalıştırmak: Actions › Hatırlatma postası › Run workflow.
+# Hatırlatma postası her sabah 10:00 (İstanbul); pazartesileri başkana haftalık yedek.
+# GitHub zamanlı işleri 7-10,5 saat geç başlatıyor, o yüzden iş önceki akşam 20:00'ye (17:00 UTC) kurulu ve
+# 10:00'a kadar bekler (scripts/mail/bekle.js). Bekleme: Settings › Environments, bekle-1 … bekle-13 (N saat).
+# Elle çalıştırmak: Actions › Hatırlatma postası › Run workflow (hemen gönderir; "bekle" işaretliyse 10:00'da).
 # Gerekli secret'lar: FIREBASE_SA, GMAIL_USER, GMAIL_PASS. Variable MAIL_MODE = all olana dek yalnız başkana gider.
 name: Hatırlatma postası
 
 on:
   schedule:
-    - cron: '0 7 * * *'
+    - cron: '0 17 * * *'
   workflow_dispatch:
     inputs:
       backup:
-        description: Yedeği de bugün gönder
+        description: Yedeği de gönder
+        type: boolean
+        default: false
+      bekle:
+        description: Hemen değil, sıradaki 10:00'da gönder
         type: boolean
         default: false
 
 permissions:
   contents: read
-
-concurrency: mail
+  actions: read
 
 jobs:
-  mail:
+  saat:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 5
+    outputs:
+      ortam: ${{ steps.s.outputs.ortam }}
+      hedef: ${{ steps.s.outputs.hedef }}
     steps:
+      - uses: actions/checkout@v4
+      - id: s
+        env:
+          BEKLE: ${{ github.event_name == 'schedule' || inputs.bekle }}
+        run: node scripts/mail/bekle.js | tee -a "$GITHUB_OUTPUT"
+
+  bekle:
+    needs: saat
+    if: needs.saat.outputs.ortam != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: ${{ needs.saat.outputs.ortam }}
+    steps:
+      - run: date
+
+  mail:
+    needs: [saat, bekle]
+    if: ${{ !cancelled() && needs.saat.result == 'success' && (needs.bekle.result == 'success' || needs.bekle.result == 'skipped') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    concurrency: mail
+    steps:
+      # Bir saatten çok kaldıysa bekleme ortamı çalışmamıştır: erken göndermektense durur.
+      - name: 10:00'a kalan dakikalar
+        env:
+          HEDEF: ${{ needs.saat.outputs.hedef }}
+        run: |
+          kalan=$(( HEDEF - $(date +%s) ))
+          echo "Kalan: $kalan sn"
+          if [ "$kalan" -gt 4500 ]; then echo "Bekleme ortamı çalışmadı"; exit 1; fi
+          if [ "$kalan" -gt 0 ]; then sleep "$kalan"; fi
+      # O gün elle gönderildiyse zamanlı çalışma ikinci postayı atmaz.
+      - id: bugun
+        if: github.event_name == 'schedule'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gun=$(TZ=Europe/Istanbul date +%F)
+          n=$(gh run list -R "$GITHUB_REPOSITORY" --workflow mail.yml --event workflow_dispatch --status success --limit 20 --json updatedAt \
+            --jq "[.[] | select((.updatedAt | fromdate + 10800 | todate)[0:10] == \"$gun\")] | length")
+          echo "elle=$n" >> "$GITHUB_OUTPUT"
+          echo "Bugün elle gönderim: $n"
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
@@ -32,6 +82,7 @@ jobs:
       - run: npm ci --omit=dev
         working-directory: scripts/mail
       - run: node scripts/mail/run.js
+        if: github.event_name != 'schedule' || steps.bugun.outputs.elle == '0'
         env:
           FIREBASE_SA: ${{ secrets.FIREBASE_SA }}
           GMAIL_USER: ${{ secrets.GMAIL_USER }}

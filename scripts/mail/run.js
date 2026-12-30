@@ -64,7 +64,7 @@ async function main() {
   const mails = addresses(data.people, await mailsOf(getAuth(), data.people, byUid));
   const chairs = chairIds(data.people, byUid);
   const everyone = process.env.MAIL_MODE === 'all';
-  const digests = buildDigest(data, { today, appUrl: APP_URL });
+  const digests = buildDigest(data, { today, appUrl: APP_URL, notices: require('./duyuru.json') });
   const send = sender(dry);
 
   let sent = 0, failed = 0;
