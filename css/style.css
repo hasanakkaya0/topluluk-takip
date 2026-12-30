@@ -754,6 +754,7 @@ li.task.inc select{flex:none;width:auto;max-width:190px}
 .prow{flex-wrap:wrap;row-gap:6px}
 #peopleList .pinfo{flex:1 1 100%;min-width:140px}
 .prow select[data-pcom],.prow select[data-prole]{flex:1 1 140px;min-width:120px;max-width:190px}
+.prow input[data-pmail]{flex:2 1 190px;min-width:150px;font-size:var(--t-md)}
 .prow input[data-puid]{flex:2 1 150px;min-width:110px;font-size:var(--t-md);font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
 .pme{font-size:var(--t-xs);font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--accent);
   background:var(--accent-soft);padding:2px 7px;border-radius:99px;margin-left:6px;vertical-align:middle}

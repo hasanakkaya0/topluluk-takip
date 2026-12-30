@@ -159,4 +159,12 @@ function renderText(m, appUrl) {
   return lines.join('\n');
 }
 
-module.exports = { buildDigest, overviewOf };
+// Kime nereye: Ekip'e yazılan adres önce gelir, yoksa giriş hesabınınki (byAccount: pid → e-posta).
+const MAIL_RE = /^[^\s@<>,;"]+@[^\s@<>,;"]+\.[^\s@<>,;"]+$/;
+function addresses(people, byAccount) {
+  const out = {};
+  (people || []).forEach(p => { const m = p.mail || byAccount[p.id]; if (m && MAIL_RE.test(m)) out[p.id] = m; });
+  return out;
+}
+
+module.exports = { buildDigest, overviewOf, addresses };

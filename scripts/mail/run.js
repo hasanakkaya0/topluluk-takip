@@ -8,7 +8,7 @@
 //   DRY_RUN      '1' = göndermeden scripts/mail/out/ altına yazar (yerelde denemek için)
 const fs = require('fs');
 const path = require('path');
-const { buildDigest } = require('./digest');
+const { buildDigest, addresses } = require('./digest');
 
 const ROOT = path.join(__dirname, '..', '..');
 const read = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
@@ -33,7 +33,7 @@ async function load(db) {
   return { data, byUid: (roles.exists && roles.data().byUid) || {} };
 }
 
-// Ekip'te hesabı bağlı, erişimi açık ve gerçek e-postası olan kişiler: pid → e-posta
+// Ekip'te hesabı bağlı, erişimi açık ve giriş e-postası gerçek olan kişiler: pid → e-posta
 async function mailsOf(auth, people, byUid) {
   const linked = people.filter(p => p.uid && (byUid[p.uid] || p.uid === ROOT_UID));
   const out = {};
@@ -61,7 +61,7 @@ async function main() {
     : { credential: cert(JSON.parse(process.env.FIREBASE_SA)) });
   const { data, byUid } = await load(getFirestore());
   const today = istanbul();
-  const mails = await mailsOf(getAuth(), data.people, byUid);
+  const mails = addresses(data.people, await mailsOf(getAuth(), data.people, byUid));
   const chairs = chairIds(data.people, byUid);
   const everyone = process.env.MAIL_MODE === 'all';
   const digests = buildDigest(data, { today, appUrl: APP_URL });

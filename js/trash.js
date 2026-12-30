@@ -10,7 +10,7 @@ const TRASH_KIND = { tasks: 'Görev', events: 'Etkinlik', sponsors: 'Sponsor', s
   meetings: 'Toplantı', expenses: 'Harcama', incomes: 'Gelir', people: 'Kişi', config: 'Listeler' };
 const FIELD_NAME = { title: 'başlık', due: 'tarih', status: 'durum', assignees: 'kişiler', note: 'not',
   dateRequest: 'tarih talebi', dueWas: 'tarih değişikliği', eventId: 'etkinlik', date: 'tarih', company: 'şirket',
-  name: 'ad', unit: 'birim fiyat', qty: 'adet', vat: 'KDV' };
+  name: 'ad', unit: 'birim fiyat', qty: 'adet', vat: 'KDV', mail: 'posta adresi' };
 const trashEngine = () => (window.Sync && Sync.engine && Sync.engine()) || null;
 const recTitle = r => (r && (r.title || r.company || r.name)) || '(adsız)';
 const whoName = uid => { const p = data.people.find(x => x.uid && x.uid === uid); return p ? p.name : 'bilinmeyen hesap'; };

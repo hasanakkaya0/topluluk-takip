@@ -658,6 +658,8 @@ function render() {
         <input type="color" data-pcolor value="${personColor(p.id)}" aria-label="Renk" title="Bu kişinin rengi: adının yazdığı kutular bu renkte görünür">
         <input type="text" data-puid value="${esc(p.uid || '')}" placeholder="hesap kodu" aria-label="Hesap kodu"
           title="Kişinin Firebase hesap kodu (uid). Boşken bu kişi giriş yapamaz.">
+        <input type="text" inputmode="email" name="pmail" data-pmail value="${esc(p.mail || '')}" placeholder="posta adresi" aria-label="Posta adresi"
+          autocomplete="off" autocapitalize="off" spellcheck="false" title="Günlük hatırlatma postası buraya gider. Girişi değiştirmez. Boşsa giriş e-postası kullanılır.">
         ${p.uid ? (me ? '' : `<button type="button" class="btn-ghost sm" data-poff="${p.id}" title="Hesabın Ekip'le bağını koparır; kişinin işleri kalır">Erişimi kapat</button>`)
           : pendingInv && pendingInv[p.id] ? invPill(pendingInv[p.id])
           : `<button type="button" class="btn-ghost sm" data-pinv="${p.id}" title="Tek kullanımlık, 7 gün geçerli kod: kişi kendi e-postasıyla hesabını açar">Davet kodu</button>`}
@@ -778,6 +780,8 @@ $('personForm').onsubmit = e => {
   save();
   $('pName').focus(); // arka arkaya kişi eklemek için
 };
+// Tek ve yalın bir adres; aynısı scripts/mail/digest.js'te de denetlenir.
+const MAIL_RE = /^[^\s@<>,;"]+@[^\s@<>,;"]+\.[^\s@<>,;"]+$/;
 $('peopleList').addEventListener('change', e => {
   if (!isChair()) return;
   const row = e.target.closest('[data-pid]');
@@ -788,6 +792,11 @@ $('peopleList').addEventListener('change', e => {
   else if (e.target.hasAttribute('data-pcom')) p.committeeId = e.target.value;
   else if (e.target.hasAttribute('data-pcolor')) p.color = e.target.value;
   else if (e.target.hasAttribute('data-puid')) p.uid = e.target.value.trim();
+  else if (e.target.hasAttribute('data-pmail')) {
+    const v = e.target.value.trim();
+    if (v && !MAIL_RE.test(v)) { e.target.value = p.mail || ''; say(`“${v}” bir e-posta adresine benzemiyor, kaydedilmedi.`); return; }
+    p.mail = e.target.value = v;
+  }
   else return;
   save();
 });
@@ -813,8 +822,8 @@ $('peopleList').onclick = e => {
   }
   if (offId) {
     const p = data.people.find(x => x.id === offId);
-    if (p) ask(`${p.name} için erişim kapatılsın mı? Hesabı Ekip'ten kopar, uygulamada hiçbir şey göremez. Görevleri ve kayıtları yerinde kalır.`,
-      () => { p.uid = ''; save(); }, { ok: 'Erişimi kapat', danger: true });
+    if (p) ask(`${p.name} için erişim kapatılsın mı? Hesabı Ekip'ten kopar, uygulamada hiçbir şey göremez. Hatırlatma postası da almaz. Görevleri ve kayıtları yerinde kalır.`,
+      () => { p.uid = ''; p.mail = ''; save(); }, { ok: 'Erişimi kapat', danger: true });
     return;
   }
   const id = e.target.dataset.pdel;

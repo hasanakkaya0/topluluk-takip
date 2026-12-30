@@ -5,7 +5,7 @@
 // Veri şekli:
 //   people[]    {id, name, title, role (chair|board|member), committeeId (hangi komitede), color (adının
 //                yazdığı kutuların rengi; boşsa addan üretilir),
-//                uid (bağlı Firebase hesabı)}
+//                uid (bağlı Firebase hesabı), mail (hatırlatma postasının adresi; girişle ilgisi yok)}
 //   tasks[]     {id, title, assignees[] (sorumlular), due, status, eventId, phase, note, blockedBy[] (beklenen görevlerin id'leri),
 //                srcId (şablondan açıldıysa kaynağı olan sponsor/konuşmacı kaydı)}
 //   events[]    {id, title, date, endDate (çok günlü etkinlikte bitiş), tentative (tarih kesin değilse),
